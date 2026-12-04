@@ -491,3 +491,31 @@ a.store-badge:focus-visible { outline: 3px solid var(--gold); outline-offset: 2p
 @keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes preview-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .shimmer, .shimmer-line, .product-preview { animation: none; } }
+
+/* ---------- правки по UX-аудиту ---------- */
+/* списки внутри карточки не прилипают к заголовку и кнопке «Добавить» */
+.card > :is(.items, .people, .ideas, .pairs, .check-list, .notif-list, .quiz-ideas):not(:first-child) { margin-top: 12px; }
+/* опасные действия на тёмном фоне — светлые; на бумаге (карточка, шторка) — тёмно-красные */
+.btn-link-danger { color: #ffb4c0; }
+:is(.card, .sheet, .product-preview) .btn-link-danger { color: #9a1b30; }
+/* вкладки группы: затухание по краям подсказывает, что их можно листать */
+.tabs { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 32px), transparent); }
+/* цели касания не меньше 44px */
+.gift-foot a, .item-meta a:not(.store-badge) { min-height: 44px; }
+.item-meta a.store-badge { min-height: 28px; }
+/* неактивные кнопки: читаемый серый вместо бледно-розового */
+.btn-primary:disabled, .btn-gold:disabled { opacity: 1; background: #cdbf9f; color: #4d3f30; box-shadow: none; }
+.send-btn:disabled { background: rgba(255, 255, 255, .16); color: rgba(255, 255, 255, .75); }
+/* шапка секции с действием справа */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-head .section-title { margin: 0; }
+.greet { display: grid; gap: 6px; }
+.quiz-steps li { font-size: .75rem; }
+.quiz-steps li:not(.now):not(.done) { color: #6b5b45; }
+.show-more { align-self: center; }
+@media (max-width: 380px) {
+  .cat-strip { margin: 0 -12px; padding: 2px 12px 6px; }
+}
+.section-title { font-size: 1.15rem; }
+.btn-ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .45); }
+.btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }

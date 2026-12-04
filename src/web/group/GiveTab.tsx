@@ -51,7 +51,7 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
     <Sheet
       open={open}
       onClose={onClose}
-      title="Идеи подарка ✨"
+      title="Идеи подарка"
       footer={
         result || ask.isError ? (
           <button className="btn btn-ghost-paper btn-block" disabled={ask.isPending} onClick={() => ask.mutate()}>
@@ -130,7 +130,7 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
           hint={me.bought ? 'Получатель увидит, что Санта уже всё купил' : 'Отметьте, когда купите — организатор увидит общий прогресс'}
         />
         <button className="btn btn-gold btn-block" onClick={() => setIdeas(true)}>
-          <Icon name="sparkle" size={18} /> Идеи подарка ✨
+          <Icon name="sparkle" size={18} /> Идеи подарка
         </button>
       </section>
 

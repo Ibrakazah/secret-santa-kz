@@ -22,6 +22,7 @@ export function IdeasPage() {
   const [picked, setPicked] = useState<string[]>(() => (sp.get('for') ?? '').split(',').filter((x) => CATEGORIES.some((c) => c.id === x)));
   const [kind, setKind] = useState<GiftKind | 'any'>('any');
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const [shown, setShown] = useState(12);
 
   const list = useMemo(() => {
     const base = recommend({ interests: picked, budget, currency, kind, limit: 100, perCategory: picked.length ? 99 : 4 });
@@ -34,7 +35,10 @@ export function IdeasPage() {
     { invalidate: groupId ? [['wishlist', groupId]] : [], onSuccess: (id) => setAdded((s) => new Set(s).add(id)) },
   );
 
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const toggle = (id: string) => {
+    setShown(12);
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
   const budgets = currency === 'KZT' ? BUDGETS_KZT : initialBudget ? [initialBudget, 0] : [0];
 
   return (
@@ -94,7 +98,7 @@ export function IdeasPage() {
         {list.length ? `${list.length} ${plural(list.length, 'идея', 'идеи', 'идей')}` : 'Под эти фильтры ничего не нашлось — попробуйте бюджет побольше или другие интересы.'}
       </p>
       <div className="gift-grid">
-        {list.map((r) => (
+        {list.slice(0, shown).map((r) => (
           <GiftCard
             key={r.id}
             r={r}
@@ -114,6 +118,11 @@ export function IdeasPage() {
           />
         ))}
       </div>
+      {list.length > shown && (
+        <button type="button" className="btn btn-ghost show-more" onClick={() => setShown((n) => n + 12)}>
+          Показать ещё {Math.min(12, list.length - shown)} из {list.length - shown}
+        </button>
+      )}
       <p className="hint-dark">Цены — ориентир по Казахстану. Ссылка ведёт на поиск в Kaspi: конкретный товар и продавца выбираете вы.</p>
     </div>
   );

@@ -8,12 +8,14 @@ import { groups, notifications, users } from './db/schema.js';
 /** Как отправить запрос к API: снаружи — обычный fetch по адресу, изнутри cron — app.fetch без сети. */
 export type Fetcher = (path: string, init: RequestInit) => Promise<Response>;
 
-const WISHES: Record<string, { items: { title: string; comment?: string }[]; dontGift: string; sizes: string }> = {
-  'Алия': { items: [{ title: 'Книга «Тайная история»', comment: 'бумажная' }, { title: 'Набор для каллиграфии' }], dontGift: 'косметика, сладкое', sizes: 'S' },
-  'Бекзат': { items: [{ title: 'Термокружка', comment: 'чёрная, 450 мл' }, { title: 'Настольная игра «Каркассон»' }], dontGift: 'носки', sizes: 'L' },
+type DemoItem = { title: string; comment?: string; url?: string; imageUrl?: string; price?: number; currency?: string };
+// Часть желаний — настоящие товары из маркетплейса (данные получены нашим же парсером ссылок), чтобы в демо были видны фото, цена и плашка магазина.
+const WISHES: Record<string, { items: DemoItem[]; dontGift: string; sizes: string }> = {
+  'Алия': { items: [{ title: 'Если все кошки в мире исчезнут', comment: 'бумажная книга', url: 'https://www.flip.kz/catalog?prod=2784415', imageUrl: 'https://s.f.kz/prod/2785/2784415_1000.jpg?v=366021', price: 1892, currency: 'KZT' }, { title: 'Набор для каллиграфии' }], dontGift: 'косметика, сладкое', sizes: 'S' },
+  'Бекзат': { items: [{ title: 'Кофе молотый «Crema e Gusto»', url: 'https://www.flip.kz/catalog?prod=1252710', imageUrl: 'https://s.f.kz/prod/1253/1252710_550.jpg?v=710376', price: 4450, currency: 'KZT' }, { title: 'Термокружка', comment: 'чёрная, 450 мл' }, { title: 'Настольная игра «Каркассон»' }], dontGift: 'носки', sizes: 'L' },
   'Дана': { items: [{ title: 'Плёночный фотоаппарат', comment: 'можно б/у' }, { title: 'Свеча с запахом хвои' }], dontGift: 'игрушки', sizes: 'M, обувь 38' },
   'Ерлан': { items: [{ title: 'Перчатки для бега' }, { title: 'Беспроводная зарядка' }], dontGift: 'алкоголь', sizes: 'XL' },
-  'Жанар': { items: [{ title: 'Пазл на 1000 деталей', comment: 'пейзажи' }, { title: 'Чай улун' }], dontGift: 'кружки', sizes: 'M' },
+  'Жанар': { items: [{ title: 'Атомные привычки', comment: 'Джеймс Клир', url: 'https://www.flip.kz/catalog?prod=3352469', imageUrl: 'https://s.f.kz/prod/3353/3352469_1000.jpg?v=516212', price: 2447, currency: 'KZT' }, { title: 'Пазл на 1000 деталей', comment: 'пейзажи' }, { title: 'Чай улун' }], dontGift: 'кружки', sizes: 'M' },
   'Тимур': { items: [{ title: 'Скетчбук A5' }, { title: 'Маркеры для скетчинга' }], dontGift: 'одежда', sizes: '—' },
 };
 

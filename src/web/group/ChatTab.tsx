@@ -120,11 +120,11 @@ export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; u
     <div className="stack-sm">
       <div className="seg seg-wide" role="tablist" aria-label="Чаты">
         <button role="tab" aria-selected={side === 'recipient'} className={side === 'recipient' ? 'sel' : ''} onClick={() => setSide('recipient')}>
-          Моему получателю
+          Получателю
           {side !== 'recipient' && unread.recipient > 0 && <span className="tab-badge">{unread.recipient}</span>}
         </button>
         <button role="tab" aria-selected={side === 'santa'} className={side === 'santa' ? 'sel' : ''} onClick={() => setSide('santa')}>
-          От Тайного Санты
+          Моему Санте
           {side !== 'santa' && unread.santa > 0 && <span className="tab-badge">{unread.santa}</span>}
         </button>
       </div>

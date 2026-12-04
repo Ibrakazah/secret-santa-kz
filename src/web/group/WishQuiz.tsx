@@ -104,11 +104,11 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
           )}
           {last ? (
             <button className="btn btn-primary" onClick={() => save.mutate()} disabled={save.isPending}>
-              {save.isPending ? 'Сохраняем…' : sel.size ? `Добавить ${sel.size} в вишлист` : 'Сохранить ответы'}
+              {save.isPending ? 'Сохраняем…' : sel.size ? `В вишлист: ${sel.size}` : 'Сохранить ответы'}
             </button>
           ) : (
             <button className="btn btn-primary" onClick={() => setStep(step + 1)}>
-              {step === 0 && !interests.length ? 'Пропустить' : 'Дальше'}
+              {step === 0 && !interests.length ? 'Дальше без интересов' : 'Дальше'}
             </button>
           )}
         </div>

@@ -314,23 +314,26 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
 
   const empty = q.data.items.length === 0;
+  const cta = (
+        <section className={`quiz-cta ${empty ? 'big' : ''}`}>
+          <div className="quiz-cta-art" aria-hidden="true">🎄</div>
+          <div className="quiz-cta-text">
+            <strong>{empty ? 'Не знаете, что попросить?' : 'Добавить ещё идей?'}</strong>
+            <small>Пять вопросов — и готовый вишлист под бюджет группы.</small>
+          </div>
+          <div className="quiz-cta-btns">
+            <button className="btn btn-gold btn-sm" onClick={() => setQuiz(true)}>
+              <Icon name="sparkle" size={18} /> Пройти опросник
+            </button>
+            <Link className="btn-link on-dark-link" to={`/ideas?g=${groupId}&budget=${budget}&cur=${currency}`}>
+              Смотреть подборки
+            </Link>
+          </div>
+        </section>
+  );
   return (
     <div className="stack">
-      <section className={`quiz-cta ${empty ? 'big' : ''}`}>
-        <div className="quiz-cta-art" aria-hidden="true">🎄</div>
-        <div className="quiz-cta-text">
-          <strong>{empty ? 'Не знаете, что попросить?' : 'Добавить ещё идей?'}</strong>
-          <small>Пять вопросов — и готовый вишлист под бюджет группы.</small>
-        </div>
-        <div className="quiz-cta-btns">
-          <button className="btn btn-gold btn-sm" onClick={() => setQuiz(true)}>
-            <Icon name="sparkle" size={18} /> Пройти опросник
-          </button>
-          <Link className="btn-link on-dark-link" to={`/ideas?g=${groupId}&budget=${budget}&cur=${currency}`}>
-            Смотреть подборки
-          </Link>
-        </div>
-      </section>
+      {empty && cta}
       <section className="card">
         <div className="card-head">
           <h2>Мой вишлист</h2>
@@ -361,6 +364,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
           </ul>
         )}
       </section>
+      {!empty && cta}
       <Meta key={metaKey} groupId={groupId} data={q.data} />
       <WishQuiz
         open={quiz}
