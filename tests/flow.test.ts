@@ -350,12 +350,16 @@ describe('отмена жеребьёвки', () => {
     const after = (await clients[2].get('/notifications')).json.items as any[];
     expect(after.filter((n) => n.kind === 'drawn')).toHaveLength(1);
     expect(after.some((n) => n.kind === 'draw_cancelled')).toBe(false);
-    // прочитанное не трогаем: это уже история
+    // прочитанное «прошла» о старых парах тоже уходит (ведёт к парам, которых нет), прочитанное «отменили» остаётся историей
     await clients[2].post('/notifications/read', {});
     expect((await clients[0].post(`/groups/${gid}/draw/cancel`)).status).toBe(200);
     const kept = (await clients[2].get('/notifications')).json.items as any[];
-    expect(kept.filter((n) => n.kind === 'drawn')).toHaveLength(1);
+    expect(kept.filter((n) => n.kind === 'drawn')).toHaveLength(0);
     expect(kept.filter((n) => n.kind === 'draw_cancelled' && !n.read)).toHaveLength(1);
+    expect((await clients[0].post(`/groups/${gid}/draw`)).status).toBe(200);
+    const again = (await clients[2].get('/notifications')).json.items as any[];
+    expect(again.filter((n) => n.kind === 'draw_cancelled')).toHaveLength(0);
+    expect(again.filter((n) => n.kind === 'drawn')).toHaveLength(1);
   });
 
   it('до жеребьёвки и после раскрытия отменить нельзя', async () => {

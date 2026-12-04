@@ -24,7 +24,7 @@ const fmtDate = (d: string) => {
 };
 
 /**
- * Пары сменились (новая жеребьёвка или отмена): непрочитанные уведомления о прошлых парах устарели —
+ * Пары сменились (новая жеребьёвка или отмена): уведомления о прошлых парах устарели —
  * «жеребьёвка прошла», «отменили», сообщения старых чатов. Убираем их, чтобы колокольчик не копил
  * по уведомлению на каждую перепробу и в Telegram не ушло то, что уже неправда.
  */
@@ -34,8 +34,12 @@ async function dropStale(tx: DBorTx, groupId: string) {
     .where(
       and(
         eq(notifications.groupId, groupId),
-        isNull(notifications.readAt),
-        inArray(notifications.kind, ['drawn', 'draw_cancelled', 'message', 'gone']),
+        or(
+          // о прошлых парах и их чатах (чаты при отмене удаляются) — даже прочитанные: ссылки ведут в пустоту
+          inArray(notifications.kind, ['drawn', 'message', 'gone']),
+          // «жеребьёвку отменили» — история; убираем только непрочитанные, чтобы не копились
+          and(eq(notifications.kind, 'draw_cancelled'), isNull(notifications.readAt)),
+        ),
       ),
     );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import type { DrawCheck, ExclusionsBody, GroupDetail, Member, Progress } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
 import { useAct, useExclusions, useProgress } from '../lib/hooks';
@@ -514,9 +515,12 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
   const [del, setDel] = useState(false);
   const [undo, setUndo] = useState(false);
   const goneCount = detail.members.filter((m) => m.gone).length;
+  const qc = useQueryClient();
   const cancel = useAct(() => api<GroupDetail>(`/groups/${g.id}/draw/cancel`, { method: 'POST' }), {
-    invalidate: [['group', g.id], ['groups'], ['recipient', g.id]],
+    invalidate: [['group', g.id], ['groups']],
     onSuccess: () => {
+      // получателя больше нет: убираем из кеша, а не перезапрашиваем (перезапрос до обновления группы даёт 404)
+      qc.removeQueries({ queryKey: ['recipient', g.id] });
       setUndo(false);
       toast('Жеребьёвка отменена — группа снова открыта');
     },
