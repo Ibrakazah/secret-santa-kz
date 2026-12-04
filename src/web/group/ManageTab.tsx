@@ -279,6 +279,18 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const n = detail.members.filter((m) => !m.gone).length;
+  // при открытии подтверждения — сухой прогон: предупреждение organizer_hint должно дойти до того, кто жмёт кнопку
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!confirm) return;
+    let alive = true;
+    api<DrawCheck>(`/groups/${id}/draw/check`, { method: 'POST' })
+      .then((r) => alive && setHint(r.ok && r.warning === 'organizer_hint'))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [confirm, id]);
   const draw = useAct(() => api<GroupDetail>(`/groups/${id}/draw`, { method: 'POST' }), {
     invalidate: [['group', id], ['groups']],
     silent: true,
@@ -300,6 +312,11 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
     <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title="Провести жеребьёвку?" confirmLabel="Провести" busy={draw.isPending} onConfirm={() => draw.mutate()}>
       <p>Пары определятся прямо сейчас, и это нельзя отменить. После жеребьёвки в группу уже не вступить.</p>
       {n === 3 && <p className="notice notice-warn">В группе из 3 человек пары легко вычислить — лучше 4 и больше.</p>}
+      {hint && n > 3 && (
+        <p className="notice notice-warn">
+          С такими исключениями вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.
+        </p>
+      )}
       {detail.members.some((m) => m.isBot && !m.gone) && (
         <p className="notice notice-warn">
           В группе есть боты ({detail.members.filter((m) => m.isBot && !m.gone).length}). Они участвуют наравне со всеми: кому-то из людей Сантой может выпасть бот, а кто-то будет дарить боту. Для настоящего обмена подарками уберите ботов во вкладке «Участники».

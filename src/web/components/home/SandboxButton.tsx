@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useMe } from '../../lib/hooks';
 import { useToast } from '../Toast';
 import { Icon } from '../Icon';
 import { ASBOT_PARAM, type GroupDetail, type Member } from '../../../shared/api';
@@ -19,14 +20,21 @@ const BOT_WISHES: { title: string; comment: string }[][] = [
 const iso = (d: Date) => d.toISOString();
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+// идёт ли сборка: вне компонента, чтобы перемонтирование кнопки (обновился список групп) не дало нажать второй раз
+let building = false;
+
 export function SandboxButton() {
-  const [busy, setBusy] = useState(false);
+  const me = useMe().data;
+  const [busy, setBusy] = useState(building);
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
 
   const run = async () => {
+    if (building) return;
+    building = true;
     setBusy(true);
+    let created: string | null = null;
     try {
       const now = Date.now();
       const { group: g } = await api<GroupDetail>('/groups', {
@@ -38,6 +46,7 @@ export function SandboxButton() {
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Almaty',
         },
       });
+      created = g.id;
       for (const wishes of BOT_WISHES) {
         const bot = await api<Member>(`/groups/${g.id}/bots`, { body: {} });
         for (const w of wishes) await api(`/groups/${g.id}/wishlist/items?${ASBOT_PARAM}=${bot.userId}`, { body: w });
@@ -46,11 +55,20 @@ export function SandboxButton() {
       toast('Пробная группа готова: заполните вишлист и проведите жеребьёвку во вкладке «Управление»');
       nav(`/g/${g.id}`);
     } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : 'Не получилось создать пробную группу', 'error');
+      if (created) {
+        // группа уже есть — ведём в неё, ботов можно добавить во вкладке «Участники»
+        await qc.invalidateQueries({ queryKey: ['groups'] });
+        toast('Группа создана, но не все боты добавились — добавьте их во вкладке «Участники»', 'error');
+        nav(`/g/${created}`);
+      } else toast(e instanceof Error && e.message ? e.message : 'Не получилось создать пробную группу', 'error');
     } finally {
+      building = false;
       setBusy(false);
     }
   };
+
+  // демо-аккаунты общие: «личная» группа под ними была бы видна всем, кто вошёл тем же героем
+  if (!me || me.isDemo) return null;
 
   return (
     <button type="button" className="hm-ideas hm-sandbox" onClick={run} disabled={busy} aria-busy={busy}>

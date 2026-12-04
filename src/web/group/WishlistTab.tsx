@@ -104,10 +104,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     fromShare.current = false;
     setTitleOpen(!editing);
     setFound(null);
+    reqSeq.current++; // ответ запроса из прошлого открытия окна больше не нужен
+    setFetching(false);
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [found, setFound] = useState<UnfurlResult | null>(null);
   const fromShare = useRef(false);
+  const reqSeq = useRef(0);
   const unfurl = async (raw: string) => {
     const u = raw.trim();
     if (!isHttp(u) || u === lastFetched.current) return;
@@ -120,8 +123,10 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
       setCurrency(null);
     }
     setFetching(true);
+    const my = ++reqSeq.current;
     try {
       const r = await api<UnfurlResult>('/unfurl', { body: { url: u } });
+      if (my !== reqSeq.current) return; // ссылку уже сменили — этот ответ про старый товар
       // догадка по адресу хуже, чем название из текста «Поделиться» — его не перетираем
       if (r.partial && fromShare.current) return;
       setFound(r);
@@ -134,7 +139,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     } catch {
       /* тихо: остаётся ручной ввод */
     } finally {
-      setFetching(false);
+      if (my === reqSeq.current) setFetching(false);
     }
   };
 

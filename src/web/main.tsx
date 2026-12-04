@@ -10,11 +10,11 @@ import { TgAuthGate, TgBridge } from './components/TgBridge';
 
 // после нового деплоя старые чанки пропадают: перезагружаем страницу один раз
 window.addEventListener('vite:preloadError', (e) => {
+  // без сети перезагрузка увела бы на страницу браузера «Нет интернета» — пусть ошибку покажет Boundary
+  if (!navigator.onLine || sessionStorage.getItem('chunk-reload')) return;
   e.preventDefault();
-  if (!sessionStorage.getItem('chunk-reload')) {
-    sessionStorage.setItem('chunk-reload', '1');
-    location.reload();
-  }
+  sessionStorage.setItem('chunk-reload', '1');
+  location.reload();
 });
 setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10_000);
 
