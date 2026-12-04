@@ -17,6 +17,7 @@ import { RevealTab } from '../group/RevealTab';
 import { ApiError } from '../lib/api';
 import { useTitle } from '../lib/title';
 
+import { t } from '../i18n';
 type TabId = 'people' | 'wishlist' | 'manage' | 'give' | 'santa' | 'reveal';
 
 const TAB_ICON: Record<TabId, string> = {
@@ -51,7 +52,7 @@ function GarlandRule() {
 
 function GroupSkeleton() {
   return (
-    <div className="stack" role="status" aria-label="Открываем группу…">
+    <div className="stack" role="status" aria-label={t('Открываем группу…')}>
       <div className="gs-line" />
       <div className="gs-tabs">
         <span className="gs-pill" />
@@ -83,13 +84,13 @@ export function GroupPage() {
   // Порядок вкладок фиксирован: недоступные скрываются, остальные не переставляются.
   const tabs: { id: TabId; label: string; badge?: number; fresh?: boolean }[] = [];
   if (drawn) {
-    tabs.push({ id: 'give', label: 'Кому я дарю', badge: unread.recipient });
-    tabs.push({ id: 'santa', label: 'Мой Санта', badge: unread.santa });
+    tabs.push({ id: 'give', label: t('Кому я дарю'), badge: unread.recipient });
+    tabs.push({ id: 'santa', label: t('Мой Санта'), badge: unread.santa });
   }
-  tabs.push({ id: 'wishlist', label: 'Вишлист' });
-  tabs.push({ id: 'people', label: 'Участники' });
-  if (drawn) tabs.push({ id: 'reveal', label: 'Раскрытие', fresh: status === 'revealed' });
-  if (isOrg) tabs.push({ id: 'manage', label: 'Управление' });
+  tabs.push({ id: 'wishlist', label: t('Вишлист') });
+  tabs.push({ id: 'people', label: t('Участники') });
+  if (drawn) tabs.push({ id: 'reveal', label: t('Раскрытие'), fresh: status === 'revealed' });
+  if (isOrg) tabs.push({ id: 'manage', label: t('Управление') });
 
   const active: TabId = shown;
 
@@ -103,7 +104,7 @@ export function GroupPage() {
   }, [active, id]);
 
   const activeLabel = tabs.find((t) => t.id === active)?.label;
-  useTitle(q.data ? `${activeLabel} · ${q.data.group.name}` : 'Группа');
+  useTitle(q.data ? `${activeLabel} · ${q.data.group.name}` : t('Группа'));
 
   // Активная вкладка — в центр полосы (иначе на мобильном она уходит под правое затухание),
   // а затухание включаем, только когда справа действительно есть ещё вкладки.
@@ -142,19 +143,19 @@ export function GroupPage() {
     return gone ? (
       <div className="card center-text">
         <IlluEnvelope />
-        <h2>Группа не найдена</h2>
-        <p className="muted">Возможно, вы не в этой группе. Если у вас есть код приглашения — введите его на главной.</p>
+        <h2>{t('Группа не найдена')}</h2>
+        <p className="muted">{t('Возможно, вы не в этой группе. Если у вас есть код приглашения — введите его на главной.')}</p>
         <Link to="/" className="btn btn-primary">
-          На главную
+          {t('На главную')}
         </Link>
       </div>
     ) : (
       <div className="card center-text group-error" role="alert">
         <Illu name="garland-broken" size={140} />
-        <h2>Не достучались до Северного полюса</h2>
-        <p className="muted">Проверьте интернет и попробуйте ещё раз.</p>
+        <h2>{t('Не достучались до Северного полюса')}</h2>
+        <p className="muted">{t('Проверьте интернет и попробуйте ещё раз.')}</p>
         <button className="btn btn-primary" onClick={() => q.refetch()}>
-          Повторить
+          {t('Повторить')}
         </button>
       </div>
     );
@@ -177,11 +178,11 @@ export function GroupPage() {
   return (
     <div className="stack">
       <Link to="/" className="back-link">
-        <Icon name="back" size={18} /> Мои группы
+        <Icon name="back" size={18} /> {t('Мои группы')}
       </Link>
       {stale && (
         <p className="stale-note" role="status">
-          Нет связи — данные могут быть устаревшими. Обновим сами, когда сеть вернётся.
+          {t('Нет связи — данные могут быть устаревшими. Обновим сами, когда сеть вернётся.')}
         </p>
       )}
       <section className="group-head">
@@ -193,17 +194,17 @@ export function GroupPage() {
           <p className="group-meta">
             <span>{d.members.length} {plural(d.members.length, 'участник', 'участника', 'участников')}</span>
             <span>{budgetText(g.budget, g.currency)}</span>
-            <span>Вручение {dateRu(g.exchangeDate, false)}</span>
+            <span>{t('Вручение {date}', { date: dateRu(g.exchangeDate, false) })}</span>
           </p>
         </div>
         {showCount && (
-          <div className="group-count" aria-label={days === 0 ? 'Вручение сегодня' : `До вручения ${days} ${plural(days, 'день', 'дня', 'дней')}`}>
+          <div className="group-count" aria-label={days === 0 ? t('Вручение сегодня') : t('До вручения {n} {unit}', { n: days, unit: plural(days, 'день', 'дня', 'дней') })}>
             {days === 0 ? (
-              <strong className="group-count-today">Сегодня!</strong>
+              <strong className="group-count-today">{t('Сегодня!')}</strong>
             ) : (
               <>
                 <strong>{days}</strong>
-                <small>{plural(days, 'день', 'дня', 'дней')} до вручения</small>
+                <small>{t('{unit} до вручения', { unit: plural(days, 'день', 'дня', 'дней') })}</small>
               </>
             )}
           </div>
@@ -214,7 +215,7 @@ export function GroupPage() {
       <nav
         className="tabs"
         role="tablist"
-        aria-label="Разделы группы"
+        aria-label={t('Разделы группы')}
         ref={barRef}
         onKeyDown={(e) => {
           const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -240,7 +241,7 @@ export function GroupPage() {
             <Icon name={TAB_ICON[t.id]} size={18} />
             {t.label}
             {((!!t.badge && t.badge > 0) || (t.fresh && active !== t.id)) && (
-              <span className="tab-new" role="img" aria-label={t.badge ? `Непрочитанных: ${t.badge}` : 'Есть новое'} />
+              <span className="tab-new" role="img" aria-label={t.badge ? t('Непрочитанных: {badge}', { badge: t.badge }) : t('Есть новое')} />
             )}
           </button>
         ))}

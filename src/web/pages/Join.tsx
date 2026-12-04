@@ -8,6 +8,7 @@ import { Illu } from '../components/Illustrations';
 import { InviteEnvelope } from '../components/home/InviteEnvelope';
 import { useMainButton } from '../components/TgBridge';
 
+import { t } from '../i18n';
 export function JoinPage() {
   const { code = '' } = useParams();
   const nav = useNavigate();
@@ -20,11 +21,11 @@ export function JoinPage() {
 
   const canJoin = !!me && !!invite.data && invite.data.status === 'open' && !invite.data.isMember;
   // В Mini App «Вступить» — главная кнопка Telegram; обычную на экране тогда не рисуем.
-  const tgMain = useMainButton({ text: 'Вступить в группу', onClick: () => join.mutate(), busy: join.isPending, show: canJoin });
+  const tgMain = useMainButton({ text: t('Вступить в группу'), onClick: () => join.mutate(), busy: join.isPending, show: canJoin });
 
-  useTitle(invite.data ? `Приглашение в «${invite.data.name}»` : 'Приглашение');
+  useTitle(invite.data ? t('Приглашение в «{name}»', { name: invite.data.name }) : t('Приглашение'));
 
-  if (invite.isPending || mePending) return <Spinner label="Открываем приглашение…" />;
+  if (invite.isPending || mePending) return <Spinner label={t('Открываем приглашение…')} />;
   // Сеть или сервер упали — это не «код неверный»: даём повторить, а не пугаем опечаткой.
   if (invite.isError && !(invite.error instanceof ApiError && invite.error.status === 404)) {
     return (
@@ -37,10 +38,10 @@ export function JoinPage() {
     return (
       <div className="card center-text invite-card invite-missing">
         <Illu name="return-to-sender" size={140} />
-        <h2>Приглашение не найдено</h2>
-        <p className="muted">Проверьте код: возможно, в нём опечатка, или организатор удалил группу.</p>
+        <h2>{t('Приглашение не найдено')}</h2>
+        <p className="muted">{t('Проверьте код: возможно, в нём опечатка, или организатор удалил группу.')}</p>
         <Link to="/" className="btn btn-primary">
-          На главную
+          {t('На главную')}
         </Link>
       </div>
     );
@@ -52,23 +53,23 @@ export function JoinPage() {
       <InviteEnvelope invite={g}>
         {g.isMember ? (
           <>
-            <p className="muted">Вы уже в этой группе.</p>
+            <p className="muted">{t('Вы уже в этой группе.')}</p>
             <Link to={`/g/${g.groupId}`} className="btn btn-primary btn-block">
-              Открыть группу
+              {t('Открыть группу')}
             </Link>
           </>
         ) : closed ? (
-          <p className="notice notice-warn">Жеребьёвка уже прошла — вступить нельзя.</p>
+          <p className="notice notice-warn">{t('Жеребьёвка уже прошла — вступить нельзя.')}</p>
         ) : tgMain ? null : me ? (
           <button className="btn btn-primary btn-block" onClick={() => join.mutate()} disabled={join.isPending}>
-            {join.isPending ? 'Вступаем…' : 'Вступить в группу'}
+            {join.isPending ? t('Вступаем…') : t('Вступить в группу')}
           </button>
         ) : (
           <>
             <Link to={`/auth?next=${encodeURIComponent(`/j/${code}`)}`} className="btn btn-primary btn-block">
-              Войти и вступить
+              {t('Войти и вступить')}
             </Link>
-            <p className="muted small">Войдите или зарегистрируйтесь — и вернётесь сюда, останется нажать «Вступить».</p>
+            <p className="muted small">{t('Войдите или зарегистрируйтесь — и вернётесь сюда, останется нажать «Вступить».')}</p>
           </>
         )}
       </InviteEnvelope>
