@@ -17,7 +17,7 @@ import { loadWishlist } from '../routes/wishlist.js';
 import { onMessage, onReminder } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
 import { giftIdeas } from '../ai/ideas.js';
-import { botReceives, botReplyOnce, botSantaBuys } from './bots.js';
+import { botReceives, botReply, botSantaBuys } from './bots.js';
 import { groupNames } from './redact.js';
 import { revealIfDue, revealNow, revealStatus } from './reveal.js';
 import { suggestForRequest } from '../ideas/service.js';
@@ -209,7 +209,7 @@ pairsRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
       .set(iAmGiver ? { giverLastReadSeq: Number(next) } : { receiverLastReadSeq: Number(next) })
       .where(eq(assignments.id, a.id));
     await onMessage(tx, group, a, iAmGiver, receiverName, now());
-    if (iAmGiver) await botReplyOnce(tx, group, a, now()); // получатель-бот отвечает один раз
+    if (iAmGiver) await botReply(tx, group, a, now(), clean.text); // получатель-бот отвечает по смыслу, до 6 раз
     return row;
   });
   return c.json(toMessage(msg, iAmGiver, names), 201);

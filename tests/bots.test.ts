@@ -199,16 +199,21 @@ describe('боты после жеребьёвки', () => {
     expect((await org.get(`/groups/${group.id}/santa`)).json.santaBought).toBe(true);
   });
 
-  it('бот-получатель отвечает ровно один раз и «получает» подарок', async () => {
+  it('бот-получатель отвечает по смыслу (не больше 7 раз) и «получает» подарок', async () => {
     const { env, org, group, orgId } = await soloDemo();
     const rec = await org.get(`/groups/${group.id}/recipient`);
     expect(rec.json.name).toMatch(/^Бот /);
     expect(rec.json.wishlist.items[0].title).toMatch(/Желание бота/);
     await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Привет!' });
-    await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Ты тут?' });
-    await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Ещё одно' });
+    await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Какой у тебя любимый цвет?' });
+    await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Что ты давно хочешь?' });
     const th = await org.get(`/groups/${group.id}/chat/recipient`);
-    expect(th.json.messages.map((m: any) => m.mine)).toEqual([true, false, true, true]); // один ответ
+    expect(th.json.messages.map((m: any) => m.mine)).toEqual([true, false, true, false, true, false]);
+    expect(th.json.messages[3].text).toMatch(/Люблю/);
+    expect(th.json.messages[5].text).toMatch(/Желание бота/);
+    for (let i = 0; i < 6; i++) await org.post(`/groups/${group.id}/chat/recipient`, { text: `Ещё ${i}` });
+    const all = (await org.get(`/groups/${group.id}/chat/recipient`)).json.messages;
+    expect(all.filter((m: any) => !m.mine)).toHaveLength(7); // 6 ответов + «больше ничего не скажу»
     expect(await env.db.select().from(notifications).where(and(eq(notifications.userId, orgId), eq(notifications.kind, 'message')))).toBeTruthy();
 
     await org.post(`/groups/${group.id}/bought`, { value: true });

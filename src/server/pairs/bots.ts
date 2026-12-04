@@ -4,7 +4,7 @@
 // Модуль читает assignments, поэтому живёт в pairs/ (инвариант кода в tests/features.test.ts).
 import { and, eq, sql } from 'drizzle-orm';
 import type { DBorTx } from '../db/index.js';
-import { assignments, memberships, messages, users } from '../db/schema.js';
+import { assignments, memberships, messages, users, wishlistItems } from '../db/schema.js';
 import { onMessage } from '../notify/events.js';
 import { redactForGroup } from './redact.js';
 
@@ -13,6 +13,38 @@ const REPLIES = [
   'Привет, Санта! Рад(а) общению. Из пожеланий — всё, что есть в моём вишлисте, остальное доверяю твоему вкусу.',
   'Спасибо за сообщение! Не переживай насчёт выбора — любой подарок от души мне понравится.',
 ];
+
+// Ответы на заготовки вопросов из чата (и похожие вопросы своими словами). Бот всегда отвечает одинаково — детерминированно.
+const COLORS = ['тёмно-зелёный, как ёлка', 'бордовый и всё винное', 'небесно-голубой', 'тёплый бежевый', 'чёрный — классика', 'горчичный жёлтый'];
+const ALLERGY = [
+  'Аллергии нет, но не люблю резкие запахи — духи и свечи лучше не надо.',
+  'Есть аллергия на орехи, так что сладости — осторожно 🙏',
+  'Аллергий нет! Разве что на шерсть немного — колючие свитера не моё.',
+  'Ничего такого, ем и пользуюсь всем. Только не цитрусы 🍊',
+];
+const SIZES = ['Одежда M, обувь 38.', 'Одежда L, обувь 42.', 'Одежда S, обувь 37.', 'Одежда XL, обувь 44.'];
+const THANKS = ['Тебе спасибо! 🎄', 'Это тебе спасибо, Санта! ✨', 'Взаимно! С наступающим! ❄️'];
+const LATE = 'Больше ничего не скажу — пусть будет сюрприз! 🤫';
+/** Сколько раз бот отвечает в одном чате: хватает, чтобы пройти заготовки, и чат не превращается в болтовню с ботом. */
+const MAX_REPLIES = 6;
+
+async function topicReply(tx: DBorTx, groupId: string, botId: string, text: string, first: boolean): Promise<string> {
+  const t = text.toLowerCase();
+  if (/цвет/.test(t)) return `Люблю ${pick(COLORS, botId)} 🎨`;
+  if (/аллерг|нельзя|не ешь|непереносим/.test(t)) return pick(ALLERGY, botId);
+  if (/размер|носишь|одежд|обув/.test(t)) return pick(SIZES, botId);
+  if (/хочешь|мечта|мечтаешь|подарить|подарок|нравится|желан/.test(t)) {
+    const wish = await tx
+      .select({ title: wishlistItems.title })
+      .from(wishlistItems)
+      .where(and(eq(wishlistItems.groupId, groupId), eq(wishlistItems.userId, botId)))
+      .orderBy(wishlistItems.createdAt)
+      .limit(1);
+    return wish[0] ? `Давно мечтаю: «${wish[0].title}». Но любой подарок от души обрадует!` : pick(REPLIES, botId);
+  }
+  if (/спасиб|благодар/.test(t)) return pick(THANKS, botId);
+  return first ? pick(REPLIES, botId) : pick(REPLIES, botId + text.length);
+}
 
 /** Один и тот же бот всегда выбирает одну и ту же заготовку (детерминированно, без rng). */
 const pick = <T,>(list: T[], key: string): T => {
@@ -33,18 +65,23 @@ export async function botsOnDrawn(tx: DBorTx, g: { id: string; name: string; org
     .where(and(eq(memberships.groupId, g.id), sql`${memberships.userId} in (select id from ${users} where ${users.isBot})`));
 }
 
-/** Организатор написал своему получателю-боту: бот отвечает один раз, на первое сообщение. */
-export async function botReplyOnce(tx: DBorTx, g: { id: string; name: string }, a: { id: string; giverId: string; receiverId: string }, now: Date) {
+/**
+ * Организатор написал своему получателю-боту: бот отвечает на каждое сообщение (до MAX_REPLIES раз), по смыслу —
+ * на заготовки «цвет / аллергия / что хочешь», размер, спасибо; на остальное — дружелюбная заготовка.
+ */
+export async function botReply(tx: DBorTx, g: { id: string; name: string }, a: { id: string; giverId: string; receiverId: string }, now: Date, text: string) {
   const [bot] = await tx.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.id, a.receiverId), eq(users.isBot, true)));
   if (!bot) return;
   const [r] = await tx
     .select({ replied: sql<number>`count(*) filter (where not ${messages.fromGiver})::int`, last: sql<number>`coalesce(max(${messages.seq}), 0)::int` })
     .from(messages)
     .where(eq(messages.assignmentId, a.id));
-  if (Number(r.replied) > 0) return;
+  const replied = Number(r.replied);
+  if (replied > MAX_REPLIES) return;
   const seq = Number(r.last) + 1;
+  const answer = replied === MAX_REPLIES ? LATE : await topicReply(tx, g.id, bot.id, text, replied === 0);
   // заготовка тоже идёт через скрытие имён: правило «в чате нет имён» не имеет исключений для ботов
-  const clean = await redactForGroup(tx, g.id, pick(REPLIES, bot.id));
+  const clean = await redactForGroup(tx, g.id, answer);
   await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: false, body: clean.text, masked: clean.count });
   await tx.update(assignments).set({ receiverLastReadSeq: seq }).where(eq(assignments.id, a.id));
   await onMessage(tx, g, a, false, bot.name, now);
