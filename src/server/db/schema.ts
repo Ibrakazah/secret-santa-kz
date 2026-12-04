@@ -173,3 +173,28 @@ export const jobState = pgTable('job_state', {
   lastRunAt: timestamp('last_run_at', { withTimezone: true }).notNull(),
 });
 
+
+// Казахстанский ретранслятор парсера: задания для агента на ноутбуке (пулл-схема, без входящих туннелей).
+export const relayJobs = pgTable(
+  'relay_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    url: text('url').notNull(),
+    /** Кто попросил (для лимита заданий на пользователя); без внешнего ключа: задание живёт минуты. */
+    userId: uuid('user_id'),
+    /** pending → claimed → done | failed */
+    status: text('status').notNull().default('pending'),
+    result: jsonb('result'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+  },
+  (t) => [index('relay_jobs_status_idx').on(t.status, t.createdAt)],
+);
+
+// Готовые карточки от ретранслятора (и «прогрев» демо): ключ — sha256 нормализованной ссылки.
+export const productCache = pgTable('product_cache', {
+  urlHash: text('url_hash').primaryKey(),
+  url: text('url').notNull(),
+  result: jsonb('result').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});

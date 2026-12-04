@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTitle } from '../lib/title';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGroups, useMe } from '../lib/hooks';
 import { budgetText, dateRu, plural } from '../lib/format';
@@ -13,6 +14,7 @@ function extractCode(raw: string) {
 }
 
 export function HomePage() {
+  useTitle('Мои группы');
   const { data: me } = useMe();
   const groups = useGroups();
   const nav = useNavigate();
@@ -47,7 +49,15 @@ export function HomePage() {
           {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}
           {groups.data && groups.data.length === 0 && (
             <div className="card">
-              <Empty art={<IlluHouse />} title="Пока вы ни в одной группе">
+              <Empty
+                art={<IlluHouse />}
+                title="Пока вы ни в одной группе"
+                action={
+                  <Link to="/groups/new" className="btn btn-primary btn-sm">
+                    <Icon name="plus" size={18} /> Создать группу
+                  </Link>
+                }
+              >
                 Создайте свою группу и пригласите друзей или коллег — или введите код, который вам прислали.
               </Empty>
             </div>
@@ -160,7 +170,15 @@ export function HomePage() {
           {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}
           {groups.data && groups.data.length === 0 && (
             <div className="card">
-              <Empty art={<IlluHouse />} title="Пока вы ни в одной группе">
+              <Empty
+                art={<IlluHouse />}
+                title="Пока вы ни в одной группе"
+                action={
+                  <Link to="/groups/new" className="btn btn-primary btn-sm">
+                    <Icon name="plus" size={18} /> Создать группу
+                  </Link>
+                }
+              >
                 Создайте свою группу и пригласите друзей или коллег — или введите код, который вам прислали.
               </Empty>
             </div>

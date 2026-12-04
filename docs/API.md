@@ -47,7 +47,10 @@
 | POST `/api/groups/:id/thanks` | получатель, revealed | `ThanksInput` | 204 |
 | POST `/api/groups/:id/remind` | организатор, drawn | — | 204 (не чаще раза в 10 мин, иначе 429) |
 | POST `/api/groups/:id/recipient/ideas` | даритель | — | `IdeasResult` |
-| POST `/api/unfurl` | авториз. | `UnfurlInput` | `UnfurlResult` |
+| POST `/api/unfurl` | авториз. | `UnfurlInput` | `UnfurlResult` (`source: 'relay'` — карточка от казахстанского ретранслятора, ADR-19) |
+| POST `/api/relay/claim` | `Bearer RELAY_TOKEN` (без токена в env — 404) | — | `{id, url}` или 204 (долгий опрос ≤ 5 с) |
+| POST `/api/relay/result` | `Bearer RELAY_TOKEN` | `{id, result}` или `{id, error}` | `{ok, status}`; плохой результат → 400 |
+| POST `/api/relay/push` | `Bearer RELAY_TOKEN` | `{items: [{url, result}]}` (≤ 100) | `{ok, stored}` |
 | GET `/api/notifications` | авториз. | — | `NotificationsPage` |
 | POST `/api/notifications/read` | авториз. | `{ids?: string[]}` | 204 |
 | POST `/api/cron` | `Authorization: Bearer CRON_SECRET` | — | `{ran: string[]}` |

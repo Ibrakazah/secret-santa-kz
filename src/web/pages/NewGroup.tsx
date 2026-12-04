@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTitle } from '../lib/title';
 import { Link, useNavigate } from 'react-router-dom';
 import type { GroupDetail } from '../../shared/api';
 import { api } from '../lib/api';
@@ -17,6 +18,7 @@ const CURRENCIES = [
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function NewGroupPage() {
+  useTitle('Новая группа');
   const nav = useNavigate();
   const now = new Date();
   const draw = new Date(now.getTime() + 24 * 3600 * 1000);

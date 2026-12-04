@@ -3,7 +3,7 @@ import type { ChatSide } from '../../shared/api';
 import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
 import { timeRu } from '../lib/format';
 import { Avatar, SantaSilhouette } from '../components/Avatar';
-import { Empty, ErrorBox } from '../components/Ui';
+import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { IlluEnvelope } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 
@@ -63,7 +63,7 @@ function Conversation({
   return (
     <div className="chat">
       <div className="chat-log" aria-live="polite">
-        {q.isPending ? null : q.isError && msgs.length === 0 ? (
+        {q.isPending ? <Spinner label="Открываем чат…" /> : q.isError && msgs.length === 0 ? (
           <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
         ) : msgs.length === 0 ? (
           <Empty art={<IlluEnvelope />} title="Пока ни слова">

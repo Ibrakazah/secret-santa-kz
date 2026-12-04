@@ -5,6 +5,7 @@ import { auth } from './routes/auth.js';
 import { groupsRoutes } from './routes/groups.js';
 import { wishlistRoutes } from './routes/wishlist.js';
 import { unfurlRoutes } from './routes/unfurl.js';
+import { relayRoutes } from './routes/relay.js';
 import { pairsRoutes } from './pairs/routes.js';
 import { notifyRoutes } from './notify/routes.js';
 import { runAllJobs, shouldRun } from './jobs.js';
@@ -25,7 +26,7 @@ export function createApp(deps: Deps) {
   // «Ленивый cron»: после запросов к API раз в минуту прогоняем фоновые задачи (страховка, если внешний cron молчит).
   app.use('*', async (c, next) => {
     await next();
-    if (c.req.path === '/api/cron' || c.req.path === '/api/health') return;
+    if (c.req.path === '/api/cron' || c.req.path === '/api/health' || c.req.path.startsWith('/api/relay/')) return; // агент опрашивает часто — не нагружаем его ленивым cron
     // Изменяющий запрос мог создать уведомления — досылаем их в Telegram сразу, не дожидаясь тика.
     if (c.req.method !== 'GET' && deps.telegram) {
       deps.defer(
@@ -85,6 +86,7 @@ export function createApp(deps: Deps) {
   app.route('/', wishlistRoutes);
   app.route('/', pairsRoutes);
   app.route('/', unfurlRoutes);
+  app.route('/', relayRoutes);
   app.route('/', notifyRoutes);
   return app;
 }
@@ -103,6 +105,7 @@ export function envFromProcess(): Env {
       .map((s) => s.trim())
       .filter(Boolean),
     CRON_SECRET: p.CRON_SECRET || undefined,
+    RELAY_TOKEN: p.RELAY_TOKEN || undefined,
     DEMO_RESET: p.DEMO_RESET === '1',
   };
 }

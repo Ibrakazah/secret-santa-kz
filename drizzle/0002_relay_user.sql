@@ -1,0 +1,1 @@
+ALTER TABLE "relay_jobs" ADD COLUMN "user_id" uuid;

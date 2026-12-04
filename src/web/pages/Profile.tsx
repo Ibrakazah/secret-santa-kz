@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTitle } from '../lib/title';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Avatar as AvatarId, Me, TelegramLink } from '../../shared/api';
@@ -11,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 
 export function ProfilePage() {
+  useTitle('Профиль');
   const { data: me } = useMe();
   const qc = useQueryClient();
   const toast = useToast();

@@ -3,7 +3,9 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { AuthConfig, Avatar as AvatarId, Me, MockUser } from '../../shared/api';
 import { api } from '../lib/api';
-import { useAct, useMe } from '../lib/hooks';
+import { useAct, useInvite, useMe } from '../lib/hooks';
+import { useTitle } from '../lib/title';
+import { budgetText, dateRu } from '../lib/format';
 import { resetSession, safeNext } from '../lib/queryClient';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
@@ -14,6 +16,9 @@ import { AVATAR_IDS } from '../lib/avatars';
 export function AuthPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
+  const inviteCode = /^\/j\/([^/?#]+)/.exec(next)?.[1];
+  const invitePreview = useInvite(inviteCode ? decodeURIComponent(inviteCode) : '', !!inviteCode);
+  useTitle('Вход');
   const { data: me, isPending } = useMe();
   const config = useQuery({ queryKey: ['auth-config'], queryFn: () => api<AuthConfig>('/auth/config'), retry: false });
   const mockOn = config.isError ? true : !!config.data?.mock;
@@ -55,7 +60,7 @@ export function AuthPage() {
   return (
     <div className="stack">
       <section className="hero">
-        <IlluTree />
+        {!inviteCode && <IlluTree />}
         <h1>Тайный Санта</h1>
         <p className="lead">
           {invite
@@ -63,6 +68,16 @@ export function AuthPage() {
             : 'Анонимный обмен подарками: жеребьёвка, чат с неизвестным и раскрытие в день вручения.'}
         </p>
       </section>
+
+      {invitePreview.data && (
+        <section className="card postcard invite-mini" aria-label="Приглашение">
+          <p className="eyebrow">Вас приглашает {invitePreview.data.organizerName}</p>
+          <h2>{invitePreview.data.name}</h2>
+          <p className="muted">
+            Вручение {dateRu(invitePreview.data.exchangeDate)} · бюджет {budgetText(invitePreview.data.budget, invitePreview.data.currency)}
+          </p>
+        </section>
+      )}
 
       {mockOn && (
         <div className="seg seg-wide" role="tablist" aria-label="Способ входа">

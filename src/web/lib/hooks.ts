@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   useMutation,
   useQuery,
@@ -68,11 +68,12 @@ export const useGroup = (id: string) =>
     refetchInterval: 15_000,
   });
 
-export const useInvite = (code: string) =>
+export const useInvite = (code: string, enabled = true) =>
   useQuery({
     queryKey: ['invite', code],
     queryFn: () => api<InvitePreview>(`/invites/${encodeURIComponent(code)}`),
     retry: false,
+    enabled,
   });
 
 export const useWishlist = (id: string) =>
@@ -197,7 +198,7 @@ export function useAct<TVars = void, TData = unknown>(
 ) {
   const qc = useQueryClient();
   const toast = useToast();
-  return useMutation({
+  const m = useMutation({
     mutationFn: fn,
     onSuccess: (data) => {
       opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }));
@@ -208,6 +209,20 @@ export function useAct<TVars = void, TData = unknown>(
       opts.onError?.(e);
     },
   });
+  // Пока запрос в полёте, повторный вызов игнорируем: Enter в форме и быстрый двойной тап
+  // обходят disabled у кнопки, а на сервер уходило бы два одинаковых запроса.
+  const busy = useRef(false);
+  busy.current = m.isPending;
+  const { mutate } = m;
+  const guarded = useCallback<typeof mutate>(
+    (...args) => {
+      if (busy.current) return;
+      busy.current = true;
+      mutate(...args);
+    },
+    [mutate],
+  );
+  return { ...m, mutate: guarded };
 }
 
 export type { IdeasResult };

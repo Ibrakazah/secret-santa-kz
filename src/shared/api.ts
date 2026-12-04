@@ -260,7 +260,7 @@ export const UnfurlResult = z.object({
   /** id магазина из shared/stores (kaspi, wildberries…), если ссылка с известного маркетплейса */
   store: z.string().nullable().optional(),
   /** откуда данные: page — карточка товара со страницы, api — открытый каталог магазина, url — только адрес ссылки */
-  source: z.enum(['page', 'api', 'url']).optional(),
+  source: z.enum(['page', 'api', 'url', 'relay']).optional(),
   /** для цены из истории цен (Wildberries): цена на последнее изменение, а не обязательно сегодняшняя */
   priceNote: z.string().nullable().optional(),
 });

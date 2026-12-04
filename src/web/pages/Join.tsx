@@ -2,7 +2,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { budgetText, dateRu, plural } from '../lib/format';
-import { Spinner } from '../components/Ui';
+import { ErrorBox, Spinner } from '../components/Ui';
+import { ApiError } from '../lib/api';
+import { useTitle } from '../lib/title';
 import { IlluEnvelope } from '../components/Illustrations';
 
 export function JoinPage() {
@@ -15,7 +17,17 @@ export function JoinPage() {
     onSuccess: (r) => nav(`/g/${r.groupId}`),
   });
 
+  useTitle(invite.data ? `Приглашение в «${invite.data.name}»` : 'Приглашение');
+
   if (invite.isPending || mePending) return <Spinner label="Открываем приглашение…" />;
+  // Сеть или сервер упали — это не «код неверный»: даём повторить, а не пугаем опечаткой.
+  if (invite.isError && !(invite.error instanceof ApiError && invite.error.status === 404)) {
+    return (
+      <div className="stack">
+        <ErrorBox error={invite.error} onRetry={() => invite.refetch()} />
+      </div>
+    );
+  }
   if (invite.isError || !invite.data) {
     return (
       <div className="card center-text">
@@ -67,9 +79,12 @@ export function JoinPage() {
             {join.isPending ? 'Вступаем…' : 'Вступить в группу'}
           </button>
         ) : (
-          <Link to={`/auth?next=${encodeURIComponent(`/j/${code}`)}`} className="btn btn-primary btn-block">
-            Войти и вступить
-          </Link>
+          <>
+            <Link to={`/auth?next=${encodeURIComponent(`/j/${code}`)}`} className="btn btn-primary btn-block">
+              Войти и вступить
+            </Link>
+            <p className="muted small">Войдите демо-пользователем или зарегистрируйтесь — и вернётесь сюда, останется нажать «Вступить».</p>
+          </>
         )}
       </section>
     </div>

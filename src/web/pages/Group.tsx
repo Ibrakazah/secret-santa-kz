@@ -15,6 +15,7 @@ import { SantaTab } from '../group/SantaTab';
 import { ChatTab, useChatUnread } from '../group/ChatTab';
 import { RevealTab } from '../group/RevealTab';
 import { ApiError } from '../lib/api';
+import { useTitle } from '../lib/title';
 
 type TabId = 'people' | 'wishlist' | 'manage' | 'give' | 'santa' | 'chat' | 'reveal';
 
@@ -44,6 +45,9 @@ export function GroupPage() {
 
   const def: TabId = status === 'revealed' ? 'reveal' : status === 'drawn' ? 'give' : 'people';
   const active: TabId = (tabs.find((t) => t.id === tab)?.id ?? def) as TabId;
+
+  const activeLabel = tabs.find((t) => t.id === active)?.label;
+  useTitle(q.data ? `${activeLabel} · ${q.data.group.name}` : 'Группа');
 
   useEffect(() => {
     barRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -89,11 +93,28 @@ export function GroupPage() {
         </div>
       </section>
 
-      <nav className="tabs" role="tablist" aria-label="Разделы группы" ref={barRef}>
+      <nav
+        className="tabs"
+        role="tablist"
+        aria-label="Разделы группы"
+        ref={barRef}
+        onKeyDown={(e) => {
+          const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!step && e.key !== 'Home' && e.key !== 'End') return;
+          e.preventDefault();
+          const i = tabs.findIndex((t) => t.id === active);
+          const n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + step + tabs.length) % tabs.length;
+          nav(`/g/${id}/${tabs[n].id}`, { replace: true });
+          requestAnimationFrame(() => barRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[n]?.focus());
+        }}
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
+            id={`tab-${t.id}`}
             role="tab"
+            aria-controls="group-panel"
+            tabIndex={active === t.id ? 0 : -1}
             aria-selected={active === t.id}
             className={`tab ${active === t.id ? 'on' : ''}`}
             onClick={() => nav(`/g/${id}/${t.id}`, { replace: true })}
@@ -104,7 +125,7 @@ export function GroupPage() {
         ))}
       </nav>
 
-      <div role="tabpanel">
+      <div role="tabpanel" id="group-panel" aria-labelledby={`tab-${active}`}>
         {active === 'people' && <PeopleTab detail={d} />}
         {active === 'wishlist' && <WishlistTab groupId={id} budget={g.budget} currency={g.currency} />}
         {active === 'manage' && <ManageTab detail={d} />}

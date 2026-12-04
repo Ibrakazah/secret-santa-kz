@@ -141,12 +141,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
       onClose={onClose}
       title={editing ? 'Изменить желание' : 'Новое желание'}
       footer={
-        <button className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending} onClick={() => save.mutate()}>
+        <button type="submit" form="wish-form" className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending}>
           {save.isPending ? 'Сохраняем…' : 'Сохранить'}
         </button>
       }
     >
       <form
+        id="wish-form"
         className="stack-sm"
         onSubmit={(e) => {
           e.preventDefault();
@@ -342,7 +343,15 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
           </button>
         </div>
         {q.data.items.length === 0 ? (
-          <Empty art={<IlluWishlist />} title="Расскажите, что бы вам хотелось">
+          <Empty
+            art={<IlluWishlist />}
+            title="Расскажите, что бы вам хотелось"
+            action={
+              <button className="btn btn-primary btn-sm" onClick={() => setEditor('new')}>
+                <Icon name="plus" size={18} /> Добавить желание
+              </button>
+            }
+          >
             Пройдите опросник выше или добавьте пару идей сами — можно просто вставить ссылку на товар.
           </Empty>
         ) : (

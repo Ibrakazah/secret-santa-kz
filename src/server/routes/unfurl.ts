@@ -8,6 +8,7 @@ import { body, requireAuth, rateLimit, HttpError, type AppEnv } from '../http.js
 import { storeOf } from '../../shared/stores.js';
 import { wbArticle, wildberries } from '../market/wildberries.js';
 import { humanizeSlug } from '../market/slug.js';
+import { viaRelay, toUnfurl, relayTuning } from '../market/relay.js';
 
 export const unfurlRoutes = new Hono<AppEnv>();
 
@@ -254,7 +255,33 @@ unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   await rateLimit(db, `unfurl:${c.get('user').id}`, 30, 3600, now());
   // ссылка WB может стоить до 40 запросов к CDN — для неё отдельный, более строгий лимит
   if (storeOf(url)?.id === 'wildberries') await rateLimit(db, `unfurl-wb:${c.get('user').id}`, 15, 3600, now());
-  return c.json(await unfurlProduct(url, fetchPage ?? safeFetchHtml));
+  const started = Date.now();
+  const store = storeOf(url);
+  const user = c.get('user');
+  // Общий бюджет запроса ~8,5 с (Vercel Hobby режет функцию на 10 с): агента ждём лишь в остатке после прямого разбора.
+  const budget = () => relayTuning.budgetMs - (Date.now() - started);
+  // Получили лишь название из адреса (Kaspi/Ozon… не отдали страницу американскому IP) — просим казахстанский ретранслятор:
+  // кеш карточек (24 ч) или агент на ноутбуке. Не успел — отдаём запасной вариант, задание остаётся: агент пополнит кеш.
+  const relay = () =>
+    store && store.id !== 'wildberries'
+      ? viaRelay(db, url, now, { userId: user.id, budgetMs: budget() }).catch(() => null)
+      : Promise.resolve(null);
+  let direct: UnfurlResult;
+  try {
+    direct = await unfurlProduct(url, fetchPage ?? safeFetchHtml);
+  } catch (e) {
+    // ссылка без читаемого слага (ozon.ru/product/123/): прямой разбор сдался, но кеш или агент могут знать карточку
+    if (e instanceof HttpError && e.status === 422) {
+      const relayed = await relay();
+      if (relayed) return c.json(toUnfurl(relayed.result, store!.id));
+    }
+    throw e;
+  }
+  if (direct.source === 'url') {
+    const relayed = await relay();
+    if (relayed) return c.json(toUnfurl(relayed.result, store!.id));
+  }
+  return c.json(direct);
 });
 
 /**

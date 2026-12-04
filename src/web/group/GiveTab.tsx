@@ -104,7 +104,15 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
   if (q.isError) {
     return (
       <div className="card">
-        <Empty art={<IlluGiftBox />} title="Получателя пока нет">
+        <Empty
+          art={<IlluGiftBox />}
+          title="Получателя пока нет"
+          action={
+            <Link to={`/g/${detail.group.id}/wishlist`} className="btn btn-ghost-paper btn-sm">
+              Заполнить мой вишлист
+            </Link>
+          }
+        >
           Жеребьёвка ещё не прошла или для вас не нашлось пары. Загляните сюда после жеребьёвки.
         </Empty>
       </div>

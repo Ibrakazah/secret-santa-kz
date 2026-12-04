@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTitle } from '../lib/title';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CATEGORIES, recommend, type GiftKind } from '../../shared/gifts';
 import { api } from '../lib/api';
@@ -14,6 +15,7 @@ const BUDGETS_KZT = [5000, 10000, 20000, 50000, 0];
  * ?budget=&cur= — бюджет группы; ?for=coffee,books — интересы получателя; ?g=<id> — можно добавить идею в свой вишлист этой группы.
  */
 export function IdeasPage() {
+  useTitle('Что подарить');
   const [sp] = useSearchParams();
   const currency = sp.get('cur') ?? 'KZT';
   const groupId = sp.get('g');

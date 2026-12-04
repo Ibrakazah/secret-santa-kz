@@ -1,10 +1,11 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Snow } from './components/Snow';
 import { Spinner } from './components/Ui';
 import { IlluHouse } from './components/Illustrations';
 import { useMe } from './lib/hooks';
+import { useTitle } from './lib/title';
 import { AuthPage } from './pages/Auth';
 import { HomePage } from './pages/Home';
 import { NewGroupPage } from './pages/NewGroup';
@@ -32,9 +33,19 @@ class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
   }
 }
 
+/** При переходе на другой экран — наверх: иначе страница остаётся на прокрутке предыдущей. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function Shell() {
   return (
     <>
+      <ScrollToTop />
       <Snow />
       <Header />
       <main className="page">
@@ -65,6 +76,7 @@ function RequireAuth() {
 }
 
 function NotFound() {
+  useTitle('Страница не найдена');
   return (
     <div className="card center-text">
       <IlluHouse />

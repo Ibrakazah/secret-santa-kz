@@ -19,6 +19,8 @@ export type Env = {
   OPENROUTER_API_KEY?: string;
   AI_MODELS: string[];
   CRON_SECRET?: string;
+  /** Токен агента-ретранслятора на ноутбуке; без него /api/relay/* отвечает 404. */
+  RELAY_TOKEN?: string;
 };
 
 export type TelegramClient = { send(chatId: number, text: string, link?: string | null): Promise<void> };

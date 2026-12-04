@@ -1,0 +1,87 @@
+[
+  {
+    "url": "https://kaspi.kz/shop/p/termokruzhka-arktika-0-5-l-100010536/",
+    "store": "kaspi",
+    "note": "Термокружка, 10 970 ₸ — подарок «дом/кофе»; JSON-LD Product + product:price:amount"
+  },
+  {
+    "url": "https://kaspi.kz/shop/p/naushniki-a4tech-bloody-g528c-chernyi-100022654/",
+    "store": "kaspi",
+    "note": "Наушники (техника), 16 223 ₸"
+  },
+  {
+    "url": "https://kaspi.kz/shop/p/hasbro-monopolija-gonka-100106118/",
+    "store": "kaspi",
+    "note": "Настолка (игры), 19 999 ₸"
+  },
+  {
+    "url": "https://kaspi.kz/shop/p/likso-v-v-bol-shaja-kniga-o-kosmose-1001-fotografija-100040880/",
+    "store": "kaspi",
+    "note": "Книга, 15 250 ₸"
+  },
+  {
+    "url": "https://kaspi.kz/shop/p/klassicheskii-termos-arktika-1-2-l-100035408/",
+    "store": "kaspi",
+    "note": "Термос (дом), 17 563 ₸"
+  },
+  {
+    "url": "https://kaspi.kz/shop/p/kruzhka-tramontina-catty-white-61253-080-200-ml-nerzhavejuschaja-stal--100007699/",
+    "store": "kaspi",
+    "note": "Кружка (дом), 7 870 ₸; в названии кавычки «» — проверка очистки"
+  },
+  {
+    "url": "https://kaspi.kz/shop/p/lego-shkatulka-el-zy-41168-detalei-300-sht-100002527/",
+    "store": "kaspi",
+    "note": "LEGO, 37 906 ₸ (чуть выше бюджета 30 000 ₸, для проверки больших сумм)"
+  },
+  {
+    "url": "https://www.flip.kz/catalog?prod=6473800",
+    "store": "flip",
+    "note": "Вязаные митенки (одежда), 1 980 ₸; JSON-LD Product"
+  },
+  {
+    "url": "https://www.sulpak.kz/g/naushniki-xiaomi-buds-6-play-black",
+    "store": "sulpak",
+    "note": "Наушники, 6 990 ₸; JSON-LD с type=application/ld&#x2B;json"
+  },
+  {
+    "url": "https://www.sulpak.kz/g/naushniki-huawei-freebuds-se-4-anc-black-fuji-t010",
+    "store": "sulpak",
+    "note": "Наушники TWS, 18 334 ₸"
+  },
+  {
+    "url": "https://www.technodom.kz/p/naushniki-nakladnyye-jbl-tune-530-black-jblt530btblkeu-299022",
+    "store": "technodom",
+    "note": "Наушники JBL, 21 990 ₸; JSON-LD Product (Next.js)"
+  },
+  {
+    "url": "https://www.technodom.kz/p/naushniki-apple-earpods-usb-c-288036",
+    "store": "technodom",
+    "note": "Наушники Apple, 13 490 ₸"
+  },
+  {
+    "url": "https://alser.kz/p/nausniki-besprovodnye-redmi-buds-6-play-blue",
+    "store": "alser",
+    "note": "Наушники, 6 990 ₸; JSON-LD Product (Nuxt)"
+  },
+  {
+    "url": "https://alser.kz/p/kofemolka-kitfort-kt-1329",
+    "store": "alser",
+    "note": "Кофемолка (дом/кофе), 26 060 ₸"
+  },
+  {
+    "url": "https://alser.kz/p/igrovoj-konstruktor-keyixing-24903-mir-cudes-747-detalej-v-nabore",
+    "store": "alser",
+    "note": "Конструктор (игры), 20 617 ₸"
+  },
+  {
+    "url": "https://www.marwin.kz/product/lego-kachayuschiesya-rasteniya-botanicals-11506-1168",
+    "store": "marwin",
+    "note": "LEGO Botanicals, 14 990 ₸; JSON-LD в Next.js-потоке; availability не разбираем"
+  },
+  {
+    "url": "https://halykmarket.kz/category/radioupraljaemye-igrushki/cheetah-toys-kran-kt0006",
+    "store": "halyk",
+    "note": "Игрушка, 9 212 ₸; JSON-LD Product (Nuxt)"
+  }
+]
