@@ -22,7 +22,7 @@ export function GiftPhoto({ url, title, category, className = '' }: {
 }
 
 function PhotoInner({ url, title, category, className }: { url: string | null; title: string; category?: string | null; className: string }) {
-  const [stage, setStage] = useState<'proxy' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
+  const [stage, setStage] = useState<'proxy' | 'retry' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
   const [loaded, setLoaded] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   // картинка могла загрузиться из кеша до того, как React повесил onLoad
@@ -31,7 +31,7 @@ function PhotoInner({ url, title, category, className }: { url: string | null; t
     if (el?.complete && el.naturalWidth > 0) setLoaded(true);
   }, [stage]);
   if (stage === 'failed' || !url) return <div className={`gphoto ${className}`}><GiftPlaceholder title={title} category={category} /></div>;
-  const src = `/api/img?u=${encodeURIComponent(url)}`;
+  const src = `/api/img?u=${encodeURIComponent(url)}${stage === 'retry' ? '&r=1' : ''}`;
   return (
     <div className={`gphoto ${loaded ? 'is-loaded' : 'is-loading'} ${className}`}>
       {!loaded && <span className="gphoto-skel shimmer" aria-hidden="true" />}
@@ -44,7 +44,8 @@ function PhotoInner({ url, title, category, className }: { url: string | null; t
         decoding="async"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
-        onError={() => setStage('failed')}
+        // одна повторная попытка: прокси иногда не успевает за медленным магазином
+        onError={() => setStage((st) => (st === 'proxy' ? 'retry' : 'failed'))}
       />
     </div>
   );

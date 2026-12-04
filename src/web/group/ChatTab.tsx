@@ -126,7 +126,7 @@ function Conversation({
         if (!a || a === document.body || (a as HTMLElement).classList?.contains('send-btn')) inputRef.current?.focus({ preventScroll: true });
         if (sent.masked) {
           // сервер скрыл имя или контакт: мягко объясняем, что так и задумано
-          toast('Мы скрыли имя, чтобы вы остались анонимными', 'info');
+          toast('Мы скрыли имя или контакт, чтобы вы остались анонимными', 'info');
           setHit(true);
           setTimeout(() => setHit(false), 6000);
         }
@@ -218,7 +218,7 @@ function Conversation({
           <Icon name="send" size={20} />
         </button>
         <p className={`composer-note ${hit ? 'hit' : ''}`}>
-          {hit ? 'Мы скрыли имя, чтобы вы остались анонимными.' : 'Не называйте имён и контактов: они скрываются автоматически.'}
+          {hit ? 'Мы скрыли имя или контакт, чтобы вы остались анонимными.' : 'Не называйте имён и контактов: они скрываются автоматически.'}
         </p>
       </form>
     </div>

@@ -130,7 +130,7 @@ export function CardPhoto({ url, title, category }: { url: string | null; title:
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
 function PhotoInner({ url, title, category }: { url: string | null; title: string; category?: string | null }) {
-  const [stage, setStage] = useState<'proxy' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
+  const [stage, setStage] = useState<'proxy' | 'retry' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
   const [loaded, setLoaded] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -151,13 +151,14 @@ function PhotoInner({ url, title, category }: { url: string | null; title: strin
         key={stage}
         ref={img}
         className={loaded ? 'is-loaded' : ''}
-        src={`/api/img?u=${encodeURIComponent(url)}`}
+        src={`/api/img?u=${encodeURIComponent(url)}${stage === 'retry' ? '&r=1' : ''}`}
         alt=""
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
-        onError={() => setStage('failed')}
+        // одна повторная попытка: прокси иногда не успевает за медленным магазином
+        onError={() => setStage((st) => (st === 'proxy' ? 'retry' : 'failed'))}
       />
     </>
   );

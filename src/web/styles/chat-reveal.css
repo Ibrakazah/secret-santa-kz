@@ -135,3 +135,6 @@
 
 /* раскрытое письмо — поверх откинутого клапана и кармана, чтобы надпись читалась целиком */
 .rv-env-open .rv-letter { z-index: 5; transform: translateY(-58%) translateZ(2px); box-shadow: 0 10px 24px -8px rgba(0,0,0,.45); }
+
+/* в чате тост не закрывает поле ввода */
+body:has(.composer) .toasts { bottom: calc(150px + env(safe-area-inset-bottom)); }
