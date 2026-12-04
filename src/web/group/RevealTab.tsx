@@ -44,6 +44,9 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
   const toast = useToast();
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // уже отправленное фото: при правке его можно оставить или убрать (тогда уйдёт photo: null)
+  const [keepOld, setKeepOld] = useState(false);
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [preparing, setPreparing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -51,13 +54,21 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
   // превью живёт в памяти как blob: — отпускаем при замене и уходе с экрана
   useEffect(() => () => void (photo && URL.revokeObjectURL(photo.previewUrl)), [photo]);
   const send = useAct(
-    () => api(`/groups/${groupId}/thanks`, { body: photo ? { text: text.trim(), photo: photo.base64 } : { text: text.trim() } }),
+    () =>
+      api(`/groups/${groupId}/thanks`, {
+        body: photo
+          ? { text: text.trim(), photo: photo.base64 }
+          : editing && mine?.thanksPhotoUrl && !keepOld
+            ? { text: text.trim(), photo: null }
+            : { text: text.trim() },
+      }),
     {
       invalidate: [['reveal', groupId]],
       onSuccess: () => {
         setSent(true);
         setPhoto(null);
-        toast('Спасибо отправлено');
+        toast(editing ? 'Благодарность обновлена' : 'Спасибо отправлено');
+        setEditing(false);
       },
     },
   );
@@ -79,10 +90,22 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
         <p>Ваш Санта решил остаться тайным.</p>
       </section>
     );
-  if (sent || mine.thanks)
+  if ((sent || mine.thanks) && !editing)
     return (
-      <section className="card center-text" id="rv-thanks">
+      <section className="card center-text stack-sm" id="rv-thanks">
         <p>Вы поблагодарили своего Санту.</p>
+        <button
+          type="button"
+          className="btn btn-ghost-paper btn-sm"
+          onClick={() => {
+            setText(mine.thanks ?? text);
+            setKeepOld(!!mine.thanksPhotoUrl);
+            setPhoto(null);
+            setEditing(true);
+          }}
+        >
+          Изменить текст или фото
+        </button>
       </section>
     );
   return (
@@ -94,9 +117,16 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
         if (text.trim() && !preparing) send.mutate();
       }}
     >
-      <h3>Сказать спасибо Санте</h3>
+      <h3>{editing ? 'Изменить благодарность' : 'Сказать спасибо Санте'}</h3>
       <textarea id="rv-thanks-text" className="input" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Спасибо за подарок, он как раз то, что нужно!" aria-label="Благодарность" />
-      {photo ? (
+      {!photo && keepOld && mine.thanksPhotoUrl ? (
+        <div className="thanks-photo-preview">
+          <img src={mine.thanksPhotoUrl} alt="Отправленное фото подарка" />
+          <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => setKeepOld(false)} disabled={send.isPending}>
+            <Icon name="trash" size={18} /> Убрать фото
+          </button>
+        </div>
+      ) : photo ? (
         <div className="thanks-photo-preview">
           <img src={photo.previewUrl} alt="Выбранное фото подарка" />
           <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => setPhoto(null)} disabled={send.isPending}>
@@ -118,8 +148,13 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
       )}
       <p className="muted thanks-photo-hint">Необязательно. Фото уменьшим и уберём из него геометку; увидят все участники группы.</p>
       <button className="btn btn-primary btn-block" disabled={!text.trim() || send.isPending || preparing}>
-        Отправить
+        {editing ? 'Сохранить' : 'Отправить'}
       </button>
+      {editing && (
+        <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => { setEditing(false); setPhoto(null); }} disabled={send.isPending}>
+          Отмена
+        </button>
+      )}
     </form>
   );
 }
