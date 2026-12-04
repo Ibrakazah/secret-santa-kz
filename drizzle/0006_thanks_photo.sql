@@ -1,0 +1,2 @@
+ALTER TABLE "thanks" ADD COLUMN "photo" bytea;--> statement-breakpoint
+ALTER TABLE "thanks" ADD CONSTRAINT "thanks_photo_size_ck" CHECK ("thanks"."photo" is null or octet_length("thanks"."photo") <= 307200);

@@ -2,7 +2,7 @@
 
 Веб-приложение для анонимного обмена новогодними подарками в группе: от создания группы до раскрытия «кто кому дарил». Работает в браузере телефона, без установки.
 
-**Демо:** https://secret-santa-kz.vercel.app · **Код:** https://github.com/Ibrakazah/secret-santa-kz · **Тесты:** 349 автотестов, включая 5 000 случайных жеребьёвок и дифференциальный тест анонимности.
+**Демо:** https://secret-santa-kz.vercel.app · **Код:** https://github.com/Ibrakazah/secret-santa-kz · **Тесты:** 356 автотестов, включая 5 000 случайных жеребьёвок и дифференциальный тест анонимности.
 
 <p>
 <img src="docs/screens/demo.gif" width="320" alt="Полный цикл за 30 секунд: получатель, тайный чат, раскрытие">
@@ -54,6 +54,7 @@
 | Статусы и общий прогресс | Прогресс — только числа «купили X из N», «получили Y из N» | `src/server/pairs/routes.ts` | `tests/flow.test.ts` |
 | Уведомления: жеребьёвка, сообщение, приближение даты | Telegram-бот + лента в приложении; напоминания за 3 дня, за 1 день и в день вручения; кнопка «Напомнить всем» | `src/server/notify/`, `src/server/jobs.ts` | профиль → «Подключить Telegram» → [@santakachbot](https://t.me/santakachbot) |
 | Telegram Mini App (бонус ТЗ): весь сценарий без установки приложения | Тот же адаптивный фронтенд открывается внутри Telegram; вход по подписи `initData` без пароля и кода, уведомления приходят сразу | `src/server/routes/tgapp.ts`, `src/server/telegram/`, `src/web/components/TgBridge.tsx` | `tests/tgapp.test.ts`; в боте кнопка меню или `/start`; ADR-30 |
+| Благодарность дарителю с фото подарка (бонус ТЗ) | После раскрытия получатель пишет «спасибо» и может приложить одно фото: браузер сжимает его до JPEG ≤ 1024 px и ~250 КБ и убирает EXIF с геометкой. Благодарность и фото видны всем участникам группы в карточке пары, фото открывается крупнее. Фото хранится в Postgres (внешнего хранилища нет), сервер проверяет JPEG и размер ≤ 300 КБ | `src/server/pairs/routes.ts`, `src/web/lib/photo.ts`, `src/web/group/RevealTab.tsx` | `tests/thanksPhoto.test.ts`; «Раскрытие» → «Сказать спасибо Санте»; ADR-35 |
 | Новогодний дизайн, адаптив под телефон | Mobile-first, свои SVG-аватары и иллюстрации, снег (выключается при `prefers-reduced-motion`) | `src/web/` | открыть на телефоне |
 | Деплой работает 7 дней после дедлайна | Vercel Hobby + Neon Free (не засыпают), фоновые задачи через `/api/cron` | `api/index.ts`, `vercel.json` | ссылка выше |
 | Пароли хешируются, ключи не в репозитории | scrypt с солью; `.env` в `.gitignore`, gitleaks в CI, тест на секреты в коде | `src/server/routes/auth.ts`, `.github/workflows/ci.yml` | `tests/auth.test.ts`, `tests/features.test.ts` |
@@ -103,7 +104,7 @@ npm install
 cp .env.example .env    # по умолчанию база — встроенный Postgres (PGlite), ничего ставить не нужно
 npm run dev             # API на :8787, сайт на http://localhost:5173
 npm run seed:demo       # демо-группы (при запущенном dev)
-npm test                # 349 тестов
+npm test                # 356 тестов
 ```
 
 Несколько аккаунтов в одном браузере: откройте `http://alia.localhost:5173`, `http://timur.localhost:5173` и т. д. У каждого поддомена свои cookie, а значит и своя сессия.

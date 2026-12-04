@@ -6,6 +6,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Empty } from './Ui';
 import { IlluGiftBox } from './Illustrations';
+import { ThanksPhoto } from './ThanksPhoto';
 import { RevealEnvelope, type EnvState } from './RevealEnvelope';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from './RevealFx';
 
@@ -52,6 +53,7 @@ function PairCard({ p, role, shown, instant }: { p: Pair; role: 'recv' | 'give' 
           <span>Спасибо от получателя</span>«{p.thanks}»
         </p>
       )}
+      {p.thanksPhotoUrl && <ThanksPhoto url={p.thanksPhotoUrl} receiver={p.receiver.name} />}
     </article>
   );
 }

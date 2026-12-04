@@ -2,8 +2,14 @@ import { sql } from 'drizzle-orm';
 import type { InterestDetails } from '../../shared/quiz.js';
 import {
   pgTable, uuid, text, integer, boolean, timestamp, date, bigint, jsonb,
-  primaryKey, uniqueIndex, index, check, pgEnum,
+  primaryKey, uniqueIndex, index, check, pgEnum, customType,
 } from 'drizzle-orm/pg-core';
+
+/** bytea: node-postgres отдаёт Buffer, PGlite — Uint8Array; наружу всегда Uint8Array. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (v) => (v instanceof Uint8Array ? v : new Uint8Array(v as ArrayLike<number>)),
+});
 
 export const groupStatus = pgEnum('group_status', ['open', 'drawn', 'revealed']);
 
@@ -134,11 +140,20 @@ export const messages = pgTable(
   (t) => [primaryKey({ columns: [t.assignmentId, t.seq] })],
 );
 
-export const thanks = pgTable('thanks', {
+/** Верхняя граница фото благодарности в байтах; та же цифра — в CHECK таблицы и в проверке маршрута. */
+export const THANKS_PHOTO_MAX = 300 * 1024;
+
+export const thanks = pgTable(
+  'thanks',
+  {
   assignmentId: uuid('assignment_id').primaryKey().references(() => assignments.id, { onDelete: 'cascade' }),
   text: text('text').notNull(),
+  /** Фото подарка (ADR-35): JPEG, перекодированный на клиенте (≤ 1024 px, без EXIF), ≤ 300 КБ. Отдаётся отдельным маршрутом, не в JSON. */
+  photo: bytea('photo'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  (t) => [check('thanks_photo_size_ck', sql`${t.photo} is null or octet_length(${t.photo}) <= 307200`)],
+);
 
 // Outbox: пишется в той же транзакции, что и событие.
 export const notifications = pgTable(

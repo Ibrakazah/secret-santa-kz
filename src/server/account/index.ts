@@ -4,7 +4,7 @@
 // перестановка пар раскрыла бы цепочку (даритель узнал бы, кому дарил удалённый).
 import { and, asc, eq, ne } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
-import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports } from '../db/schema.js';
+import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks } from '../db/schema.js';
 import { removeMember } from '../routes/groups.js';
 import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
@@ -56,7 +56,11 @@ export async function deleteAccount(db: DB, userId: string) {
         }
         // Получателя ушедшего Санты НЕ уведомляем: вместе со списком участников это выдало бы, кто был его Сантой.
         const receiving = await asReceiver(tx, g.id, userId);
-        if (receiving) await onRecipientGone(tx, g, receiving.giverId);
+        if (receiving) {
+          await onRecipientGone(tx, g, receiving.giverId);
+          // Фото к благодарности — личные данные автора (на снимке может быть он сам): стираем, текст остаётся как остаётся чат.
+          await tx.update(thanks).set({ photo: null }).where(eq(thanks.assignmentId, receiving.id));
+        }
       }
     }
 

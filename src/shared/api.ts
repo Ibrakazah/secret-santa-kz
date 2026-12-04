@@ -312,6 +312,8 @@ export const RevealPair = z.object({
   giver: z.object({ name: z.string(), avatar }),
   receiver: z.object({ name: z.string(), avatar }),
   thanks: z.string().nullable(),
+  /** Адрес фото подарка к благодарности (GET, только участникам после раскрытия) или null. Само фото в JSON не входит. */
+  thanksPhotoUrl: z.string().nullable(),
   /** true — в этой паре получатель я (кому можно написать благодарность). */
   toMe: z.boolean(),
 });
@@ -319,7 +321,15 @@ export const RevealPair = z.object({
 export const RevealResult = z.object({ pairs: z.array(RevealPair), someHidden: z.boolean(), revealedAt: z.string().nullable() });
 export type RevealResult = z.infer<typeof RevealResult>;
 
-export const ThanksInput = z.object({ text: z.string().trim().min(1).max(500) });
+/**
+ * photo — JPEG в base64 (без префикса data:), уже перекодированный клиентом (≤ 1024 px, без EXIF); сервер проверяет сигнатуру и размер ≤ 300 КБ.
+ * Не передано — фото остаётся как было; null — убрать фото.
+ */
+export const ThanksInput = z.object({
+  text: z.string().trim().min(1).max(500),
+  photo: z.string().max(600_000).nullable().optional(),
+});
+export type ThanksInput = z.infer<typeof ThanksInput>;
 
 // ---------- ИИ и ссылки ----------
 export const GiftIdea = z.object({

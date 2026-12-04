@@ -138,3 +138,24 @@
 
 /* в чате тост не закрывает поле ввода */
 body:has(.composer) .toasts { bottom: calc(150px + env(safe-area-inset-bottom)); }
+
+/* ---------- фото подарка к благодарности (ADR-35) ---------- */
+.rv-flip-cell { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* миниатюра — как записка: скругление с «уголком», тень, лёгкий наклон в другую сторону */
+.rv-photo { display: block; align-self: center; width: min(100%, 260px); min-height: 44px; margin: 4px auto 0; padding: 6px 6px 18px; border: 0; border-radius: 4px 14px 14px 14px; background: #fff7e0; cursor: zoom-in; transform: rotate(1deg); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .06); transition: transform var(--d-fast, .15s) var(--ease-out, ease-out); -webkit-tap-highlight-color: transparent; }
+.rv-photo:hover { transform: rotate(0deg) scale(1.02); }
+.rv-photo:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.rv-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 2px 10px 10px 10px; background: var(--paper-3, #eee); }
+.rv-card .rv-photo { margin-top: 12px; }
+.rv-photo-big { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 10px; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .4); }
+
+.visually-hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.thanks-photo-pick { position: relative; cursor: pointer; align-self: flex-start; }
+.thanks-photo-pick:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+.thanks-photo-pick.is-busy { opacity: .7; cursor: progress; }
+.thanks-photo-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.thanks-photo-preview img { width: 120px; height: 90px; object-fit: cover; border-radius: 4px 12px 12px 12px; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .4); }
+.thanks-photo-hint { font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) {
+  .rv-photo, .rv-photo:hover { transform: none; transition: none; }
+}

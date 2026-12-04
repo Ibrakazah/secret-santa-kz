@@ -14,6 +14,8 @@ import { Avatar } from '../components/Avatar';
 import { Confetti } from '../components/Confetti';
 import { Icon } from '../components/Icon';
 import { Illu } from '../components/Illustrations';
+import { ThanksPhoto } from '../components/ThanksPhoto';
+import { preparePhoto, type PreparedPhoto } from '../lib/photo';
 
 type Pair = RevealResult['pairs'][number];
 type RevealMe = { name: string; avatar: Pair['giver']['avatar'] } | null;
@@ -42,14 +44,35 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
   const toast = useToast();
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const mine = pairs.find((p) => p.toMe);
-  const send = useAct(() => api(`/groups/${groupId}/thanks`, { body: { text: text.trim() } }), {
-    invalidate: [['reveal', groupId]],
-    onSuccess: () => {
-      setSent(true);
-      toast('Спасибо отправлено');
+  // превью живёт в памяти как blob: — отпускаем при замене и уходе с экрана
+  useEffect(() => () => void (photo && URL.revokeObjectURL(photo.previewUrl)), [photo]);
+  const send = useAct(
+    () => api(`/groups/${groupId}/thanks`, { body: photo ? { text: text.trim(), photo: photo.base64 } : { text: text.trim() } }),
+    {
+      invalidate: [['reveal', groupId]],
+      onSuccess: () => {
+        setSent(true);
+        setPhoto(null);
+        toast('Спасибо отправлено');
+      },
     },
-  });
+  );
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setPreparing(true);
+    try {
+      setPhoto(await preparePhoto(file));
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : 'Не получилось открыть фото', 'error');
+    } finally {
+      setPreparing(false);
+      if (fileRef.current) fileRef.current.value = ''; // то же фото можно выбрать снова
+    }
+  };
   if (!mine)
     return (
       <section className="card center-text" id="rv-thanks">
@@ -68,12 +91,33 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
       className="card stack-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim()) send.mutate();
+        if (text.trim() && !preparing) send.mutate();
       }}
     >
       <h3>Сказать спасибо Санте</h3>
       <textarea id="rv-thanks-text" className="input" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Спасибо за подарок, он как раз то, что нужно!" aria-label="Благодарность" />
-      <button className="btn btn-primary btn-block" disabled={!text.trim() || send.isPending}>
+      {photo ? (
+        <div className="thanks-photo-preview">
+          <img src={photo.previewUrl} alt="Выбранное фото подарка" />
+          <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => setPhoto(null)} disabled={send.isPending}>
+            <Icon name="trash" size={18} /> Убрать фото
+          </button>
+        </div>
+      ) : (
+        <label className={`btn btn-ghost-paper btn-sm thanks-photo-pick ${preparing ? 'is-busy' : ''}`}>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="visually-hidden-input"
+            disabled={preparing || send.isPending}
+            onChange={(e) => void pick(e.target.files?.[0])}
+          />
+          <Icon name="plus" size={18} /> {preparing ? 'Готовим фото…' : 'Приложить фото подарка'}
+        </label>
+      )}
+      <p className="muted thanks-photo-hint">Необязательно. Фото уменьшим и уберём из него геометку; увидят все участники группы.</p>
+      <button className="btn btn-primary btn-block" disabled={!text.trim() || send.isPending || preparing}>
         Отправить
       </button>
     </form>
@@ -136,6 +180,7 @@ function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: n
 function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' | 'give' | null; flipped: boolean; onFlip: () => void; index: number }) {
   return (
     <>
+    <div className="rv-flip-cell">
     <button
       type="button"
       className={`rv-flip ${flipped ? 'rv-flipped' : ''} ${role ? 'rv-mine' : ''}`}
@@ -182,6 +227,9 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
         </span>
       </span>
     </button>
+    {/* Фото — отдельная кнопка под карточкой: внутри кнопки-карточки другая кнопка недопустима. */}
+    {flipped && p.thanksPhotoUrl && <ThanksPhoto url={p.thanksPhotoUrl} receiver={p.receiver.name} />}
+    </div>
     <span className="sr-only" aria-live="polite">
       {flipped ? `Пара ${index + 1}: ${p.giver.name} дарит ${p.receiver.name}` : ''}
     </span>

@@ -54,7 +54,8 @@
 | GET `/api/groups/:id/recipient/suggestions` | даритель | — | `SuggestResult`; идеи по ответам получателя и бюджету группы, без ИИ |
 | POST `/api/ideas` | авториз. | `SuggestInput` | `SuggestResult` `{ideas: SuggestedIdea[], source: 'db'|'builtin'}` |
 | POST `/api/catalog/sync-ideas` | куратор | — | `IdeasSyncResult`; 401/403; 502 при пустом или сломанном источнике |
-| POST `/api/groups/:id/thanks` | получатель, revealed | `ThanksInput` | 204 |
+| POST `/api/groups/:id/thanks` | получатель, revealed | `ThanksInput` `{text, photo?}`; `photo` — JPEG в base64 (не передано — фото не меняется, `null` — убрать) | 204; до раскрытия 409 `not_revealed`; не JPEG по сигнатуре или битый base64 → 400; фото > 300 КБ → 413 |
+| GET `/api/groups/:id/thanks/:thanksId/photo` | участник, revealed | — | `image/jpeg` (`nosniff`, `Cache-Control: private`); адрес берётся из `RevealPair.thanksPhotoUrl`, в JSON самого фото нет; не участник, чужой или несуществующий id → 404, до раскрытия 409 |
 | POST `/api/groups/:id/remind` | организатор, drawn | — | 204 (не чаще раза в 10 мин, иначе 429) |
 | POST `/api/groups/:id/recipient/ideas` | даритель | — | `IdeasResult` |
 | POST `/api/unfurl` | авториз. | `UnfurlInput` | `UnfurlResult` (`source: 'relay'` — карточка от казахстанского ретранслятора, ADR-19) |

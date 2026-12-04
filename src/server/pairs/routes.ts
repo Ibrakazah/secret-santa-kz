@@ -8,10 +8,10 @@ import {
 import { redactIdentity } from '../../shared/redact.js';
 import { effectiveRevealAt } from '../../shared/time.js';
 import { inArray } from 'drizzle-orm';
-import { assignments, memberships, users, messages, groups, thanks } from '../db/schema.js';
+import { assignments, memberships, users, messages, groups, thanks, THANKS_PHOTO_MAX } from '../db/schema.js';
 import {
   body, requireAuth, loadMember, loadOrganizer, notFound, conflict, forbidden, HttpError,
-  rateLimit, todayIn, type AppEnv,
+  rateLimit, todayIn, isUuid, type AppEnv,
 } from '../http.js';
 import { loadWishlist } from '../routes/wishlist.js';
 import { onMessage, onReminder } from '../notify/events.js';
@@ -260,8 +260,9 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     throw new HttpError(409, 'not_revealed', 'Раскрытие ещё не открыто', { revealAt: effectiveRevealAt(group).toISOString() });
   }
   // Раскрыто всё сразу: вся цепочка «Санта → получатель» одним списком — в этом и смысл раскрытия.
+  // Само фото не читаем: только признак и длину (как версию адреса, чтобы замена фото не застряла в кеше браузера).
   const rows = await db
-    .select({ a: assignments, thanks: thanks.text })
+    .select({ a: assignments, thanks: thanks.text, photoLen: sql<number | null>`octet_length(${thanks.photo})` })
     .from(assignments)
     .leftJoin(thanks, eq(thanks.assignmentId, assignments.id))
     .where(eq(assignments.groupId, group.id));
@@ -277,10 +278,11 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     const x = cards.get(id);
     return { name: x?.name ?? GONE_NAME, avatar: (x?.avatar ?? 'gift') as any };
   };
-  const pairs: RevealResult['pairs'] = rows.map(({ a, thanks: t }) => ({
+  const pairs: RevealResult['pairs'] = rows.map(({ a, thanks: t, photoLen }) => ({
     giver: card(a.giverId),
     receiver: card(a.receiverId),
     thanks: t ?? null,
+    thanksPhotoUrl: t != null && photoLen != null ? `/api/groups/${group.id}/thanks/${a.id}/photo?v=${Number(photoLen)}` : null,
     toMe: a.receiverId === meId,
   }));
   pairs.sort((x, y) => x.giver.name.localeCompare(y.giver.name, 'ru'));
@@ -288,8 +290,26 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
   return c.json(out);
 });
 
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** base64 → байты JPEG. Сервер не перекодирует картинку: проверяет размер и сигнатуру (SOI FF D8 FF в начале, EOI FF D9 в конце). */
+function decodeThanksPhoto(b64: string): Uint8Array {
+  const s = b64.replace(/\s+/g, '');
+  if (!s || s.length % 4 !== 0 || !BASE64.test(s)) throw new HttpError(400, 'validation', 'Фото повреждено: ожидается JPEG');
+  const bytes = new Uint8Array(Buffer.from(s, 'base64'));
+  if (bytes.length > THANKS_PHOTO_MAX) throw new HttpError(413, 'validation', 'Фото слишком большое: не больше 300 КБ');
+  const n = bytes.length;
+  const jpeg = n >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[n - 2] === 0xff && bytes[n - 1] === 0xd9;
+  if (!jpeg) throw new HttpError(400, 'validation', 'Подходит только фото в формате JPEG');
+  return bytes;
+}
+
 pairsRoutes.post('/groups/:id/thanks', requireAuth, async (c) => {
-  const { text } = await body(c, ThanksInput);
+  // Тело с фото в base64 — до ~410 КБ; явно большее отсекаем до разбора JSON (Hono кеширует текст тела, body() прочтёт его же).
+  if (Number(c.req.header('content-length') ?? 0) > 700_000 || (await c.req.text()).length > 700_000) {
+    throw new HttpError(413, 'validation', 'Фото слишком большое: не больше 300 КБ');
+  }
+  const input = await body(c, ThanksInput);
   const { db } = c.get('deps');
   const me = c.get('user').id;
   const { group: loaded } = await loadMember(db, c.req.param('id'), me);
@@ -297,8 +317,35 @@ pairsRoutes.post('/groups/:id/thanks', requireAuth, async (c) => {
   if (group.status !== 'revealed') throw new HttpError(409, 'not_revealed', 'Благодарность можно отправить после раскрытия');
   const a = await asReceiver(db, group.id, me);
   if (!a) throw notFound();
-  await db.insert(thanks).values({ assignmentId: a.id, text }).onConflictDoUpdate({ target: thanks.assignmentId, set: { text } });
+  // photo не передано — фото не трогаем; null — убираем; строка — заменяем.
+  const photo = input.photo === undefined ? undefined : input.photo === null ? null : decodeThanksPhoto(input.photo);
+  const set = photo === undefined ? { text: input.text } : { text: input.text, photo };
+  await db.insert(thanks).values({ assignmentId: a.id, ...set }).onConflictDoUpdate({ target: thanks.assignmentId, set });
   return c.body(null, 204);
+});
+
+// Фото благодарности: только участникам группы и только после раскрытия. Чужая/несуществующая группа и чужой id — одинаковый 404.
+pairsRoutes.get('/groups/:id/thanks/:thanksId/photo', requireAuth, async (c) => {
+  const { db, now } = c.get('deps');
+  const { group: loaded } = await loadMember(db, c.req.param('id'), c.get('user').id);
+  const group = await revealIfDue(db, loaded, now());
+  if (group.status !== 'revealed') throw new HttpError(409, 'not_revealed', 'Раскрытие ещё не открыто');
+  const thanksId = c.req.param('thanksId');
+  if (!isUuid(thanksId)) throw notFound();
+  const [row] = await db
+    .select({ photo: thanks.photo })
+    .from(thanks)
+    .innerJoin(assignments, eq(assignments.id, thanks.assignmentId))
+    .where(and(eq(thanks.assignmentId, thanksId), eq(assignments.groupId, group.id)));
+  if (!row?.photo) throw notFound();
+  return c.body(row.photo as Uint8Array<ArrayBuffer>, 200, {
+    'Content-Type': 'image/jpeg',
+    'Content-Length': String(row.photo.length),
+    'X-Content-Type-Options': 'nosniff',
+    // Адрес содержит версию (?v=), поэтому браузер может держать фото у себя; общим кешам — нельзя.
+    'Cache-Control': 'private, max-age=86400',
+    'Content-Disposition': 'inline',
+  });
 });
 
 // ---------- напомнить ----------
