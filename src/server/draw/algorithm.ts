@@ -111,19 +111,21 @@ function forceEdge(adj: number[][], matchR: number[], u: number, r: number): num
 }
 
 /**
- * Узнаёт ли организатор ВСЕ пары по своим исключениям и своему получателю: для какого-то его варианта
- * у каждого остального дарителя остаётся ровно один получатель. Возвращает индексы таких «прозрачных» дарителей или [].
+ * Узнаёт ли организатор хоть одну чужую пару по своим исключениям и своему получателю: для какого-то его варианта
+ * у другого дарителя остаётся ровно один получатель. Возвращает индексы таких «прозрачных» дарителей или [].
+ * Раньше отклоняли только случай «видны ВСЕ пары» — QA показал частичную утечку (круг из исключений: по своему
+ * получателю организатор выводил 2 из 3 чужих пар).
  */
-function organizerSeesAll(adj: number[][], matchR: number[], o: number): number[] {
-  const n = adj.length;
+function organizerSees(adj: number[][], matchR: number[], o: number): number[] {
+  const seen = new Set<number>();
   for (const r of adj[o]) {
     const forced = forceEdge(adj, matchR, o, r);
     if (!forced) continue;
     const fixedAdj = adj.map((rs, i) => (i === o ? [r] : rs));
     const ch = choicesPerGiver(fixedAdj, forced);
-    if (ch.every((c, i) => i === o || c <= 1)) return Array.from({ length: n }, (_, i) => i).filter((i) => i !== o);
+    ch.forEach((c, i) => i !== o && c <= 1 && seen.add(i));
   }
-  return [];
+  return [...seen];
 }
 
 function shuffle<T>(arr: T[], rng: () => number): T[] {
@@ -190,7 +192,7 @@ export function draw({ participants, exclusions, rng, organizer }: DrawInput): D
     if (tight.length) return { ok: false, reason: 'too_constrained', blockers: tight };
     const o = organizer === undefined ? undefined : idx.get(organizer);
     if (o !== undefined) {
-      const seen = organizerSeesAll(adj, matchR, o);
+      const seen = organizerSees(adj, matchR, o);
       if (seen.length) return { ok: false, reason: 'too_constrained', blockers: seen.map((i) => people[i]) };
     }
   }

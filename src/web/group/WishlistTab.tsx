@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { convert } from '../../shared/stores';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UnfurlResult, WishItem, Wishlist } from '../../shared/api';
 import { parseShareText } from '../../shared/share';
@@ -72,7 +73,7 @@ function ProductPreview(p: {
   );
 }
 
-function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string; item: WishItem | 'new' | null; onClose: () => void; groupCurrency: string }) {
+function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId: string; item: WishItem | 'new' | null; onClose: () => void; groupCurrency: string; budget: number }) {
   const editing = item && item !== 'new' ? item : null;
   const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
@@ -162,8 +163,8 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
       onClose={onClose}
       title={editing ? 'Изменить желание' : 'Новое желание'}
       footer={
-        <button type="submit" form="wish-form" className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending}>
-          {save.isPending ? 'Сохраняем…' : 'Сохранить'}
+        <button type="submit" form="wish-form" className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending || fetching}>
+          {save.isPending ? 'Сохраняем…' : fetching ? 'Ищем товар…' : 'Сохранить'}
         </button>
       }
     >
@@ -172,7 +173,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
         className="stack-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          if (title.trim()) save.mutate();
+          if (title.trim() && !fetching) save.mutate();
         }}
       >
         <label className="field">
@@ -271,6 +272,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
             }}
             placeholder="Необязательно"
           />
+          {(() => {
+            const n = Number(price);
+            const inGroup = n > 0 ? (currency && currency !== groupCurrency ? convert(n, currency, groupCurrency) : n) : null;
+            return inGroup != null && budget > 0 && inGroup > budget ? (
+              <small className="muted">Дороже бюджета группы ({budget.toLocaleString('ru-RU')} ₸). Можно оставить — Санта поймёт, что это мечта, но лучше добавить и вариант попроще.</small>
+            ) : null;
+          })()}
         </label>
         <label className="field">
           <span>Комментарий</span>
@@ -448,7 +456,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
           toast(n > 0 ? `${n} ${plural(n, 'желание', 'желания', 'желаний')} положили в конверт` : 'Ответы сохранены', 'ok');
         }}
       />
-      <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} groupCurrency={currency} />
+      <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} groupCurrency={currency} budget={budget} />
       <ConfirmSheet
         open={!!del}
         onClose={() => setDel(null)}

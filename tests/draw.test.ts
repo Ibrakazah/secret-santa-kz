@@ -54,7 +54,7 @@ function allDraws(people: string[], exclusions: [string, string][]): number[][] 
   return out;
 }
 
-/** Эталон вердикта перебором: возможно, у каждого ≥ minChoices вариантов, организатор (индекс 0) не узнаёт все пары. */
+/** Эталон вердикта перебором: возможно, у каждого ≥ minChoices вариантов, организатор (индекс 0) по своему получателю не узнаёт ни одной чужой пары. */
 function bruteVerdict(people: string[], exclusions: [string, string][], withOrganizer: boolean): boolean {
   const n = people.length;
   const all = allDraws(people, exclusions);
@@ -62,7 +62,10 @@ function bruteVerdict(people: string[], exclusions: [string, string][], withOrga
   if (n <= 3) return true;
   for (let g = 0; g < n; g++) if (new Set(all.map((p) => p[g])).size < minChoices(n)) return false;
   if (withOrganizer) {
-    for (const r of new Set(all.map((p) => p[0]))) if (all.filter((p) => p[0] === r).length === 1) return false;
+    for (const r of new Set(all.map((p) => p[0]))) {
+      const sub = all.filter((p) => p[0] === r);
+      for (let g = 1; g < n; g++) if (new Set(sub.map((p) => p[g])).size < 2) return false;
+    }
   }
   return true;
 }

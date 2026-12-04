@@ -183,7 +183,7 @@ function Conversation({
             );
           })
         )}
-        <div ref={endRef} />
+        <div ref={endRef} className="chat-end" />
       </div>
       <form
         className="composer"

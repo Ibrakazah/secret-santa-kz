@@ -300,6 +300,11 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
     <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title="Провести жеребьёвку?" confirmLabel="Провести" busy={draw.isPending} onConfirm={() => draw.mutate()}>
       <p>Пары определятся прямо сейчас, и это нельзя отменить. После жеребьёвки в группу уже не вступить.</p>
       {n === 3 && <p className="notice notice-warn">В группе из 3 человек пары легко вычислить — лучше 4 и больше.</p>}
+      {detail.members.some((m) => m.isBot && !m.gone) && (
+        <p className="notice notice-warn">
+          В группе есть боты ({detail.members.filter((m) => m.isBot && !m.gone).length}). Они участвуют наравне со всеми: кому-то из людей Сантой может выпасть бот, а кто-то будет дарить боту. Для настоящего обмена подарками уберите ботов во вкладке «Участники».
+        </p>
+      )}
     </ConfirmSheet>
   );
   return { confirm, setConfirm, draw, sheet };
