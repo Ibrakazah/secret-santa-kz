@@ -271,3 +271,28 @@ describe('полный цикл «Тайного Санты»', () => {
     expect((await clients[0].get(`/groups/${group.id}`)).json.group.autoDraw).toBe(false);
   });
 });
+
+describe('ежедневный сброс демо', () => {
+  it('cron удаляет группы демо-аккаунтов, создаёт демо заново и не трогает группы живых людей', async () => {
+    const env = await setup({ env: { DEMO_RESET: true } });
+    const users = (await new Client(env.app).get('/auth/mock-users')).json as { id: string; name: string }[];
+    const alia = new Client(env.app);
+    await alia.post('/auth/mock-login', { userId: users.find((u) => u.name === 'Алия')!.id });
+    const day = new Date(Date.now() + 2 * 86400_000);
+    const junk = await alia.post('/groups', { name: 'JudgeTest', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: day.toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
+    expect(junk.status).toBe(201);
+    const real = new Client(env.app);
+    await real.register('Живой человек');
+    const mine = await real.post('/groups', { name: 'Офис', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: day.toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
+    expect(mine.status).toBe(201);
+
+    const cron = () => env.app.request('/api/cron', { method: 'POST', headers: { authorization: 'Bearer cron-secret' } });
+    const r = await (await cron()).json();
+    expect(r.ran).toContain('demo-reset:1');
+    const names = ((await alia.get('/groups')).json as { name: string }[]).map((g) => g.name).sort();
+    expect(names).toEqual(['Демо: до жеребьёвки', 'Демо: после жеребьёвки', 'Демо: раскрытие']);
+    expect((await real.get('/groups')).json.map((g: any) => g.name)).toEqual(['Офис']);
+    // второй вызов в те же сутки демо не трогает
+    expect((await (await cron()).json()).ran.some((x: string) => x.startsWith('demo-reset'))).toBe(false);
+  }, 30_000);
+});

@@ -46,7 +46,7 @@ export function HomePage() {
               className="input code-input"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="Введите код или ссылку"
+              placeholder="Код или ссылка"
               autoCapitalize="characters"
               autoComplete="off"
               aria-label="Код приглашения"

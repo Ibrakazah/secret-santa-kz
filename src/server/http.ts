@@ -10,6 +10,8 @@ import { sessions, users, groups, memberships, rateLimits } from './db/schema.js
 // ---------- зависимости ----------
 export type Env = {
   AUTH_MODE: 'mock' | 'real';
+  /** Ежедневно сбрасывать демо-группы (на публичном демо, где демо-аккаунты общие). */
+  DEMO_RESET?: boolean;
   PUBLIC_URL: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;

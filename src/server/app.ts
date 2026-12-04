@@ -8,6 +8,7 @@ import { unfurlRoutes } from './routes/unfurl.js';
 import { pairsRoutes } from './pairs/routes.js';
 import { notifyRoutes } from './notify/routes.js';
 import { runAllJobs, shouldRun } from './jobs.js';
+import { resetDemo } from './demo.js';
 
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>().basePath('/api');
@@ -56,7 +57,13 @@ export function createApp(deps: Deps) {
       return c.json({ error: { code: 'unauthorized', message: 'Нет доступа' } }, 401);
     }
     await shouldRun(deps.db, 'tick', 0, deps.now());
-    return c.json({ ran: await runAllJobs(deps) });
+    const ran = await runAllJobs(deps);
+    // Раз в сутки возвращаем общие демо-аккаунты в исходное состояние (только в демо-режиме входа).
+    if (deps.env.AUTH_MODE === 'mock' && deps.env.DEMO_RESET && (await shouldRun(deps.db, 'demo-reset', 20 * 3600, deps.now()))) {
+      const n = await resetDemo(deps.db, (path, init) => Promise.resolve(app.fetch(new Request('http://internal' + path, init))));
+      ran.push(`demo-reset:${n}`);
+    }
+    return c.json({ ran });
   });
 
   app.route('/', auth);
@@ -82,5 +89,6 @@ export function envFromProcess(): Env {
       .map((s) => s.trim())
       .filter(Boolean),
     CRON_SECRET: p.CRON_SECRET || undefined,
+    DEMO_RESET: p.DEMO_RESET === '1',
   };
 }

@@ -186,7 +186,8 @@ textarea.input { resize: vertical; min-height: 48px; }
 .seg-wide { display: flex; width: 100%; background: rgba(255,255,255,.12); }
 .seg-wide button { flex: 1; color: var(--snow); display: flex; align-items: center; justify-content: center; gap: 6px; }
 .seg-wide button.sel { background: var(--snow); color: var(--ink); }
-.code-input { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.code-input { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; min-width: 0; }
+.code-input::placeholder { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--paper-edge); background: var(--paper-2); text-align: left; color: var(--ink); }
 .switch-text { display: flex; flex-direction: column; min-width: 0; }

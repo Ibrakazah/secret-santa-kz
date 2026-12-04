@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GroupDetail, IdeasResult } from '../../shared/api';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { useAct, useRecipient } from '../lib/hooks';
 import { money } from '../lib/format';
 import { Avatar } from '../components/Avatar';
@@ -69,6 +69,10 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
   });
 
   if (q.isPending) return <Spinner />;
+  // «пары нет» (404) — это нормальное состояние до жеребьёвки; сеть и прочие ошибки показываем с кнопкой «Повторить»
+  if (q.isError && !(q.error instanceof ApiError && q.error.status === 404)) {
+    return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  }
   if (q.isError) {
     return (
       <div className="card">
