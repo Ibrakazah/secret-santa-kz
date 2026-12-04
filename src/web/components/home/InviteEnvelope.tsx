@@ -12,7 +12,7 @@ export function InviteEnvelope({ invite: g, as: Title = 'h1', children, compact 
         <span className="env-badge" aria-hidden="true">
           <Icon name="envelope" size={24} />
         </span>
-        <p className="eyebrow">Вас приглашает {g.organizerName}</p>
+        <p className="eyebrow">{g.personalName ? `${g.personalName}, вас приглашает ${g.organizerName}` : `Вас приглашает ${g.organizerName}`}</p>
         <Title>{g.name}</Title>
         <dl className="env-facts">
           <div>

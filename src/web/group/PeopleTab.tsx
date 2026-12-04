@@ -1,3 +1,4 @@
+import { InviteList } from './InviteList';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate } from 'react-router-dom';
@@ -185,6 +186,7 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
   const open = group.status === 'open';
   const [target, setTarget] = useState<Member | null>(null);
   const [leave, setLeave] = useState(false);
+  const [find, setFind] = useState('');
   const alive = members.filter((m) => !m.gone).length;
 
   const kick = useAct((userId: string) => api(`/groups/${group.id}/members/${userId}`, { method: 'DELETE' }), {
@@ -230,10 +232,14 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
         </section>
       )}
       {open && <InviteBlock code={group.inviteCode} name={group.name} groupId={group.id} canReset={me.isOrganizer} />}
+      {me.isOrganizer && !myself?.isDemo && <InviteList groupId={group.id} groupName={group.name} open={open} />}
       <section className="card">
         <h2>Участники · {members.length}</h2>
+        {members.length > 12 && (
+          <input className="input people-search" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Найти участника" aria-label="Поиск участника" />
+        )}
         <ul className="people">
-          {members.map((m) => (
+          {members.filter((m) => !find.trim() || (!m.gone && m.name.toLowerCase().includes(find.trim().toLowerCase()))).map((m) => (
             <li key={m.userId}>
               {m.gone ? <GoneAvatar size={46} /> : <Avatar id={m.avatar} size={46} />}
               <div className="people-name">

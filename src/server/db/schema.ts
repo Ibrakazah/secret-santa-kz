@@ -61,6 +61,26 @@ export const groups = pgTable('groups', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Персональные приглашения (корпоративный режим, ADR-36): организатор импортирует список «имя; контакт»,
+ * каждому — свой код (8 символов, у группы — 6). Код ведёт в ту же группу и отмечает, кто из списка вступил.
+ * Имена и контакты из списка видит только организатор.
+ */
+export const groupInvites = pgTable(
+  'group_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    contact: text('contact'),
+    code: text('code').notNull().unique(),
+    joinedUserId: uuid('joined_user_id').references(() => users.id, { onDelete: 'set null' }),
+    joinedAt: timestamp('joined_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('group_invites_group_idx').on(t.groupId)],
+);
+
 export const memberships = pgTable(
   'memberships',
   {

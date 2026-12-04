@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { and, eq, or, sql, inArray } from 'drizzle-orm';
 import {
-  GroupInput, PatchGroupInput, ExclusionsBody,
-  type GroupDetail, type GroupSummary, type InvitePreview,
+  GroupInput, PatchGroupInput, ExclusionsBody, InviteImportInput, INVITES_MAX,
+  type GroupDetail, type GroupSummary, type InvitePreview, type InviteList,
 } from '../../shared/api.js';
 import type { DB, DBorTx } from '../db/index.js';
-import { groups, memberships, users, exclusions, wishlistItems } from '../db/schema.js';
+import { groups, memberships, users, exclusions, wishlistItems, groupInvites } from '../db/schema.js';
 import { hasRecipient as hasRecipientFn } from '../pairs/store.js';
 import {
   body, requireAuth, loadMember, loadOrganizer, currentUser, notFound, conflict, forbidden, HttpError,
@@ -221,7 +221,7 @@ groupsRoutes.get('/invites/:code', async (c) => {
   const { db, now } = c.get('deps');
   // против перебора кодов: 60 проверок в 10 минут с одного адреса
   await rateLimit(db, `invite:${clientIp(c)}`, 60, 600, now());
-  const [g] = await db.select().from(groups).where(eq(groups.inviteCode, normCode(c.req.param('code'))));
+  const { group: g, personal } = await resolveCode(db, c.req.param('code'));
   if (!g) throw notFound('Приглашение не найдено — проверьте код');
   const [org] = await db.select({ name: users.name }).from(users).where(eq(users.id, g.organizerId));
   const [{ n }] = await db
@@ -242,6 +242,7 @@ groupsRoutes.get('/invites/:code', async (c) => {
     memberCount: Number(n),
     status: g.status,
     isMember,
+    personalName: personal?.name ?? null,
   };
   return c.json(out);
 });
@@ -250,10 +251,22 @@ groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const userId = c.get('user').id;
   const groupId = await db.transaction(async (tx) => {
-    const [g] = await tx.select().from(groups).where(eq(groups.inviteCode, normCode(c.req.param('code')))).for('share');
-    if (!g) throw notFound('Приглашение не найдено — проверьте код');
+    const { group: found, personal } = await resolveCode(tx, c.req.param('code'));
+    if (!found) throw notFound('Приглашение не найдено — проверьте код');
+    const [g] = await tx.select().from(groups).where(eq(groups.id, found.id)).for('share');
+    // персональная ссылка из списка организатора: отмечаем, что этот человек вступил (первый вступивший по ней)
+    const markPersonal = async () => {
+      if (!personal || personal.joinedUserId) return;
+      await tx
+        .update(groupInvites)
+        .set({ joinedUserId: userId, joinedAt: new Date() })
+        .where(and(eq(groupInvites.id, personal.id), sql`${groupInvites.joinedUserId} is null`));
+    };
     const existing = await tx.select().from(memberships).where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
-    if (existing.length) return g.id; // идемпотентно
+    if (existing.length) {
+      await markPersonal();
+      return g.id; // идемпотентно
+    }
     if (g.status !== 'open') throw conflict('Жеребьёвка уже прошла — вступить нельзя', 'already_drawn');
     // Демо-аккаунты общие (при AUTH_MODE=mock в них входит кто угодно), поэтому демо и настоящие люди в одной группе
     // не смешиваются: иначе посторонний под демо-входом увидел бы получателя-человека, его вишлист и чат.
@@ -264,9 +277,118 @@ groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
         : 'Это демо-группа: в неё входят только демо-аккаунты');
     }
     await tx.insert(memberships).values({ groupId: g.id, userId });
+    await markPersonal();
     return g.id;
   });
   return c.json({ groupId });
+});
+
+/** Код группы (6 символов) или персональный код из списка (8): оба ведут в группу. */
+async function resolveCode(db: DBorTx, raw: string) {
+  const code = normCode(raw);
+  if (code.length === 8) {
+    const [p] = await db.select().from(groupInvites).where(eq(groupInvites.code, code));
+    if (!p) return { group: null, personal: null };
+    const [g] = await db.select().from(groups).where(eq(groups.id, p.groupId));
+    return { group: g ?? null, personal: p };
+  }
+  const [g] = await db.select().from(groups).where(eq(groups.inviteCode, code));
+  return { group: g ?? null, personal: null };
+}
+
+// ---------- корпоративный режим: список участников (ADR-36) ----------
+const personalCode = (rng: () => number) => Array.from({ length: 8 }, () => CODE_ALPHABET[Math.floor(rng() * CODE_ALPHABET.length)]).join('');
+
+/** Строки «Имя; контакт» из таблицы или письма. Заголовок, пустые строки и повторы пропускаем. */
+export function parseInviteList(text: string): { rows: { name: string; contact: string | null }[]; skipped: number } {
+  const rows: { name: string; contact: string | null }[] = [];
+  const seen = new Set<string>();
+  let skipped = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const looksContact = (x: string) => /@|^\+?\d[\d\s()-]{6,}$/.test(x);
+    let parts = line.split(/[;\t]/);
+    // CSV через запятую: запятая — разделитель, только если после последней стоит контакт («Иванов, Иван» — одно имя)
+    if (parts.length === 1 && line.includes(',')) {
+      const i = line.lastIndexOf(',');
+      const tail = line.slice(i + 1).trim();
+      if (looksContact(tail)) parts = [line.slice(0, i), tail];
+    }
+    parts = parts.map((x) => x.trim().replace(/^"|"$/g, '').trim()).filter(Boolean);
+    let [name = '', contact = ''] = parts;
+    // одна колонка с почтой или контакт первым — меняем местами
+    if (looksContact(name) && contact && !looksContact(contact)) [name, contact] = [contact, name];
+    if (!contact && looksContact(name) && name.includes('@') && !name.startsWith('@')) {
+      contact = name;
+      name = name.split('@')[0].replace(/[._-]+/g, ' ');
+    }
+    if (/^(имя|фио|name|аты-жөні|аты)$/i.test(name)) { skipped++; continue; }
+    name = name.slice(0, 40).trim();
+    contact = contact.slice(0, 100).trim();
+    if (!name) { skipped++; continue; }
+    const key = (contact || name).toLowerCase();
+    if (seen.has(key)) { skipped++; continue; }
+    seen.add(key);
+    rows.push({ name, contact: contact || null });
+  }
+  return { rows, skipped };
+}
+
+async function inviteList(db: DBorTx, groupId: string, skipped?: number): Promise<InviteList> {
+  const rows = await db
+    .select({ i: groupInvites, joinedName: users.name })
+    .from(groupInvites)
+    .leftJoin(users, eq(users.id, groupInvites.joinedUserId))
+    .where(eq(groupInvites.groupId, groupId))
+    .orderBy(groupInvites.createdAt, groupInvites.name);
+  const items = rows.map(({ i, joinedName }) => ({
+    id: i.id,
+    name: i.name,
+    contact: i.contact,
+    code: i.code,
+    joined: !!i.joinedUserId,
+    joinedName: i.joinedUserId ? joinedName ?? null : null,
+  }));
+  return { items, joined: items.filter((x) => x.joined).length, ...(skipped !== undefined ? { skipped } : {}) };
+}
+
+groupsRoutes.get('/groups/:id/invites', requireAuth, async (c) => {
+  const { db } = c.get('deps');
+  const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  return c.json(await inviteList(db, group.id));
+});
+
+groupsRoutes.post('/groups/:id/invites/import', requireAuth, async (c) => {
+  const { db, rng, now } = c.get('deps');
+  const input = await body(c, InviteImportInput);
+  const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  if (group.status !== 'open') throw conflict('После жеребьёвки вступить уже нельзя', 'already_drawn');
+  await rateLimit(db, `invites:${c.get('user').id}`, 30, 3600, now());
+  const { rows, skipped } = parseInviteList(input.text);
+  const out = await db.transaction(async (tx) => {
+    await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, group.id)).for('update');
+    const have = await tx.select({ name: groupInvites.name, contact: groupInvites.contact }).from(groupInvites).where(eq(groupInvites.groupId, group.id));
+    const keys = new Set(have.map((h) => (h.contact || h.name).toLowerCase()));
+    const fresh = rows.filter((r) => !keys.has((r.contact || r.name).toLowerCase()));
+    if (have.length + fresh.length > INVITES_MAX) {
+      throw new HttpError(400, 'validation', `В списке группы может быть не больше ${INVITES_MAX} человек`);
+    }
+    if (fresh.length) {
+      await tx.insert(groupInvites).values(fresh.map((r) => ({ groupId: group.id, name: r.name, contact: r.contact, code: personalCode(rng) })));
+    }
+    return inviteList(tx, group.id, skipped + (rows.length - fresh.length));
+  });
+  return c.json(out);
+});
+
+groupsRoutes.delete('/groups/:id/invites/:inviteId', requireAuth, async (c) => {
+  const { db } = c.get('deps');
+  const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  const inviteId = c.req.param('inviteId');
+  if (!isUuid(inviteId)) throw notFound();
+  await db.delete(groupInvites).where(and(eq(groupInvites.id, inviteId), eq(groupInvites.groupId, group.id)));
+  return c.json(await inviteList(db, group.id));
 });
 
 /** Удаление участника из открытой группы: чистим вишлист и исключения. */

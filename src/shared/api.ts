@@ -189,8 +189,34 @@ export const InvitePreview = z.object({
   memberCount: z.number(),
   status: GroupStatus,
   isMember: z.boolean(),
+  /** открыли персональную ссылку из списка организатора: имя из списка, чтобы человек узнал приглашение */
+  personalName: z.string().nullable().optional(),
 });
 export type InvitePreview = z.infer<typeof InvitePreview>;
+
+// ---------- корпоративный режим: персональные приглашения (ADR-36) ----------
+/** Список из таблицы или почты: строка «Имя; контакт» (разделитель ; , или табуляция), контакт необязателен. */
+export const InviteImportInput = z.object({ text: z.string().max(100_000) });
+export type InviteImportInput = z.infer<typeof InviteImportInput>;
+export const PersonalInvite = z.object({
+  id: z.string(),
+  name: z.string(),
+  contact: z.string().nullable(),
+  code: z.string(),
+  joined: z.boolean(),
+  /** имя аккаунта, которым вступили по этой ссылке (может отличаться от имени в списке) */
+  joinedName: z.string().nullable(),
+});
+export type PersonalInvite = z.infer<typeof PersonalInvite>;
+export const InviteList = z.object({
+  items: z.array(PersonalInvite),
+  joined: z.number(),
+  /** сколько строк последнего импорта пропущено: пустые, заголовок, повторы */
+  skipped: z.number().optional(),
+});
+export type InviteList = z.infer<typeof InviteList>;
+/** Больше строк в одной группе не импортируем: жеребьёвка и экраны рассчитаны на сотни, не тысячи. */
+export const INVITES_MAX = 500;
 
 // ---------- исключения и жеребьёвка ----------
 export const ExclusionsBody = z.object({
