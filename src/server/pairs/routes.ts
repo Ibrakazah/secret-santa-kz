@@ -118,7 +118,8 @@ pairsRoutes.get('/groups/:id/chat/:side', requireAuth, async (c) => {
     .orderBy(asc(messages.seq))
     .limit(200);
   const maxSeq = rows.length ? rows[rows.length - 1].seq : 0;
-  if (maxSeq) {
+  // помечаем прочитанным только когда тред реально открыт (фоновый опрос бейджей не должен «читать» за человека)
+  if (maxSeq && c.req.query('read') === '1') {
     await db
       .update(assignments)
       .set(iAmGiver ? { giverLastReadSeq: sql`greatest(${assignments.giverLastReadSeq}, ${maxSeq})` } : { receiverLastReadSeq: sql`greatest(${assignments.receiverLastReadSeq}, ${maxSeq})` })
@@ -136,7 +137,13 @@ pairsRoutes.get('/groups/:id/chat/:side', requireAuth, async (c) => {
       .where(and(eq(messages.assignmentId, other.id), gt(messages.seq, lastRead), eq(messages.fromGiver, !otherIAmGiver)));
     unreadOther = Number(r.n);
   }
-  const out: ChatPage = { messages: rows.map((m: typeof messages.$inferSelect) => toMessage(m, iAmGiver)), unreadOther };
+  const [fresh] = await db.select().from(assignments).where(eq(assignments.id, a.id));
+  const myLast = iAmGiver ? fresh.giverLastReadSeq : fresh.receiverLastReadSeq;
+  const [u] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(messages)
+    .where(and(eq(messages.assignmentId, a.id), gt(messages.seq, myLast), eq(messages.fromGiver, !iAmGiver)));
+  const out: ChatPage = { messages: rows.map((m: typeof messages.$inferSelect) => toMessage(m, iAmGiver)), unread: Number(u.n), unreadOther };
   return c.json(out);
 });
 

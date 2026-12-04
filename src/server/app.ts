@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
-import { HttpError, type AppEnv, type Deps, type Env } from './http.js';
+import { HttpError, safeEqual, type AppEnv, type Deps, type Env } from './http.js';
 import { auth } from './routes/auth.js';
 import { groupsRoutes } from './routes/groups.js';
 import { wishlistRoutes } from './routes/wishlist.js';
@@ -15,7 +15,7 @@ export function createApp(deps: Deps) {
   app.use('*', async (c, next) => {
     c.set('deps', deps);
     await next();
-    c.header('Cache-Control', 'no-store');
+    if (!c.res.headers.get('Cache-Control')) c.header('Cache-Control', 'no-store');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'same-origin');
   });
@@ -36,7 +36,7 @@ export function createApp(deps: Deps) {
       return c.json({ error: { code: err.code, message: err.message, details: err.details } }, err.status as any);
     }
     console.error(err);
-    return c.json({ error: { code: 'conflict', message: 'Что-то пошло не так. Попробуйте ещё раз.' } }, 500);
+    return c.json({ error: { code: 'internal', message: 'Что-то пошло не так. Попробуйте ещё раз.' } }, 500);
   });
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Не найдено' } }, 404));
 
@@ -52,7 +52,7 @@ export function createApp(deps: Deps) {
   // POST — для внешних пингеров, GET — для Vercel Cron (он шлёт GET с тем же Bearer CRON_SECRET).
   app.on(['GET', 'POST'], '/cron', async (c) => {
     const secret = deps.env.CRON_SECRET;
-    if (!secret || c.req.header('authorization') !== `Bearer ${secret}`) {
+    if (!secret || !safeEqual(c.req.header('authorization'), `Bearer ${secret}`)) {
       return c.json({ error: { code: 'unauthorized', message: 'Нет доступа' } }, 401);
     }
     await shouldRun(deps.db, 'tick', 0, deps.now());

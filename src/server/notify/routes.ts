@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { NotificationDTO, NotificationsPage } from '../../shared/api.js';
 import { notifications, users, tgLinkTokens } from '../db/schema.js';
-import { body, requireAuth, type AppEnv } from '../http.js';
+import { body, requireAuth, safeEqual, type AppEnv } from '../http.js';
 
 export const notifyRoutes = new Hono<AppEnv>();
 
@@ -44,7 +44,7 @@ notifyRoutes.post('/notifications/read', requireAuth, async (c) => {
 // Telegram: /start <token> привязывает чат к аккаунту.
 notifyRoutes.post('/telegram/webhook', async (c) => {
   const { db, env, telegram, now } = c.get('deps');
-  if (!env.TELEGRAM_WEBHOOK_SECRET || c.req.header('x-telegram-bot-api-secret-token') !== env.TELEGRAM_WEBHOOK_SECRET) {
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(c.req.header('x-telegram-bot-api-secret-token'), env.TELEGRAM_WEBHOOK_SECRET)) {
     return c.body(null, 401);
   }
   const update: any = await c.req.json().catch(() => ({}));
@@ -82,6 +82,7 @@ export function telegramClient(token: string) {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           chat_id: chatId,
           text,

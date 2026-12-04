@@ -98,7 +98,7 @@ export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; 
     title: 'Автожеребьёвка не прошла ⚠️',
     body: `Группа «${g.name}»: ${reason} Автожеребьёвка выключена — проведите жеребьёвку вручную.`,
     link: `/g/${g.id}`,
-    dedupeKey: `autodraw_fail:${g.id}`,
+    dedupeKey: `autodraw_fail:${g.id}:${Date.now()}`,
   }]);
 }
 

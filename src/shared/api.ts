@@ -27,7 +27,7 @@ export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Дата в фо
 
 export const ErrorCode = z.enum([
   'unauthorized', 'not_found', 'forbidden', 'validation', 'draw_impossible',
-  'already_drawn', 'too_few_members', 'rate_limited', 'conflict', 'not_revealed',
+  'already_drawn', 'too_few_members', 'rate_limited', 'conflict', 'not_revealed', 'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 export type ApiError = { error: { code: ErrorCode; message: string; details?: unknown } };
@@ -214,7 +214,8 @@ export type ChatSide = z.infer<typeof ChatSide>;
 export const Message = z.object({ seq: z.number(), mine: z.boolean(), text: z.string(), at: z.string() });
 export type Message = z.infer<typeof Message>;
 
-export const ChatPage = z.object({ messages: z.array(Message), unreadOther: z.number() });
+/** unread — непрочитанные в этом треде, unreadOther — во втором моём треде. Прочитанным тред помечается только при ?read=1. */
+export const ChatPage = z.object({ messages: z.array(Message), unread: z.number(), unreadOther: z.number() });
 export type ChatPage = z.infer<typeof ChatPage>;
 
 export const SendMessageInput = z.object({ text: z.string().trim().min(1).max(1000) });

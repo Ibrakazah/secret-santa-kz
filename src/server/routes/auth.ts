@@ -4,7 +4,7 @@ import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, type Me, type AuthConfig } from '../../shared/api.js';
 import { users, tgLinkTokens } from '../db/schema.js';
-import { body, createSession, destroySession, requireAuth, notFound, rateLimit, HttpError, type AppEnv, type SessionUser } from '../http.js';
+import { body, createSession, destroySession, requireAuth, notFound, rateLimit, clientIp, HttpError, type AppEnv, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
 
 export const DEMO_USERS = [
@@ -56,7 +56,7 @@ auth.post('/auth/mock-register', async (c) => {
   mockOnly(c);
   const input = await body(c, MockRegisterInput);
   const { db, now } = c.get('deps');
-  await rateLimit(db, `register:${c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'}`, 20, 3600, now());
+  await rateLimit(db, `register:${clientIp(c)}`, 20, 3600, now());
   const [u] = await db.insert(users).values({ name: input.name, avatar: input.avatar }).returning();
   await createSession(c, u.id);
   return c.json(toMe(u));
@@ -79,7 +79,6 @@ export async function verifyPassword(pw: string, stored: string | null) {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-const clientIp = (c: any) => c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
 
 auth.get('/auth/config', (c) => {
   const out: AuthConfig = { mock: c.get('deps').env.AUTH_MODE === 'mock', password: true };

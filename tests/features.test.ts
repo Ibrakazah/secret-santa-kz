@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { setup, makeGroup } from './helpers';
+import { setup, makeGroup, Client } from './helpers';
 import { applyGuardrails, parseAiJson } from '../src/server/ai/ideas';
 import { fallbackIdeas } from '../src/server/ai/fallback';
 import { parseProduct, isPrivateIp, safeFetchHtml } from '../src/server/routes/unfurl';
@@ -95,6 +95,16 @@ describe('карточка товара по ссылке', () => {
     expect(isPrivateIp('8.8.8.8')).toBe(false);
     for (const u of ['http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data', 'http://localhost:8787/api/health', 'http://[::1]/']) {
       await expect(safeFetchHtml(u), u).rejects.toThrow();
+    }
+  });
+
+  it('прокси картинок: только с входом, приватные адреса и не-http — отказ', async () => {
+    const env = await setup();
+    const { clients } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    expect((await new Client(env.app).get(`/img?u=${encodeURIComponent('https://example.com/a.png')}`)).status).toBe(401);
+    expect((await clients[0].get(`/img?u=${encodeURIComponent('javascript:alert(1)')}`)).status).toBe(400);
+    for (const u of ['http://127.0.0.1/a.png', 'http://[::ffff:7f00:1]/a.png', 'http://169.254.169.254/x']) {
+      expect((await clients[0].get(`/img?u=${encodeURIComponent(u)}`)).status, u).toBe(404);
     }
   });
 

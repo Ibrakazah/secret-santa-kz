@@ -53,7 +53,8 @@ async function assertPublic(url: URL) {
   if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private');
 }
 
-export async function safeFetchHtml(raw: string): Promise<string> {
+/** Безопасный GET: только публичные адреса (проверка на каждом редиректе, ≤ 3), таймаут 5 с, лимит размера. */
+export async function safeFetch(raw: string, opts: { accept: string; maxBytes: number; truncate?: boolean }) {
   let url = new URL(raw);
   for (let hop = 0; hop <= 3; hop++) {
     await assertPublic(url);
@@ -63,7 +64,7 @@ export async function safeFetchHtml(raw: string): Promise<string> {
       const res = await fetch(url, {
         redirect: 'manual',
         signal: ctrl.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: 'text/html,application/xhtml+xml' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: opts.accept },
       });
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get('location');
@@ -80,17 +81,23 @@ export async function safeFetchHtml(raw: string): Promise<string> {
         if (done) break;
         size += value.length;
         chunks.push(value);
-        if (size > 1_000_000) {
+        if (size > opts.maxBytes) {
           await reader.cancel();
+          if (!opts.truncate) throw new Error('too big');
           break;
         }
       }
-      return new TextDecoder().decode(Buffer.concat(chunks));
+      return { body: Buffer.concat(chunks), contentType: res.headers.get('content-type') ?? '' };
     } finally {
       clearTimeout(timer);
     }
   }
   throw new Error('too many redirects');
+}
+
+export async function safeFetchHtml(raw: string): Promise<string> {
+  const { body } = await safeFetch(raw, { accept: 'text/html,application/xhtml+xml', maxBytes: 1_000_000, truncate: true });
+  return new TextDecoder().decode(body);
 }
 
 const decode = (s: string) =>
@@ -154,5 +161,31 @@ unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
     return c.json(parseProduct(html, url));
   } catch {
     throw new HttpError(422, 'validation', 'Не удалось получить данные по ссылке — заполните вручную');
+  }
+});
+
+// Прокси картинок вишлиста: браузер Санты не ходит на чужой сервер напрямую,
+// иначе владелец картинки (например, сам получатель) увидел бы IP и время просмотра — то есть Санту.
+unfurlRoutes.get('/img', requireAuth, async (c) => {
+  const { db, now } = c.get('deps');
+  const raw = c.req.query('u') ?? '';
+  const parsed = UnfurlInput.safeParse({ url: raw });
+  if (!parsed.success) throw new HttpError(400, 'validation', 'Плохая ссылка');
+  await rateLimit(db, `img:${c.get('user').id}`, 300, 3600, now());
+  try {
+    const { body, contentType } = await safeFetch(parsed.data.url, { accept: 'image/*', maxBytes: 2_000_000 });
+    const type = contentType.split(';')[0].trim().toLowerCase();
+    // svg не отдаём: в нём может быть скрипт
+    if (!/^image\/(png|jpe?g|gif|webp|avif)$/.test(type)) throw new Error('type');
+    return new Response(body, {
+      headers: {
+        'Content-Type': type,
+        'Cache-Control': 'private, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'",
+      },
+    });
+  } catch {
+    return c.body(null, 404);
   }
 });

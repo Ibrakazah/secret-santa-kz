@@ -18,7 +18,7 @@ export function Thumb({ url }: { url: string | null }) {
   return (
     <img
       className="thumb"
-      src={url!}
+      src={`/api/img?u=${encodeURIComponent(url!)}`}
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"

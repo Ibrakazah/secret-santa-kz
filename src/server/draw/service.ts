@@ -66,7 +66,14 @@ export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
   for (const g of due) {
     if (g.drawAt.getTime() > now.getTime()) continue;
     const input = await loadInput(db, g.id);
-    if (input.participants.length < 3) continue; // ждём участников, без спама
+    if (input.participants.length < 3) {
+      // дата пришла, а людей мало: один раз говорим организатору и выключаем автозапуск
+      await db.transaction(async (tx) => {
+        await tx.update(groups).set({ autoDraw: false }).where(eq(groups.id, g.id));
+        await onAutodrawFail(tx, g, 'в группе меньше 3 участников.');
+      });
+      continue;
+    }
     try {
       await runDraw(db, g.id, rng, now);
       done.push(g.id);

@@ -128,7 +128,10 @@ export const useNotifications = (enabled: boolean) =>
   });
 
 // ---------- чат ----------
-export type ChatState = { messages: Message[]; unreadOther: number };
+export type ChatState = { messages: Message[]; unread: number; unreadOther: number };
+
+/** Треды, открытые на экране прямо сейчас: только их опрос помечает сообщения прочитанными. */
+export const openThreads = new Set<string>();
 
 function mergeMessages(a: Message[], b: Message[]) {
   const map = new Map<number, Message>();
@@ -152,8 +155,12 @@ export function useChat(id: string, side: ChatSide, active: boolean, enabled = t
     queryFn: async (): Promise<ChatState> => {
       const prev = qc.getQueryData<ChatState>(key);
       const last = prev?.messages.length ? prev.messages[prev.messages.length - 1].seq : 0;
-      const page = await api<ChatPage>(`/groups/${id}/chat/${side}${last ? `?after=${last}` : ''}`);
-      return { messages: mergeMessages(prev?.messages ?? [], page.messages), unreadOther: page.unreadOther };
+      const read = openThreads.has(`${id}:${side}`) && document.visibilityState === 'visible';
+      const qs = new URLSearchParams();
+      if (last) qs.set('after', String(last));
+      if (read) qs.set('read', '1');
+      const page = await api<ChatPage>(`/groups/${id}/chat/${side}${qs.size ? `?${qs}` : ''}`);
+      return { messages: mergeMessages(prev?.messages ?? [], page.messages), unread: page.unread, unreadOther: page.unreadOther };
     },
   });
 }
@@ -166,6 +173,7 @@ export function usePostMessage(id: string, side: ChatSide) {
     onSuccess: (m) => {
       qc.setQueryData<ChatState>(chatKey(id, side), (prev) => ({
         messages: mergeMessages(prev?.messages ?? [], [m]),
+        unread: 0,
         unreadOther: prev?.unreadOther ?? 0,
       }));
     },

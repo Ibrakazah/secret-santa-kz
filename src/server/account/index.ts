@@ -17,9 +17,11 @@ export async function deleteAccount(db: DB, userId: string) {
       .innerJoin(groups, eq(groups.id, memberships.groupId))
       .where(eq(memberships.userId, userId));
 
-    for (const { g } of mine) {
+    for (const { g: stale } of mine) {
+      // статус читаем под блокировкой: жеребьёвка могла пройти между выборкой и блокировкой
+      const [g] = await tx.select().from(groups).where(eq(groups.id, stale.id)).for('update');
+      if (!g) continue;
       if (g.status === 'open') {
-        await tx.select().from(groups).where(eq(groups.id, g.id)).for('update');
         await removeMember(tx, g.id, userId);
         if (g.organizerId === userId) {
           const [next] = await tx

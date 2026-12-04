@@ -1,33 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChatSide } from '../../shared/api';
-import { useChat, usePostMessage, useRecipient } from '../lib/hooks';
+import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
 import { timeRu } from '../lib/format';
 import { Avatar, SantaSilhouette } from '../components/Avatar';
-import { Empty } from '../components/Ui';
+import { Empty, ErrorBox } from '../components/Ui';
 import { IlluEnvelope } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 
-// Какие сообщения пользователь уже видел (только в памяти вкладки).
-const seen: Record<string, number> = {};
-const baseline: Record<string, number> = {};
-
 type Unread = { total: number; recipient: number; santa: number };
 
-/** Бейджи непрочитанного по двум чатам (опрос идёт и когда вкладка «Чаты» закрыта). */
+/** Бейджи непрочитанного по двум чатам: счётчик считает сервер, опрос идёт и когда вкладка «Чаты» закрыта. */
 export function useChatUnread(groupId: string, enabled: boolean, activeSide: ChatSide | null): Unread {
   const r = useChat(groupId, 'recipient', false, enabled);
   const s = useChat(groupId, 'santa', false, enabled);
-  const calc = (side: ChatSide, d: typeof r.data) => {
-    if (!d) return 0;
-    const key = `${groupId}:${side}`;
-    const last = d.messages.length ? d.messages[d.messages.length - 1].seq : 0;
-    if (baseline[key] === undefined) baseline[key] = last;
-    const from = Math.max(seen[key] ?? 0, baseline[key]);
-    const local = d.messages.filter((m) => !m.mine && m.seq > from).length;
-    return Math.max(d.unreadOther, local);
-  };
-  const rec = activeSide === 'recipient' ? 0 : calc('recipient', r.data);
-  const san = activeSide === 'santa' ? 0 : calc('santa', s.data);
+  const rec = activeSide === 'recipient' ? 0 : (r.data?.unread ?? 0);
+  const san = activeSide === 'santa' ? 0 : (s.data?.unread ?? 0);
   return { total: rec + san, recipient: rec, santa: san };
 }
 
@@ -50,9 +37,18 @@ function Conversation({
   const lastSeq = msgs.length ? msgs[msgs.length - 1].seq : 0;
   const key = `${groupId}:${side}`;
 
+  // пока тред открыт, опрос помечает сообщения прочитанными; при открытии — сразу перезапрос
   useEffect(() => {
-    if (active && lastSeq) seen[key] = lastSeq;
-  }, [active, lastSeq, key]);
+    if (!active) return;
+    openThreads.add(key);
+    void q.refetch();
+    const onVis = () => document.visibilityState === 'visible' && void q.refetch();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      openThreads.delete(key);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [active, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -67,7 +63,9 @@ function Conversation({
   return (
     <div className="chat">
       <div className="chat-log" aria-live="polite">
-        {q.isPending ? null : msgs.length === 0 ? (
+        {q.isPending ? null : q.isError && msgs.length === 0 ? (
+          <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
+        ) : msgs.length === 0 ? (
           <Empty art={<IlluEnvelope />} title="Пока ни слова">
             {side === 'recipient' ? 'Напишите первым — получатель не узнает, кто вы.' : 'Тайный Санта ещё не писал. Можно написать первым.'}
           </Empty>

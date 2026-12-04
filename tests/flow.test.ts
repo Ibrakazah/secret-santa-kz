@@ -205,4 +205,53 @@ describe('полный цикл «Тайного Санты»', () => {
     const bad = await clients[0].post(`/groups/${group.id}/wishlist/items`, { title: 'x', url: 'javascript:alert(1)' });
     expect(bad.status).toBe(400);
   });
+
+  it('непрочитанные: фоновый опрос не «читает», открытый тред (read=1) — читает', async () => {
+    const { app } = await setup();
+    const { clients, users, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г']);
+    await clients[0].post(`/groups/${group.id}/draw`);
+    const giver = clients[0];
+    const recName = (await giver.get(`/groups/${group.id}/recipient`)).json.name;
+    const receiver = clients[users.findIndex((u) => u.name === recName)];
+    await giver.post(`/groups/${group.id}/chat/recipient`, { text: 'раз' });
+    await giver.post(`/groups/${group.id}/chat/recipient`, { text: 'два' });
+    expect((await receiver.get(`/groups/${group.id}/chat/santa`)).json.unread).toBe(2);
+    expect((await receiver.get(`/groups/${group.id}/chat/santa`)).json.unread).toBe(2); // опрос не сбросил
+    expect((await receiver.get(`/groups/${group.id}/chat/santa?read=1`)).json.unread).toBe(0);
+    expect((await receiver.get(`/groups/${group.id}/chat/santa`)).json.unread).toBe(0);
+    expect((await giver.get(`/groups/${group.id}/chat/recipient`)).json.unread).toBe(0); // свои не считаются
+  });
+
+  it('перевыпуск кода: старый перестаёт работать, менять может только организатор', async () => {
+    const { app } = await setup();
+    const { clients, group } = await makeGroup(app, ['Орг', 'Б', 'В']);
+    expect((await clients[1].post(`/groups/${group.id}/invite/reset`)).status).toBe(403);
+    const r = await clients[0].post(`/groups/${group.id}/invite/reset`);
+    expect(r.status).toBe(200);
+    expect(r.json.group.inviteCode).not.toBe(group.inviteCode);
+    const outsider = new Client(app);
+    await outsider.post('/auth/mock-register', { name: 'Чужой', avatar: 'elf' });
+    expect((await outsider.get(`/invites/${group.inviteCode}`)).status).toBe(404);
+    expect((await outsider.post(`/invites/${r.json.group.inviteCode}/join`)).status).toBe(200);
+  });
+
+  it('даты: жеребьёвка в прошлом и неизвестный часовой пояс отклоняются', async () => {
+    const { app } = await setup();
+    const c = new Client(app);
+    await c.post('/auth/mock-register', { name: 'Орг', avatar: 'elf' });
+    const base = { name: 'Г', budget: 5000, currency: 'KZT', exchangeDate: dateIn(10), autoDraw: false };
+    expect((await c.post('/groups', { ...base, drawAt: isoIn(-1), tz: 'Asia/Almaty' })).status).toBe(400);
+    expect((await c.post('/groups', { ...base, drawAt: isoIn(1), tz: 'Mars/Olympus' })).status).toBe(400);
+    expect((await c.post('/groups', { ...base, drawAt: isoIn(1), tz: 'Asia/Almaty' })).status).toBe(201);
+  });
+
+  it('автожеребьёвка при < 3 участниках: организатор получает уведомление один раз, автозапуск выключается', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б'], { autoDraw: true, drawAt: isoIn(1) });
+    env.setNow(() => new Date(Date.now() + 2 * 86400_000));
+    for (let i = 0; i < 2; i++) await env.app.request('/api/cron', { method: 'POST', headers: { authorization: 'Bearer cron-secret' } });
+    const notes = (await clients[0].get('/notifications')).json.items.filter((n: any) => n.kind === 'autodraw_fail');
+    expect(notes).toHaveLength(1);
+    expect((await clients[0].get(`/groups/${group.id}`)).json.group.autoDraw).toBe(false);
+  });
 });

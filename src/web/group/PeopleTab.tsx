@@ -10,8 +10,16 @@ import { Icon } from '../components/Icon';
 import { ConfirmSheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 
-function InviteBlock({ code, name }: { code: string; name: string }) {
+function InviteBlock({ code, name, groupId, canReset }: { code: string; name: string; groupId: string; canReset: boolean }) {
   const toast = useToast();
+  const [confirmReset, setConfirmReset] = useState(false);
+  const reset = useAct(() => api(`/groups/${groupId}/invite/reset`, { method: 'POST' }), {
+    invalidate: [['group', groupId]],
+    onSuccess: () => {
+      setConfirmReset(false);
+      toast('Новый код готов — старая ссылка больше не работает');
+    },
+  });
   const link = `${location.origin}/j/${code}`;
   const share = async () => {
     if (navigator.share) {
@@ -55,6 +63,21 @@ function InviteBlock({ code, name }: { code: string; name: string }) {
           <Icon name="share" size={18} /> Поделиться
         </button>
       </div>
+      {canReset && (
+        <button className="btn btn-link" onClick={() => setConfirmReset(true)}>
+          Код попал не туда? Выпустить новый
+        </button>
+      )}
+      <ConfirmSheet
+        open={confirmReset}
+        title="Выпустить новый код?"
+        confirmLabel="Выпустить"
+        busy={reset.isPending}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={() => reset.mutate()}
+      >
+        <p>Старые код и ссылка перестанут работать. Те, кто уже в группе, останутся в ней.</p>
+      </ConfirmSheet>
     </section>
   );
 }
@@ -81,7 +104,7 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
 
   return (
     <div className="stack">
-      {open && <InviteBlock code={group.inviteCode} name={group.name} />}
+      {open && <InviteBlock code={group.inviteCode} name={group.name} groupId={group.id} canReset={me.isOrganizer} />}
       <section className="card">
         <h2>Участники · {members.length}</h2>
         <ul className="people">

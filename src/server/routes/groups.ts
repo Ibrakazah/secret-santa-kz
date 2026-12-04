@@ -9,13 +9,21 @@ import { groups, memberships, users, exclusions, wishlistItems } from '../db/sch
 import { hasRecipient as hasRecipientFn } from '../pairs/store.js';
 import {
   body, requireAuth, loadMember, loadOrganizer, currentUser, notFound, conflict, forbidden, HttpError,
-  isUuid, rateLimit, type AppEnv, type GroupRow,
+  isUuid, rateLimit, clientIp, todayIn, type AppEnv, type GroupRow,
 } from '../http.js';
 import { checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
 
 export const groupsRoutes = new Hono<AppEnv>();
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function assertTz(tz: string) {
+  try {
+    new Intl.DateTimeFormat('ru', { timeZone: tz });
+  } catch {
+    throw new HttpError(400, 'validation', 'Неизвестный часовой пояс');
+  }
+}
+
 function inviteCode(rng: () => number) {
   return Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(rng() * CODE_ALPHABET.length)]).join('');
 }
@@ -95,9 +103,13 @@ groupsRoutes.get('/groups', requireAuth, async (c) => {
 
 groupsRoutes.post('/groups', requireAuth, async (c) => {
   const input = await body(c, GroupInput);
-  const { db, rng } = c.get('deps');
+  const { db, rng, now } = c.get('deps');
   const userId = c.get('user').id;
-  if (input.exchangeDate < input.drawAt.slice(0, 10)) {
+  assertTz(input.tz);
+  if (new Date(input.drawAt).getTime() < now().getTime() - 10 * 60_000) {
+    throw new HttpError(400, 'validation', 'Дата жеребьёвки уже прошла');
+  }
+  if (input.exchangeDate < todayIn(input.tz, new Date(input.drawAt))) {
     throw new HttpError(400, 'validation', 'Дата вручения не может быть раньше жеребьёвки');
   }
   const id = await db.transaction(async (tx) => {
@@ -139,7 +151,10 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   if (group.status === 'revealed' && input.exchangeDate) throw conflict('Раскрытие уже прошло');
   const drawAt = input.drawAt ? new Date(input.drawAt) : group.drawAt;
   const exchangeDate = input.exchangeDate ?? group.exchangeDate;
-  if (group.status === 'open' && exchangeDate < drawAt.toISOString().slice(0, 10)) {
+  if (input.drawAt && drawAt.getTime() < c.get('deps').now().getTime() - 10 * 60_000) {
+    throw new HttpError(400, 'validation', 'Дата жеребьёвки уже прошла');
+  }
+  if (group.status === 'open' && exchangeDate < todayIn(group.tz, drawAt)) {
     throw new HttpError(400, 'validation', 'Дата вручения не может быть раньше жеребьёвки');
   }
   await db
@@ -163,7 +178,7 @@ const normCode = (s: string) => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
 groupsRoutes.get('/invites/:code', async (c) => {
   const { db, now } = c.get('deps');
   // против перебора кодов: 60 проверок в 10 минут с одного адреса
-  await rateLimit(db, `invite:${c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'}`, 60, 600, now());
+  await rateLimit(db, `invite:${clientIp(c)}`, 60, 600, now());
   const [g] = await db.select().from(groups).where(eq(groups.inviteCode, normCode(c.req.param('code'))));
   if (!g) throw notFound('Приглашение не найдено — проверьте код');
   const [org] = await db.select({ name: users.name }).from(users).where(eq(users.id, g.organizerId));
@@ -254,7 +269,9 @@ groupsRoutes.put('/groups/:id/exclusions', requireAuth, async (c) => {
         .select({ userId: memberships.userId })
         .from(memberships)
         .where(and(eq(memberships.groupId, group.id), inArray(memberships.userId, ids)));
-      if (found.length !== ids.length) throw new HttpError(400, 'validation', 'В исключениях есть человек не из группы');
+      // кто-то успел выйти из группы — его пары молча отбрасываем, а не роняем сохранение
+      const present = new Set(found.map((f: { userId: string }) => f.userId));
+      for (const [k, [x, y]] of pairs) if (!present.has(x) || !present.has(y)) pairs.delete(k);
     }
     await tx.delete(exclusions).where(eq(exclusions.groupId, group.id));
     if (pairs.size) {
@@ -262,6 +279,21 @@ groupsRoutes.put('/groups/:id/exclusions', requireAuth, async (c) => {
     }
   });
   return c.json({ pairs: [...pairs.values()] });
+});
+
+// Перевыпуск кода приглашения (код утёк не туда). Только организатор и только до жеребьёвки.
+groupsRoutes.post('/groups/:id/invite/reset', requireAuth, async (c) => {
+  const { db, rng } = c.get('deps');
+  const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  if (group.status !== 'open') throw conflict('После жеребьёвки вступить уже нельзя', 'already_drawn');
+  let code = inviteCode(rng);
+  for (let i = 0; i < 5; i++) {
+    const clash = await db.select({ id: groups.id }).from(groups).where(eq(groups.inviteCode, code));
+    if (!clash.length) break;
+    code = inviteCode(rng);
+  }
+  await db.update(groups).set({ inviteCode: code }).where(eq(groups.id, group.id));
+  return c.json(await groupDetail(db, group.id, c.get('user').id));
 });
 
 groupsRoutes.post('/groups/:id/draw/check', requireAuth, async (c) => {

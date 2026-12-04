@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -169,4 +170,15 @@ export function todayIn(tz: string, now: Date) {
   } catch {
     return now.toISOString().slice(0, 10);
   }
+}
+
+/** IP клиента. На Vercel x-real-ip ставит сама платформа; x-forwarded-for клиент может подделать. */
+export const clientIp = (c: { req: { header: (n: string) => string | undefined } }) =>
+  c.req.header('x-real-ip') ?? c.req.header('x-vercel-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+
+/** Сравнение секретов за постоянное время. */
+export function safeEqual(a: string | undefined, b: string) {
+  if (a === undefined) return false;
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }
