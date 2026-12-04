@@ -1,0 +1,275 @@
+// Единый контракт между фронтом и бэком. Меняется только вместе на обеих сторонах.
+import { z } from 'zod';
+
+// ---------- примитивы ----------
+export const httpUrl = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'Ссылка должна начинаться с http:// или https://');
+
+export const AVATARS = [
+  'santa', 'elf', 'reindeer', 'snowman', 'penguin', 'bear',
+  'fox', 'owl', 'gingerbread', 'star', 'tree', 'gift',
+] as const;
+export const avatar = z.enum(AVATARS);
+export type Avatar = z.infer<typeof avatar>;
+
+export const name = z.string().trim().min(1, 'Введите имя').max(40);
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Дата в формате ГГГГ-ММ-ДД');
+
+export const ErrorCode = z.enum([
+  'unauthorized', 'not_found', 'forbidden', 'validation', 'draw_impossible',
+  'already_drawn', 'too_few_members', 'rate_limited', 'conflict', 'not_revealed',
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+export type ApiError = { error: { code: ErrorCode; message: string; details?: unknown } };
+
+// ---------- пользователь ----------
+export const Me = z.object({
+  id: z.string(),
+  name: z.string(),
+  avatar,
+  telegramLinked: z.boolean(),
+  isDemo: z.boolean(),
+});
+export type Me = z.infer<typeof Me>;
+
+export const MockUser = z.object({ id: z.string(), name: z.string(), avatar });
+export type MockUser = z.infer<typeof MockUser>;
+
+export const MockLoginInput = z.object({ userId: z.string().uuid() });
+export const MockRegisterInput = z.object({ name, avatar });
+export const email = z.string().trim().toLowerCase().max(200).regex(/^[^\s@]+@[^\s@]+$/, 'Введите почту');
+export const password = z.string().min(8, 'Пароль — минимум 8 символов').max(200);
+export const RegisterInput = z.object({ email, password, name, avatar });
+export const LoginInput = z.object({ email, password: z.string().min(1).max(200) });
+export type RegisterInput = z.infer<typeof RegisterInput>;
+export type LoginInput = z.infer<typeof LoginInput>;
+
+export const AuthConfig = z.object({ mock: z.boolean(), password: z.boolean() });
+export type AuthConfig = z.infer<typeof AuthConfig>;
+
+export const PatchMeInput =z.object({ name: name.optional(), avatar: avatar.optional() });
+
+// ---------- группы ----------
+export const GroupStatus = z.enum(['open', 'drawn', 'revealed']);
+export type GroupStatus = z.infer<typeof GroupStatus>;
+
+export const GroupInput = z
+  .object({
+    name: z.string().trim().min(1, 'Введите название').max(60),
+    budget: z.number().int().min(0).max(100_000_000),
+    currency: z.enum(['KZT', 'RUB', 'USD', 'EUR']).default('KZT'),
+    drawAt: z.string().datetime({ offset: true }),
+    exchangeDate: isoDate,
+    tz: z.string().min(1).max(64).default('Asia/Almaty'),
+    autoDraw: z.boolean().default(false),
+  });
+export type GroupInput = z.infer<typeof GroupInput>;
+
+export const PatchGroupInput = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  budget: z.number().int().min(0).max(100_000_000).optional(),
+  drawAt: z.string().datetime({ offset: true }).optional(),
+  exchangeDate: isoDate.optional(),
+  autoDraw: z.boolean().optional(),
+});
+
+export const Group = z.object({
+  id: z.string(),
+  name: z.string(),
+  budget: z.number(),
+  currency: z.string(),
+  drawAt: z.string(),
+  exchangeDate: z.string(),
+  tz: z.string(),
+  autoDraw: z.boolean(),
+  inviteCode: z.string(),
+  status: GroupStatus,
+  organizerId: z.string(),
+});
+export type Group = z.infer<typeof Group>;
+
+export const Member = z.object({
+  userId: z.string(),
+  name: z.string(),
+  avatar,
+  isOrganizer: z.boolean(),
+  gone: z.boolean(),
+});
+export type Member = z.infer<typeof Member>;
+
+export const GroupDetail = z.object({
+  group: Group,
+  members: z.array(Member),
+  me: z.object({
+    isOrganizer: z.boolean(),
+    hasRecipient: z.boolean(),
+    bought: z.boolean(),
+    received: z.boolean(),
+    revealConsent: z.boolean(),
+  }),
+});
+export type GroupDetail = z.infer<typeof GroupDetail>;
+
+export const GroupSummary = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: GroupStatus,
+  budget: z.number(),
+  currency: z.string(),
+  exchangeDate: z.string(),
+  memberCount: z.number(),
+  isOrganizer: z.boolean(),
+});
+export type GroupSummary = z.infer<typeof GroupSummary>;
+
+export const InvitePreview = z.object({
+  groupId: z.string(),
+  name: z.string(),
+  budget: z.number(),
+  currency: z.string(),
+  exchangeDate: z.string(),
+  organizerName: z.string(),
+  memberCount: z.number(),
+  status: GroupStatus,
+  isMember: z.boolean(),
+});
+export type InvitePreview = z.infer<typeof InvitePreview>;
+
+// ---------- исключения и жеребьёвка ----------
+export const ExclusionsBody = z.object({
+  pairs: z.array(z.tuple([z.string().uuid(), z.string().uuid()])).max(500),
+});
+export type ExclusionsBody = z.infer<typeof ExclusionsBody>;
+
+export const DrawCheck = z.union([
+  z.object({ ok: z.literal(true), warning: z.literal('small_group').optional() }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum(['too_few', 'impossible']),
+    blockers: z.array(z.object({ userId: z.string(), name: z.string() })),
+  }),
+]);
+export type DrawCheck = z.infer<typeof DrawCheck>;
+
+// ---------- вишлист ----------
+export const WishItemInput = z.object({
+  title: z.string().trim().min(1, 'Введите название').max(120),
+  comment: z.string().trim().max(500).optional().nullable(),
+  url: httpUrl.optional().nullable().or(z.literal('').transform(() => null)),
+  imageUrl: httpUrl.optional().nullable().or(z.literal('').transform(() => null)),
+  price: z.number().int().min(0).max(100_000_000).optional().nullable(),
+  currency: z.string().max(8).optional().nullable(),
+});
+export type WishItemInput = z.infer<typeof WishItemInput>;
+
+export const WishItem = z.object({
+  id: z.string(),
+  title: z.string(),
+  comment: z.string().nullable(),
+  url: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  price: z.number().nullable(),
+  currency: z.string().nullable(),
+});
+export type WishItem = z.infer<typeof WishItem>;
+
+export const WishlistMetaInput = z.object({
+  dontGift: z.string().trim().max(1000).default(''),
+  sizes: z.string().trim().max(300).default(''),
+});
+
+export const Wishlist = z.object({
+  items: z.array(WishItem),
+  dontGift: z.string(),
+  sizes: z.string(),
+});
+export type Wishlist = z.infer<typeof Wishlist>;
+
+// ---------- пары ----------
+export const Recipient = z.object({ name: z.string(), avatar, gone: z.boolean(), wishlist: Wishlist });
+export type Recipient = z.infer<typeof Recipient>;
+
+export const SantaInfo = z.object({ santaBought: z.boolean(), santaGone: z.boolean() });
+export type SantaInfo = z.infer<typeof SantaInfo>;
+
+export const Progress = z.object({ total: z.number(), bought: z.number(), received: z.number() });
+export type Progress = z.infer<typeof Progress>;
+
+export const FlagInput = z.object({ value: z.boolean() });
+
+export const ChatSide = z.enum(['recipient', 'santa']);
+export type ChatSide = z.infer<typeof ChatSide>;
+
+// Строго 4 поля: ни автора, ни id треда (инвариант анонимности №3).
+export const Message = z.object({ seq: z.number(), mine: z.boolean(), text: z.string(), at: z.string() });
+export type Message = z.infer<typeof Message>;
+
+export const ChatPage = z.object({ messages: z.array(Message), unreadOther: z.number() });
+export type ChatPage = z.infer<typeof ChatPage>;
+
+export const SendMessageInput = z.object({ text: z.string().trim().min(1).max(1000) });
+
+export const RevealOpenInput = z.object({ confirmEarly: z.boolean().optional() });
+
+export const RevealPair = z.object({
+  giver: z.object({ name: z.string(), avatar }),
+  receiver: z.object({ name: z.string(), avatar }),
+  thanks: z.string().nullable(),
+  /** true — в этой паре получатель я (кому можно написать благодарность). */
+  toMe: z.boolean(),
+});
+export const RevealResult = z.object({ pairs: z.array(RevealPair), someHidden: z.boolean() });
+export type RevealResult = z.infer<typeof RevealResult>;
+
+export const ThanksInput = z.object({ text: z.string().trim().min(1).max(500) });
+
+// ---------- ИИ и ссылки ----------
+export const GiftIdea = z.object({
+  title: z.string(),
+  why: z.string(),
+  priceMin: z.number(),
+  priceMax: z.number(),
+  searchQuery: z.string(),
+});
+export type GiftIdea = z.infer<typeof GiftIdea>;
+export const IdeasResult = z.object({
+  ideas: z.array(GiftIdea),
+  source: z.enum(['ai', 'cache', 'fallback']),
+});
+export type IdeasResult = z.infer<typeof IdeasResult>;
+
+export const UnfurlInput = z.object({ url: httpUrl });
+export const UnfurlResult = z.object({
+  title: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  price: z.number().nullable(),
+  currency: z.string().nullable(),
+});
+export type UnfurlResult = z.infer<typeof UnfurlResult>;
+
+// ---------- уведомления ----------
+export const NotificationDTO = z.object({
+  id: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  body: z.string(),
+  link: z.string().nullable(),
+  at: z.string(),
+  read: z.boolean(),
+});
+export type NotificationDTO = z.infer<typeof NotificationDTO>;
+export const NotificationsPage = z.object({ items: z.array(NotificationDTO), unread: z.number() });
+export type NotificationsPage = z.infer<typeof NotificationsPage>;
+
+export const TelegramLink = z.object({ url: z.string().nullable(), configured: z.boolean() });
+export type TelegramLink = z.infer<typeof TelegramLink>;

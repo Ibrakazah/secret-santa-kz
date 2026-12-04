@@ -1,0 +1,172 @@
+import type { Context, MiddlewareHandler } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { ErrorCode } from '../shared/api.js';
+import type { DB } from './db/index.js';
+import { sessions, users, groups, memberships, rateLimits } from './db/schema.js';
+
+// ---------- зависимости ----------
+export type Env = {
+  AUTH_MODE: 'mock' | 'real';
+  PUBLIC_URL: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_BOT_USERNAME?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
+  OPENROUTER_API_KEY?: string;
+  AI_MODELS: string[];
+  CRON_SECRET?: string;
+};
+
+export type TelegramClient = { send(chatId: number, text: string, link?: string | null): Promise<void> };
+export type AiClient = {
+  complete(input: { system: string; user: string; models: string[] }): Promise<string>;
+};
+
+export type Deps = {
+  db: DB;
+  env: Env;
+  now: () => Date;
+  rng: () => number;
+  telegram: TelegramClient | null;
+  ai: AiClient | null;
+  /** Фоновая работа после ответа (waitUntil на Vercel). */
+  defer: (p: Promise<unknown>) => void;
+  /** Получение HTML по ссылке (для unfurl), подменяется в тестах. */
+  fetchPage?: (url: string) => Promise<string>;
+};
+
+export type SessionUser = { id: string; name: string; avatar: string; isDemo: boolean; tgChatId: number | null };
+export type AppEnv = { Variables: { deps: Deps; user: SessionUser } };
+export type C = Context<AppEnv>;
+
+// ---------- ошибки ----------
+export class HttpError extends Error {
+  constructor(public status: number, public code: ErrorCode, message: string, public details?: unknown) {
+    super(message);
+  }
+}
+export const notFound = (what = 'Не найдено') => new HttpError(404, 'not_found', what);
+export const forbidden = (msg = 'Недостаточно прав') => new HttpError(403, 'forbidden', msg);
+export const conflict = (msg: string, code: ErrorCode = 'conflict') => new HttpError(409, code, msg);
+
+export async function body<T extends z.ZodTypeAny>(c: C, schema: T): Promise<z.output<T>> {
+  let raw: unknown = {};
+  const text = await c.req.text();
+  if (text) {
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new HttpError(400, 'validation', 'Некорректный JSON');
+    }
+  }
+  const r = schema.safeParse(raw);
+  if (!r.success) {
+    const issue = r.error.issues[0];
+    throw new HttpError(400, 'validation', issue?.message ?? 'Некорректные данные', { path: issue?.path });
+  }
+  return r.data;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (s: string) => UUID.test(s);
+
+// ---------- сессии ----------
+const SESSION_DAYS = 30;
+
+async function sha256(s: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Buffer.from(buf).toString('hex');
+}
+
+export async function createSession(c: C, userId: string) {
+  const { db, env, now } = c.get('deps');
+  const raw = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+  const expiresAt = new Date(now().getTime() + SESSION_DAYS * 86400_000);
+  await db.insert(sessions).values({ idHash: await sha256(raw), userId, expiresAt });
+  setCookie(c, 'sid', raw, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: env.PUBLIC_URL.startsWith('https://'),
+    path: '/',
+    expires: expiresAt,
+  });
+}
+
+export async function destroySession(c: C) {
+  const raw = getCookie(c, 'sid');
+  if (raw) await c.get('deps').db.delete(sessions).where(eq(sessions.idHash, await sha256(raw)));
+  deleteCookie(c, 'sid', { path: '/' });
+}
+
+export async function currentUser(c: C): Promise<SessionUser | null> {
+  const raw = getCookie(c, 'sid');
+  if (!raw) return null;
+  const { db, now } = c.get('deps');
+  const rows = await db
+    .select({ id: users.id, name: users.name, avatar: users.avatar, isDemo: users.isDemo, tgChatId: users.tgChatId, deletedAt: users.deletedAt })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.idHash, await sha256(raw)), gt(sessions.expiresAt, now())))
+    .limit(1);
+  const u = rows[0];
+  if (!u || u.deletedAt) return null;
+  return { id: u.id, name: u.name, avatar: u.avatar, isDemo: u.isDemo, tgChatId: u.tgChatId };
+}
+
+export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const u = await currentUser(c);
+  if (!u) throw new HttpError(401, 'unauthorized', 'Войдите, чтобы продолжить');
+  c.set('user', u);
+  await next();
+};
+
+// ---------- доступ к группе ----------
+export type GroupRow = typeof groups.$inferSelect;
+export type MembershipRow = typeof memberships.$inferSelect;
+
+/** Группа + членство. Чужая и несуществующая группа — одинаковый 404 (инвариант №8). */
+export async function loadMember(db: DB, groupId: string, userId: string) {
+  if (!isUuid(groupId)) throw notFound('Группа не найдена');
+  const rows = await db
+    .select({ g: groups, m: memberships })
+    .from(groups)
+    .innerJoin(memberships, and(eq(memberships.groupId, groups.id), eq(memberships.userId, userId)))
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  const r = rows[0];
+  if (!r || r.m.ghost) throw notFound('Группа не найдена');
+  return { group: r.g, membership: r.m, isOrganizer: r.g.organizerId === userId };
+}
+
+export async function loadOrganizer(db: DB, groupId: string, userId: string) {
+  const r = await loadMember(db, groupId, userId);
+  if (!r.isOrganizer) throw forbidden('Это может только организатор');
+  return r;
+}
+
+// ---------- лимиты (в БД: серверлесс не держит память) ----------
+export async function rateLimit(db: DB, key: string, limit: number, windowSec: number, now: Date) {
+  const cutoff = new Date(now.getTime() - windowSec * 1000);
+  const res = await db
+    .insert(rateLimits)
+    .values({ key, windowStart: now, count: 1 })
+    .onConflictDoUpdate({
+      target: rateLimits.key,
+      set: {
+        count: sql`case when ${rateLimits.windowStart} < ${cutoff.toISOString()}::timestamptz then 1 else ${rateLimits.count} + 1 end`,
+        windowStart: sql`case when ${rateLimits.windowStart} < ${cutoff.toISOString()}::timestamptz then ${now.toISOString()}::timestamptz else ${rateLimits.windowStart} end`,
+      },
+    })
+    .returning({ count: rateLimits.count });
+  if ((res[0]?.count ?? 0) > limit) throw new HttpError(429, 'rate_limited', 'Слишком часто, попробуйте чуть позже');
+}
+
+/** Сегодняшняя дата (YYYY-MM-DD) в часовом поясе группы. */
+export function todayIn(tz: string, now: Date) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
