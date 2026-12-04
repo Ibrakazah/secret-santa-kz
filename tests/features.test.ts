@@ -112,7 +112,7 @@ describe('карточка товара по ссылке', () => {
     const env = await setup({ fetchPage: async () => { throw new Error('blocked'); } });
     const { clients } = await makeGroup(env.app, ['А', 'Б', 'В']);
     const r = await clients[0].post('/unfurl', { url: 'https://kaspi.kz/shop/p/apple-iphone-15-128gb-chernyi-113137790/' });
-    expect(r.json).toEqual({ title: 'Apple iphone 15 128gb chernyi', imageUrl: null, price: null, currency: null, partial: true });
+    expect(r.json).toEqual({ title: 'Apple iPhone 15 128GB черный', imageUrl: null, price: null, currency: null, partial: true, store: 'kaspi', source: 'url' });
     expect((await clients[0].post('/unfurl', { url: 'https://www.wildberries.ru/catalog/12345/detail.aspx' })).status).toBe(422);
   });
 });

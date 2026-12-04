@@ -1,6 +1,7 @@
 // Каталог идей подарков: собран вручную, работает без ИИ и без сети.
 // Им пользуются опросник (заполнить свой вишлист за минуту) и подборки для Санты (что подарить под интересы и бюджет).
 // Цены — ориентир по Казахстану в тенге на конец 2026 года; для других валют пересчитываются по грубому курсу.
+import { KZT_PER } from './stores.js';
 
 export type GiftKind = 'thing' | 'experience';
 export type CatalogGift = { id: string; title: string; why: string; min: number; max: number; q: string; kind: GiftKind };
@@ -166,7 +167,6 @@ export const CATEGORIES: GiftCategory[] = [
 ];
 
 /** Грубый курс к тенге — только чтобы ориентиры цен подходили под бюджет группы. */
-const KZT_PER: Record<string, number> = { KZT: 1, RUB: 5.5, USD: 500, EUR: 540 };
 
 export function priceIn(kzt: number, currency: string) {
   const v = kzt / (KZT_PER[currency] ?? 1);

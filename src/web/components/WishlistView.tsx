@@ -1,5 +1,6 @@
 import type { Wishlist, WishItem } from '../../shared/api';
 import { money } from '../lib/format';
+import { convert, storeOf, type Store } from '../../shared/stores';
 import { Empty } from './Ui';
 import { IlluWishlist } from './Illustrations';
 
@@ -29,25 +30,52 @@ export function Thumb({ url }: { url: string | null }) {
   );
 }
 
-export function ItemBody({ item }: { item: WishItem }) {
+/** Плашка магазина в его фирменном цвете. */
+export function StoreBadge({ store, href }: { store: Store; href?: string | null }) {
+  const style = { ['--store' as string]: store.color };
+  return href ? (
+    <a className="store-badge" style={style} href={href} target="_blank" rel="noopener noreferrer nofollow">
+      {store.name} ↗
+    </a>
+  ) : (
+    <span className="store-badge" style={style}>{store.name}</span>
+  );
+}
+
+/** Цена желания; если валюта магазина другая — рядом ориентир в валюте группы. */
+export function PriceChip({ price, currency, groupCurrency }: { price: number; currency: string | null; groupCurrency?: string }) {
+  const approx = groupCurrency && currency && currency !== groupCurrency ? convert(price, currency, groupCurrency) : null;
+  return (
+    <span className="chip chip-gold" title={approx != null ? 'Пересчёт по грубому курсу — для ориентира' : undefined}>
+      {money(price, currency)}
+      {approx != null && <span className="chip-approx"> ≈ {money(approx, groupCurrency)}</span>}
+    </span>
+  );
+}
+
+export function ItemBody({ item, groupCurrency }: { item: WishItem; groupCurrency?: string }) {
+  const store = storeOf(item.url);
   return (
     <div className="item-body">
       <strong>{item.title}</strong>
       {item.comment && <p>{item.comment}</p>}
       <div className="item-meta">
-        {item.price != null && <span className="chip chip-gold">{money(item.price, item.currency)}</span>}
-        {isHttp(item.url) && (
-          <a href={item.url!} target="_blank" rel="noopener noreferrer nofollow">
-            {host(item.url!)} ↗
-          </a>
-        )}
+        {item.price != null && <PriceChip price={item.price} currency={item.currency} groupCurrency={groupCurrency} />}
+        {isHttp(item.url) &&
+          (store ? (
+            <StoreBadge store={store} href={item.url} />
+          ) : (
+            <a href={item.url!} target="_blank" rel="noopener noreferrer nofollow">
+              {host(item.url!)} ↗
+            </a>
+          ))}
       </div>
     </div>
   );
 }
 
 /** Вишлист только для чтения (получателя). */
-export function WishlistView({ wishlist }: { wishlist: Wishlist }) {
+export function WishlistView({ wishlist, groupCurrency }: { wishlist: Wishlist; groupCurrency?: string }) {
   const hasAny = wishlist.items.length || wishlist.dontGift || wishlist.sizes;
   if (!hasAny)
     return (
@@ -62,7 +90,7 @@ export function WishlistView({ wishlist }: { wishlist: Wishlist }) {
           {wishlist.items.map((it) => (
             <li key={it.id} className="item">
               <Thumb url={it.imageUrl} />
-              <ItemBody item={it} />
+              <ItemBody item={it} groupCurrency={groupCurrency} />
             </li>
           ))}
         </ul>

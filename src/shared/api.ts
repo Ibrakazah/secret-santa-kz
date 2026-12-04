@@ -257,6 +257,12 @@ export const UnfurlResult = z.object({
   currency: z.string().nullable(),
   /** true — магазин не отдал страницу, название угадано по адресу ссылки. */
   partial: z.boolean(),
+  /** id магазина из shared/stores (kaspi, wildberries…), если ссылка с известного маркетплейса */
+  store: z.string().nullable().optional(),
+  /** откуда данные: page — карточка товара со страницы, api — открытый каталог магазина, url — только адрес ссылки */
+  source: z.enum(['page', 'api', 'url']).optional(),
+  /** для цены из истории цен (Wildberries): цена на последнее изменение, а не обязательно сегодняшняя */
+  priceNote: z.string().nullable().optional(),
 });
 export type UnfurlResult = z.infer<typeof UnfurlResult>;
 

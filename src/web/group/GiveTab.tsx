@@ -136,7 +136,7 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
 
       <section className="card">
         <h2>Вишлист получателя</h2>
-        <WishlistView wishlist={r.wishlist} />
+        <WishlistView wishlist={r.wishlist} groupCurrency={group.currency} />
       </section>
       <CatalogPicks wishlist={r.wishlist} budget={group.budget} currency={group.currency} />
       <IdeasSheet groupId={group.id} currency={group.currency} open={ideas} onClose={() => setIdeas(false)} />

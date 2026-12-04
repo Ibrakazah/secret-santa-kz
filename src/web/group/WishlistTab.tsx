@@ -8,13 +8,67 @@ import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { IlluWishlist } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
-import { ItemBody, Thumb } from '../components/WishlistView';
+import { ItemBody, PriceChip, StoreBadge, Thumb } from '../components/WishlistView';
+import { FEATURED_STORES, storeById, storeOf } from '../../shared/stores';
 import { Link } from 'react-router-dom';
 import { WishQuiz } from './WishQuiz';
 
 const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
 
-function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishItem | 'new' | null; onClose: () => void }) {
+const SOURCE_NOTE: Record<string, string> = {
+  api: 'Нашли в каталоге магазина',
+  page: 'Нашли карточку товара',
+};
+
+/** Что парсер достал по ссылке: фото, название, цена, магазин и откуда данные. */
+function ProductPreview(p: {
+  found: UnfurlResult | null;
+  url: string;
+  title: string;
+  imageUrl: string | null;
+  price: number | null;
+  currency: string | null;
+  groupCurrency: string;
+  onDropImage: () => void;
+}) {
+  const store = storeOf(p.url);
+  const f = p.found;
+  const geo = f?.source === 'url';
+  return (
+    <div className={`product-preview ${geo ? 'partial' : ''}`}>
+      <Thumb url={p.imageUrl} />
+      <div className="item-body">
+        <div className="item-meta">
+          {store && <StoreBadge store={store} />}
+          {f?.source && f.source !== 'url' && (
+            <small className="found-ok">
+              <Icon name="check" size={14} /> {SOURCE_NOTE[f.source]}
+            </small>
+          )}
+        </div>
+        <strong>{p.title || f?.title || 'Без названия'}</strong>
+        {p.price != null && p.price > 0 && <PriceChip price={p.price} currency={p.currency ?? p.groupCurrency} groupCurrency={p.groupCurrency} />}
+        {f?.priceNote && <small className="muted">Цена {f.priceNote} — проверьте на сайте.</small>}
+        {geo &&
+          (store?.id === 'kaspi' ? (
+            <small className="muted">
+              Kaspi не отдаёт карточку серверам за пределами Казахстана, поэтому название взяли из ссылки. Чтобы подтянуть точное название и цену — нажмите
+              «Поделиться» в приложении Kaspi и вставьте сюда текст целиком.
+            </small>
+          ) : (
+            <small className="muted">{store ? `${store.name} не отдал карточку товара` : 'Магазин не отдал карточку товара'} — название взяли из ссылки, проверьте его.</small>
+          ))}
+        {p.imageUrl && (
+          <button type="button" className="btn btn-link-danger btn-xs" onClick={p.onDropImage}>
+            Убрать фото
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string; item: WishItem | 'new' | null; onClose: () => void; groupCurrency: string }) {
   const editing = item && item !== 'new' ? item : null;
   const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
@@ -36,9 +90,10 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
     setCurrency(editing?.currency ?? null);
     lastFetched.current = editing?.url ?? '';
     titleTouched.current = !!editing;
+    setFound(null);
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [guessed, setGuessed] = useState(false);
+  const [found, setFound] = useState<UnfurlResult | null>(null);
   const fromShare = useRef(false);
   const unfurl = async (raw: string) => {
     const u = raw.trim();
@@ -49,7 +104,7 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
       const r = await api<UnfurlResult>('/unfurl', { body: { url: u } });
       // догадка по адресу хуже, чем название из текста «Поделиться» — его не перетираем
       if (r.partial && fromShare.current) return;
-      setGuessed(r.partial);
+      setFound(r);
       if (r.title && !titleTouched.current) setTitle(r.title);
       if (r.imageUrl) setImageUrl(r.imageUrl);
       if (r.price != null) {
@@ -71,7 +126,7 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
         url: url.trim() || null,
         imageUrl,
         price: price ? Math.round(Number(price)) : null,
-        currency: price ? currency : null,
+        currency: price ? currency ?? groupCurrency : null,
       };
       return editing
         ? api<WishItem>(`/groups/${groupId}/wishlist/items/${editing.id}`, { method: 'PATCH', body })
@@ -100,7 +155,7 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
       >
         <label className="field">
           <span>Ссылка на товар (необязательно)</span>
-          <small className="muted">Можно вставить весь текст из кнопки «Поделиться» магазина — заберём название и цену.</small>
+          <small className="muted">Вставьте ссылку — сами найдём фото, название и цену. Подходит и весь текст из кнопки «Поделиться».</small>
           <input
             className="input"
             type="url"
@@ -128,19 +183,36 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
             }}
             onBlur={(e) => unfurl(e.target.value)}
           />
-          {fetching && <small className="muted">Подтягиваем название, фото и цену…</small>}
-          {!fetching && guessed && <small className="muted">Магазин не отдал карточку товара — название взяли из ссылки, поправьте его.</small>}
         </label>
-        {imageUrl && (
-          <div className="item preview">
-            <Thumb url={imageUrl} />
+        {!url.trim() && !imageUrl && (
+          <div className="store-strip" aria-label="Магазины, которые понимаем">
+            {FEATURED_STORES.map((id) => (
+              <StoreBadge key={id} store={storeById(id)} />
+            ))}
+            <span className="muted small">и любые магазины с карточкой товара</span>
+          </div>
+        )}
+        {fetching && (
+          <div className="product-preview loading" aria-live="polite">
+            <div className="thumb thumb-empty shimmer" aria-hidden="true" />
             <div className="item-body">
-              <small className="muted">Фото с сайта</small>
-              <button type="button" className="btn btn-link-danger" onClick={() => setImageUrl(null)}>
-                Убрать фото
-              </button>
+              <small className="muted">Ищем товар{storeOf(url) ? ` в ${storeOf(url)!.name}` : ''}…</small>
+              <span className="shimmer-line" />
+              <span className="shimmer-line short" />
             </div>
           </div>
+        )}
+        {!fetching && (found || imageUrl) && (
+          <ProductPreview
+            found={found}
+            url={url}
+            title={title}
+            imageUrl={imageUrl}
+            price={price ? Number(price) : null}
+            currency={currency}
+            groupCurrency={groupCurrency}
+            onDropImage={() => setImageUrl(null)}
+          />
         )}
         <label className="field">
           <span>Название</span>
@@ -156,7 +228,7 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
           />
         </label>
         <label className="field">
-          <span>Цена, примерно</span>
+          <span>Цена, примерно{currency && currency !== groupCurrency ? `, ${currency}` : ''}</span>
           <input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} placeholder="Необязательно" />
         </label>
         <label className="field">
@@ -275,7 +347,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
             {q.data.items.map((it) => (
               <li key={it.id} className="item">
                 <Thumb url={it.imageUrl} />
-                <ItemBody item={it} />
+                <ItemBody item={it} groupCurrency={currency} />
                 <div className="item-actions">
                   <button className="icon-btn dark" aria-label={`Изменить «${it.title}»`} onClick={() => setEditor(it)}>
                     <Icon name="edit" size={18} />
@@ -299,7 +371,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
         wishlist={q.data}
         onDone={() => setMetaKey((k) => k + 1)}
       />
-      <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} />
+      <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} groupCurrency={currency} />
       <ConfirmSheet
         open={!!del}
         onClose={() => setDel(null)}

@@ -1,10 +1,13 @@
-// Карточка товара по ссылке: JSON-LD Product → OpenGraph → <title>.
+// Карточка товара по ссылке (парсер маркетплейсов): Wildberries через открытый CDN, остальные — JSON-LD Product → microdata → OpenGraph → <title>.
 // Защита от SSRF: только http/https, DNS → отказ для приватных адресов, таймаут, лимит размера, проверка каждого редиректа.
 import { Hono } from 'hono';
 import { lookup } from 'node:dns/promises';
 import { isIP, BlockList } from 'node:net';
 import { UnfurlInput, type UnfurlResult } from '../../shared/api.js';
 import { body, requireAuth, rateLimit, HttpError, type AppEnv } from '../http.js';
+import { storeOf } from '../../shared/stores.js';
+import { wbArticle, wildberries } from '../market/wildberries.js';
+import { humanizeSlug } from '../market/slug.js';
 
 export const unfurlRoutes = new Hono<AppEnv>();
 
@@ -119,30 +122,53 @@ const toPrice = (v: unknown): number | null => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
 
+/** JSON-LD у магазинов бывает «грязным»: сырые переводы строк внутри строк (Sulpak) — чиним и пробуем ещё раз. */
+function parseJsonLoose(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return JSON.parse(raw.replace(/[\u0000-\u001f]+/g, ' '));
+  }
+}
+
+/** Убирает SEO-хвосты: «Купить …», «… в Алматы – Магазин», «… - цены, купить…», «… | Alser.kz». */
+export function cleanTitle(t: string): string {
+  return t
+    .replace(/^\s*купить\s+/i, '')
+    .replace(/\s+в\s+(Алматы|Астане|Нур-Султане|Шымкенте|Караганде|Казахстане|Москве|России)(?![а-яё]).*$/i, '')
+    .replace(/\s+[–—|-]\s+(купить|цен[аы]|интернет-магазин|магазин|отзывы|доставка|характеристики)(?![а-яё]).*$/i, '')
+    .replace(/\s+\|\s+[^|]{2,40}$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
 export function parseProduct(html: string, baseUrl: string): UnfurlResult {
   const out: UnfurlResult = { title: null, imageUrl: null, price: null, currency: null, partial: false };
-  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  // тип скрипта иногда экранирован: ld&#x2B;json
+  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld(?:\+|&#x2B;|&#43;)json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
-      const data = JSON.parse(m[1]);
+      const data: any = parseJsonLoose(m[1]);
       const nodes: any[] = Array.isArray(data) ? data : data['@graph'] ?? [data];
       const product = nodes.find((n) => [n?.['@type']].flat().includes('Product'));
       if (product) {
         out.title ??= product.name ? decode(String(product.name)) : null;
         const img = Array.isArray(product.image) ? product.image[0] : product.image;
-        out.imageUrl ??= typeof img === 'string' ? img : img?.url ?? null;
+        out.imageUrl ??= typeof img === 'string' ? img : img?.url ?? img?.contentUrl ?? null;
         const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
-        out.price ??= toPrice(offer?.price ?? offer?.lowPrice);
-        out.currency ??= offer?.priceCurrency ?? null;
+        out.price ??= toPrice(offer?.price ?? offer?.lowPrice ?? offer?.priceSpecification?.price);
+        out.currency ??= offer?.priceCurrency ?? offer?.priceSpecification?.priceCurrency ?? null;
         break;
       }
     } catch {
       /* битый JSON-LD — пропускаем */
     }
   }
-  out.title ??= meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ? decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)![1]) : null);
+  const titleTag = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
+  out.title ??= meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (titleTag ? decode(titleTag) : null);
   out.imageUrl ??= meta(html, 'og:image') ?? meta(html, 'twitter:image');
-  out.price ??= toPrice(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount'));
-  out.currency ??= meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency');
+  out.price ??= toPrice(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? itemprop(html, 'price'));
+  out.currency ??= meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency') ?? itemprop(html, 'priceCurrency');
   if (out.imageUrl) {
     try {
       const abs = new URL(out.imageUrl, baseUrl);
@@ -151,28 +177,66 @@ export function parseProduct(html: string, baseUrl: string): UnfurlResult {
       out.imageUrl = null;
     }
   }
-  if (out.title) out.title = out.title.slice(0, 120);
+  // логотип магазина вместо фото товара — не показываем
+  if (out.imageUrl && /logo|favicon|\.svg(\?|$)/i.test(out.imageUrl)) out.imageUrl = null;
+  if (out.title) out.title = cleanTitle(out.title);
+  if (out.currency) {
+    const cur = out.currency.trim().toUpperCase();
+    out.currency = ['₸', 'ТГ', 'KZ', 'TENGE'].includes(cur) ? 'KZT' : cur === '₽' || cur === 'RUR' ? 'RUB' : cur.slice(0, 8);
+  }
   return out;
+}
+
+/** microdata: <meta itemprop="price" content="…"> или <span itemprop="price" content="…"> */
+function itemprop(html: string, name: string): string | null {
+  const tag = html.match(new RegExp(`<[^>]+itemprop=["']${name}["'][^>]*>`, 'i'))?.[0];
+  const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
+  return content ? decode(content) : null;
 }
 
 unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   const { url } = await body(c, UnfurlInput);
   const { db, now, fetchPage } = c.get('deps');
   await rateLimit(db, `unfurl:${c.get('user').id}`, 30, 3600, now());
-  try {
-    const html = await (fetchPage ?? safeFetchHtml)(url);
-    const p = parseProduct(html, url);
-    if (p.title) return c.json(p);
-  } catch {
-    /* магазин закрылся от серверных запросов — пробуем адрес */
+  return c.json(await unfurlProduct(url, fetchPage ?? safeFetchHtml));
+});
+
+/**
+ * Парсер маркетплейсов: магазин по ссылке → свой способ достать карточку.
+ * 1) Wildberries — открытый CDN карточек (страница закрыта от серверов);
+ * 2) остальные — карточка со страницы: JSON-LD Product → microdata → OpenGraph;
+ * 3) если магазин не отдал страницу (геоблок Kaspi, защита Ozon) — название из адреса ссылки.
+ * Защиту магазинов от ботов не обходим: никаких подставных браузеров и прокси.
+ */
+export async function unfurlProduct(url: string, get: (u: string) => Promise<string>): Promise<UnfurlResult> {
+  const store = storeOf(url);
+  const nm = store?.id === 'wildberries' ? wbArticle(url) : null;
+  if (nm) {
+    try {
+      const p = await wildberries(nm, get);
+      return { ...p, partial: false, store: store!.id, source: 'api' };
+    } catch {
+      /* CDN не ответил — ниже попробуем адрес */
+    }
+  }
+  if (!nm) {
+    try {
+      const html = await get(url);
+      const p = parseProduct(html, url);
+      if (p.title && !/^(404|403|access denied|just a moment|доступ ограничен)/i.test(p.title)) {
+        if (p.price != null && !p.currency) p.currency = store?.currency ?? null;
+        return { ...p, store: store?.id ?? null, source: 'page' };
+      }
+    } catch {
+      /* магазин закрылся от серверных запросов — пробуем адрес */
+    }
   }
   const title = titleFromUrl(url);
   if (!title) throw new HttpError(422, 'validation', 'Не удалось получить данные по ссылке — заполните вручную');
-  const out: UnfurlResult = { title, imageUrl: null, price: null, currency: null, partial: true };
-  return c.json(out);
-});
+  return { title, imageUrl: null, price: null, currency: null, partial: true, store: store?.id ?? null, source: 'url' };
+}
 
-/** «/shop/p/apple-iphone-15-128gb-chernyi-113137790/» → «Apple iphone 15 128gb chernyi». */
+/** «/shop/p/apple-iphone-15-128gb-chernyi-113137790/» → «Apple Iphone 15 128GB черный». */
 export function titleFromUrl(raw: string): string | null {
   let best = '';
   for (const seg of new URL(raw).pathname.split('/')) {
@@ -187,7 +251,7 @@ export function titleFromUrl(raw: string): string | null {
     if (words.length >= 2 && /[a-zа-яё]/i.test(s) && s.length > best.length) best = words.join(' ');
   }
   if (!best) return null;
-  return (best[0].toUpperCase() + best.slice(1)).slice(0, 120);
+  return humanizeSlug(best.split(' ')).slice(0, 120);
 }
 
 // Прокси картинок вишлиста: браузер Санты не ходит на чужой сервер напрямую,
