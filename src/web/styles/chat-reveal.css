@@ -2,7 +2,7 @@
    Пишите сюда только правила своего пакета; общий styles.css не трогать. */
 
 /* ---------- чат (3.9) ---------- */
-.chat { position: relative; z-index: var(--z-content); isolation: isolate; border-radius: var(--r-glass); background: var(--glass); border: 1px solid var(--glass-border); box-shadow: none; overflow: clip; }
+.chat { position: relative; z-index: var(--z-content); isolation: isolate; border-radius: var(--r-glass); background: linear-gradient(var(--glass), var(--glass)), var(--bg-pine); border: 1px solid var(--glass-border); box-shadow: none; overflow: clip; }
 .chat-head { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, .12); }
 .chat-head > .avatar, .chat-head > .illu-slot { flex: none; width: 36px !important; height: 36px !important; margin: 0; }
 .chat-head-text { display: flex; flex-direction: column; min-width: 0; }

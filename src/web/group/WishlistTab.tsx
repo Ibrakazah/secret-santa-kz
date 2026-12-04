@@ -143,6 +143,19 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     }
   };
 
+  // ссылку набрали руками: разбираем после паузы в наборе, не дожидаясь ухода из поля
+  useEffect(() => {
+    const u = url.trim();
+    if (!isHttp(u) || u === lastFetched.current) return;
+    try {
+      if (!new URL(u).hostname.includes('.')) return;
+    } catch {
+      return;
+    }
+    const t = setTimeout(() => unfurl(u), 900);
+    return () => clearTimeout(t);
+  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const hasPreview = !fetching && !!(found || imageUrl);
 
   const save = useAct(

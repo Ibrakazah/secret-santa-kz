@@ -397,7 +397,7 @@ unfurlRoutes.get('/img', requireAuth, async (c) => {
   if (!parsed.success) throw new HttpError(400, 'validation', 'Плохая ссылка');
   await rateLimit(db, `img:${c.get('user').id}`, 300, 3600, now());
   try {
-    const { body, contentType } = await safeFetch(parsed.data.url, { accept: 'image/*', maxBytes: 2_000_000 });
+    const { body, contentType } = await safeFetch(parsed.data.url, { accept: 'image/*', maxBytes: 4_000_000 });
     // Тип определяем по сигнатуре файла, а не по заголовку магазина: часть магазинов (Alser) отдаёт фото как binary/octet-stream.
     // svg и всё, что не растровая картинка, не отдаём: в svg может быть скрипт.
     const type = sniffImage(body);

@@ -345,9 +345,17 @@ describe('отмена жеребьёвки', () => {
     expect((await clients[0].post(`/groups/${gid}/draw`)).status).toBe(200);
     expect((await clients[1].get(`/groups/${gid}/recipient`)).status).toBe(200);
     expect(((await clients[1].get(`/groups/${gid}/chat/recipient?read=1`)).json.messages as any[]).length).toBe(0);
-    // уведомление о новой жеребьёвке приходит снова, хотя первое уже было
-    const drawn = ((await clients[2].get('/notifications')).json.items as any[]).filter((n) => n.kind === 'drawn');
-    expect(drawn).toHaveLength(2);
+    // уведомление о новой жеребьёвке приходит снова, а устаревшие непрочитанные («прошла», «отменили») уходят —
+    // колокольчик не копит по паре уведомлений на каждую перепробу
+    const after = (await clients[2].get('/notifications')).json.items as any[];
+    expect(after.filter((n) => n.kind === 'drawn')).toHaveLength(1);
+    expect(after.some((n) => n.kind === 'draw_cancelled')).toBe(false);
+    // прочитанное не трогаем: это уже история
+    await clients[2].post('/notifications/read', {});
+    expect((await clients[0].post(`/groups/${gid}/draw/cancel`)).status).toBe(200);
+    const kept = (await clients[2].get('/notifications')).json.items as any[];
+    expect(kept.filter((n) => n.kind === 'drawn')).toHaveLength(1);
+    expect(kept.filter((n) => n.kind === 'draw_cancelled' && !n.read)).toHaveLength(1);
   });
 
   it('до жеребьёвки и после раскрытия отменить нельзя', async () => {

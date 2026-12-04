@@ -1,6 +1,6 @@
 // События → строки notifications (outbox) в переданной транзакции.
 // Получателю НИКОГДА не пишем имя Санты (инвариант №7).
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DBorTx, DB } from '../db/index.js';
 import { notifications, users } from '../db/schema.js';
 import { botIdsAmong } from '../bots/store.js';
@@ -23,7 +23,25 @@ const fmtDate = (d: string) => {
   return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 };
 
+/**
+ * Пары сменились (новая жеребьёвка или отмена): непрочитанные уведомления о прошлых парах устарели —
+ * «жеребьёвка прошла», «отменили», сообщения старых чатов. Убираем их, чтобы колокольчик не копил
+ * по уведомлению на каждую перепробу и в Telegram не ушло то, что уже неправда.
+ */
+async function dropStale(tx: DBorTx, groupId: string) {
+  await tx
+    .delete(notifications)
+    .where(
+      and(
+        eq(notifications.groupId, groupId),
+        isNull(notifications.readAt),
+        inArray(notifications.kind, ['drawn', 'draw_cancelled', 'message', 'gone']),
+      ),
+    );
+}
+
 export async function onDrawn(tx: DBorTx, g: { id: string; name: string }, memberIds: string[]) {
+  await dropStale(tx, g.id);
   await push(
     tx,
     memberIds.map((userId) => ({
@@ -144,6 +162,7 @@ export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; 
 }
 
 export async function onDrawCancelled(tx: DBorTx, g: { id: string; name: string }, memberIds: string[]) {
+  await dropStale(tx, g.id);
   const stamp = Date.now();
   await push(
     tx,
