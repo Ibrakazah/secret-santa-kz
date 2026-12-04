@@ -132,3 +132,6 @@
 
 /* прокрутка к последнему сообщению учитывает прилипшее поле ввода */
 .chat-end { scroll-margin-bottom: 140px; }
+
+/* раскрытое письмо — поверх откинутого клапана и кармана, чтобы надпись читалась целиком */
+.rv-env-open .rv-letter { z-index: 5; transform: translateY(-58%) translateZ(2px); box-shadow: 0 10px 24px -8px rgba(0,0,0,.45); }
