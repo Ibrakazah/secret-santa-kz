@@ -7,7 +7,7 @@ import {
   CuratorItem, CatalogItem, type CatalogImportResult, type CatalogImportRow,
 } from '../../shared/api.js';
 import { budgetBand } from '../../shared/catalog.js';
-import { storeOf } from '../../shared/stores.js';
+import { convert, storeOf } from '../../shared/stores.js';
 import type { DB } from '../db/index.js';
 import { catalogItems } from '../db/schema.js';
 import { rateLimit, type Deps } from '../http.js';
@@ -170,10 +170,16 @@ export { TIMEOUT };
 // ---------- DTO ----------
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
+/** Цена в тенге: тенге — как есть, другая валюта — по ориентировочному курсу (shared/stores.ts). */
+export function priceKzt(price: number | null, currency: string | null): number | null {
+  if (price == null) return null;
+  return (currency ?? 'KZT') === 'KZT' ? price : convert(price, currency, 'KZT');
+}
+
 export function toPublic(r: CatalogRow, matched = 0): CatalogItem {
   return CatalogItem.parse({
     id: r.id, url: r.url, title: r.title, imageUrl: r.imageUrl, price: r.price, currency: r.currency,
-    budgetBand: r.budgetBand, store: r.store, tags: r.tags, matched, checkedAt: iso(r.checkedAt),
+    budgetBand: r.budgetBand, priceKzt: priceKzt(r.price, r.currency), store: r.store, tags: r.tags, matched, checkedAt: iso(r.checkedAt),
   });
 }
 

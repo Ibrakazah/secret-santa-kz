@@ -1,6 +1,6 @@
 import type { Wishlist, WishItem } from '../../shared/api';
 import { money } from '../lib/format';
-import { convert, searchLinks, storeOf, type Store } from '../../shared/stores';
+import { searchLinks, storeOf, type Store } from '../../shared/stores';
 import { Empty } from './Ui';
 import { IlluWishlist } from './Illustrations';
 
@@ -42,13 +42,12 @@ export function StoreBadge({ store, href }: { store: Store; href?: string | null
   );
 }
 
-/** Цена желания; если валюта магазина другая — рядом ориентир в валюте группы. */
-export function PriceChip({ price, currency, groupCurrency }: { price: number; currency: string | null; groupCurrency?: string }) {
-  const approx = groupCurrency && currency && currency !== groupCurrency ? convert(price, currency, groupCurrency) : null;
+/** Цена желания в тенге; если сохранена в другой валюте (старые данные) — пересчёт с «≈». */
+export function PriceChip({ price, currency }: { price: number; currency: string | null; groupCurrency?: string }) {
+  const foreign = !!currency && currency !== 'KZT';
   return (
-    <span className="chip chip-gold" title={approx != null ? 'Пересчёт по грубому курсу — для ориентира' : undefined}>
+    <span className="chip chip-gold" title={foreign ? 'Пересчёт по грубому курсу — для ориентира' : undefined}>
       {money(price, currency)}
-      {approx != null && <span className="chip-approx"> ≈ {money(approx, groupCurrency)}</span>}
     </span>
   );
 }

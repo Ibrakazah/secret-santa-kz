@@ -9,6 +9,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ConfirmSheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
+import { BotsBlock } from './Bots';
 
 function InviteBlock({ code, name, groupId, canReset }: { code: string; name: string; groupId: string; canReset: boolean }) {
   const toast = useToast();
@@ -115,8 +116,9 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
                 <strong>{m.gone ? 'Участник вышел' : m.name}</strong>
                 {m.userId === myself?.id && <small>это вы</small>}
               </div>
+              {m.isBot && <span className="chip chip-bot">бот</span>}
               {m.isOrganizer && <span className="chip chip-gold">Организатор</span>}
-              {open && me.isOrganizer && !m.isOrganizer && (
+              {open && me.isOrganizer && !m.isOrganizer && !m.isBot && (
                 <button className="btn btn-link remove-member" aria-label={`Убрать ${m.name} из группы`} onClick={() => setTarget(m)}>
                   Убрать
                 </button>
@@ -133,6 +135,8 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
           </button>
         )}
       </section>
+
+      {open && me.isOrganizer && <BotsBlock detail={detail} />}
 
       <ConfirmSheet
         open={!!target}

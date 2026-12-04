@@ -29,16 +29,18 @@
 | PUT `/api/groups/:id/exclusions` | организатор, open | `ExclusionsBody` | `ExclusionsBody` |
 | POST `/api/groups/:id/draw/check` | организатор | — | `DrawCheck` |
 | POST `/api/groups/:id/draw` | организатор | — | `GroupDetail`; ошибки `draw_impossible` (details.blockers), `too_few_members`, `already_drawn` |
-| GET `/api/groups/:id/wishlist` | участник (свой) | — | `Wishlist` |
-| PUT `/api/groups/:id/wishlist/meta` | участник | `WishlistMetaInput` | `Wishlist` |
-| POST `/api/groups/:id/wishlist/items` | участник | `WishItemInput` | `WishItem` |
-| PATCH `/api/groups/:id/wishlist/items/:itemId` | участник | `WishItemInput` | `WishItem` |
-| DELETE `/api/groups/:id/wishlist/items/:itemId` | участник | — | 204 |
+| POST `/api/groups/:id/bots` | организатор, open | `BotInput` (`name?`) | 201 `Member` (`isBot: true`); без имени — из встроенного списка «Бот …»; больше 6 ботов — 409 `conflict`; после жеребьёвки — 409 `already_drawn`; ADR-22 |
+| DELETE `/api/groups/:id/bots/:botId` | организатор, open | — | 204; чужой или не бот этой группы — 404 |
+| GET `/api/groups/:id/wishlist` | участник (свой); с `?asBot=<botId>` — организатор, вишлист своего бота | — | `Wishlist` |
+| PUT `/api/groups/:id/wishlist/meta` | участник (`?asBot=` — организатор для своего бота) | `WishlistMetaInput` | `Wishlist` |
+| POST `/api/groups/:id/wishlist/items` | участник (`?asBot=`) | `WishItemInput` | `WishItem` |
+| PATCH `/api/groups/:id/wishlist/items/:itemId` | участник (`?asBot=`) | `WishItemInput` | `WishItem` |
+| DELETE `/api/groups/:id/wishlist/items/:itemId` | участник (`?asBot=`) | — | 204 |
 | GET `/api/groups/:id/recipient` | даритель | — | `Recipient` (404 до жеребьёвки) |
 | POST `/api/groups/:id/bought` | даритель | `FlagInput` | 204 |
 | POST `/api/groups/:id/received` | получатель | `FlagInput` | 204 |
 | GET `/api/groups/:id/santa` | получатель | — | `SantaInfo` |
-| GET `/api/groups/:id/progress` | организатор | — | `Progress` (403 остальным) |
+| GET `/api/groups/:id/progress` | организатор | — | `Progress` (403 остальным); считает только живых участников — боты не входят |
 | GET `/api/groups/:id/chat/:side?after=<seq>` | side = `recipient` (я дарю) / `santa` (мне дарят) | — | `ChatPage` |
 | POST `/api/groups/:id/chat/:side` | то же | `SendMessageInput` | `Message` |
 | POST `/api/groups/:id/reveal/consent` | участник, до revealed | `FlagInput` | 204 |
@@ -51,7 +53,7 @@
 | POST `/api/relay/claim` | `Bearer RELAY_TOKEN` (без токена в env — 404) | — | `{id, url}` или 204 (долгий опрос ≤ 5 с) |
 | POST `/api/relay/result` | `Bearer RELAY_TOKEN` | `{id, result}` или `{id, error}` | `{ok, status}`; плохой результат → 400 |
 | POST `/api/relay/push` | `Bearer RELAY_TOKEN` | `{items: [{url, result}]}` (≤ 100) | `{ok, stored}` |
-| GET `/api/catalog?tags=a,b&budget=5to15k&limit&cursor` | авториз. | — | `CatalogPage`: только approved, сортировка по числу совпавших тегов, затем по свежести; `tags` — только из таксономии `src/shared/catalog.ts` (иначе 400), без `tags` — все approved; `budget` — корзины через запятую (`under5k`, `5to15k`, `15to30k`, `over30k`), карточки без цены (корзины нет) под фильтр попадают; `limit` ≤ 60 (24); `cursor` — непрозрачная строка из `nextCursor` |
+| GET `/api/catalog?tags=a,b&budget=5to15k&limit&cursor` | авториз. | — | `CatalogPage`: только approved, сортировка по числу совпавших тегов, затем по свежести; `tags` — только из таксономии `src/shared/catalog.ts` (иначе 400), без `tags` — все approved; `minPrice` / `maxPrice` — границы цены в тенге (целые; карточки в другой валюте сравниваются по ориентировочному курсу, без цены не отсеиваются), в каждой карточке `priceKzt` — цена в тенге; `budget` — корзины через запятую (`under5k`, `5to15k`, `15to30k`, `over30k`), карточки без цены (корзины нет) под фильтр попадают; `limit` ≤ 60 (24); `cursor` — непрозрачная строка из `nextCursor` |
 | POST `/api/catalog/import` | куратор | `CatalogImportInput` (`urls` 1…50) | `CatalogImportResult`: по строке на ссылку — `created` / `duplicate` (с существующей карточкой) / `invalid` (с причиной) / `later` (создана, но без данных или только с названием из адреса: повторить через recheck). Общий бюджет ≤ 8 с, разбор по 4 параллельно; лимит 1000 ссылок в час на куратора (429); дубликат отклонённой ссылки говорит об этом в `reason` |
 | GET `/api/catalog/queue?status=pending&recheck=1&limit&cursor` | куратор | — | `CatalogQueuePage`: старые первыми, `status` = pending (по умолчанию) / approved / rejected / all, `recheck=1` — только «разобрать позже», `limit` ≤ 100 (50); курсор keyset — одобрение карточек не сдвигает страницы; `counts` — всего по статусам |
 | PATCH `/api/catalog/:id` | куратор | `CatalogPatchInput` (title, price, currency, imageUrl, tags, status) | `CuratorItem`; 400 при неизвестном теге, `http://`-картинке, пустом названии; `approved` без названия или без тега «интерес»/«кому» — 400. Правка контента ставит `source: manual`; смена статуса пишет `reviewedBy`; повторное одобрение обнуляет счётчик жалоб, строки жалоб остаются (иммунитет). `needsRecheck` при смене статуса не сбрасывается. `pending` разрешён — это «вернуть в очередь» |
@@ -62,6 +64,14 @@
 | POST `/api/notifications/read` | авториз. | `{ids?: string[]}` | 204 |
 | POST `/api/cron` | `Authorization: Bearer CRON_SECRET` | — | `{ran: string[]}` |
 | POST `/api/telegram/webhook` | Telegram | update | 200 |
+
+## Только тенге
+
+Группа всегда в `KZT`: `GroupInput.currency` принимает любое значение (старые клиенты шлют `RUB`/`USD`/`EUR`) и сохраняет `KZT`; во всех ответах `currency` групп — `KZT`. Колонка `groups.currency` осталась, миграция `0004_bots.sql` пересчитала бюджет старых групп в тенге. Цена позиции вишлиста в другой валюте при сохранении пересчитывается в тенге. `POST /api/unfurl` отдаёт цену в тенге: если магазин назвал другую валюту, `price` пересчитан по ориентировочному курсу `KZT_PER`, а `priceNote` — «≈ из 623 ₽ по ориентировочному курсу». ИИ-идеи считают бюджет в тенге.
+
+## Боты-участники
+
+Организатор может добавить до 6 ботов (`BOTS_MAX`), пока группа открыта, и заполнять им вишлисты, «что не дарить» и размеры (`?asBot=<botId>` на маршрутах вишлиста) — чтобы пройти все экраны в одиночку. Бот — строка `users` с `is_bot = true` и `bot_group_id` (группа, где он создан): без пароля, почты и сессий (`currentUser` ботов не признаёт, мок-вход только для `is_demo`), без Telegram и без уведомлений, не входит в `progress`. В жеребьёвке бот — обычный участник. После жеребьёвки только в парах самого организатора: бот-Санта организатора сам ничего не пишет (чтобы не выдать себя наличием сообщения) и «покупает» подарок после первого запроса к `/santa` (ответ первого запроса ещё `false`); бот-получатель организатора отвечает один раз на первое сообщение и отмечается «получил», когда организатор ставит «куплено». Тексты — заготовки, без ИИ. Всё остальное про ботов организатору недоступно (ADR-22).
 
 ## Каталог подарков
 

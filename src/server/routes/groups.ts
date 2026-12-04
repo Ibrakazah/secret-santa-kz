@@ -11,6 +11,7 @@ import {
   body, requireAuth, loadMember, loadOrganizer, currentUser, notFound, conflict, forbidden, HttpError,
   isUuid, rateLimit, clientIp, todayIn, type AppEnv, type GroupRow,
 } from '../http.js';
+import { purgeBots } from '../bots/store.js';
 import { cancelDraw, checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
 
 export const groupsRoutes = new Hono<AppEnv>();
@@ -49,7 +50,7 @@ export async function groupDetail(db: DBorTx, groupId: string, userId: string): 
   const [g] = await db.select().from(groups).where(eq(groups.id, groupId));
   if (!g) throw notFound('Группа не найдена');
   const rows = await db
-    .select({ userId: memberships.userId, name: users.name, avatar: users.avatar, ghost: memberships.ghost, joinedAt: memberships.joinedAt })
+    .select({ userId: memberships.userId, name: users.name, avatar: users.avatar, ghost: memberships.ghost, isBot: users.isBot, joinedAt: memberships.joinedAt })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(eq(memberships.groupId, groupId))
@@ -65,6 +66,7 @@ export async function groupDetail(db: DBorTx, groupId: string, userId: string): 
       avatar: r.avatar as any,
       isOrganizer: r.userId === g.organizerId,
       gone: r.ghost,
+      isBot: r.isBot,
     })),
     me: {
       isOrganizer: g.organizerId === userId,
@@ -168,7 +170,10 @@ groupsRoutes.delete('/groups/:id', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
   if (group.status !== 'open') throw conflict('Нельзя удалить группу после жеребьёвки', 'already_drawn');
-  await db.delete(groups).where(eq(groups.id, group.id));
+  await db.transaction(async (tx) => {
+    await tx.delete(groups).where(eq(groups.id, group.id));
+    await purgeBots(tx, [group.id]);
+  });
   return c.body(null, 204);
 });
 
@@ -224,6 +229,8 @@ export async function removeMember(tx: DBorTx, groupId: string, userId: string) 
   await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, groupId), eq(wishlistItems.userId, userId)));
   await tx.delete(exclusions).where(and(eq(exclusions.groupId, groupId), or(eq(exclusions.userA, userId), eq(exclusions.userB, userId))));
   await tx.delete(memberships).where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId)));
+  // бот существует только внутри своей группы — вместе с участием удаляем и его самого
+  await tx.delete(users).where(and(eq(users.id, userId), eq(users.isBot, true), eq(users.botGroupId, groupId)));
 }
 
 groupsRoutes.delete('/groups/:id/members/:userId', requireAuth, async (c) => {
@@ -237,6 +244,10 @@ groupsRoutes.delete('/groups/:id/members/:userId', requireAuth, async (c) => {
   await db.transaction(async (tx) => {
     const [g] = await tx.select().from(groups).where(eq(groups.id, group.id)).for('share');
     if (g.status !== 'open') throw conflict('После жеребьёвки состав группы менять нельзя', 'already_drawn');
+    if (target !== me) {
+      const [m] = await tx.select({ u: memberships.userId }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, target)));
+      if (!m) throw notFound();
+    }
     await removeMember(tx, group.id, target);
   });
   return c.body(null, 204);

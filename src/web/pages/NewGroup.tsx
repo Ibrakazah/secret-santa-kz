@@ -6,33 +6,34 @@ import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { dateInput, localInputToIso } from '../lib/format';
 import { Switch } from '../components/Ui';
+import { DatePicker, TimePicker } from '../components/DatePicker';
 import { Icon } from '../components/Icon';
 
-const CURRENCIES = [
-  ['KZT', '₸'],
-  ['RUB', '₽'],
-  ['USD', '$'],
-  ['EUR', '€'],
-] as const;
-
-const pad = (n: number) => String(n).padStart(2, '0');
+const BUDGETS = [5000, 10000, 15000, 20000];
+const nf = new Intl.NumberFormat('ru-RU');
 
 export function NewGroupPage() {
   useTitle('Новая группа');
   const nav = useNavigate();
   const now = new Date();
-  const draw = new Date(now.getTime() + 24 * 3600 * 1000);
-  draw.setHours(20, 0, 0, 0);
-  const exch = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+  const todayStr = dateInput(now);
+  const tomorrow = dateInput(new Date(now.getTime() + 24 * 3600 * 1000));
+  const inWeek = dateInput(new Date(now.getTime() + 7 * 24 * 3600 * 1000));
 
   const [name, setName] = useState('');
   const [budget, setBudget] = useState('10000');
-  const [currency, setCurrency] = useState<(typeof CURRENCIES)[number][0]>('KZT');
-  const [drawAt, setDrawAt] = useState(
-    `${draw.getFullYear()}-${pad(draw.getMonth() + 1)}-${pad(draw.getDate())}T${pad(draw.getHours())}:${pad(draw.getMinutes())}`,
-  );
-  const [exchangeDate, setExchangeDate] = useState(dateInput(exch));
+  const [drawDate, setDrawDate] = useState(tomorrow);
+  const [drawTime, setDrawTime] = useState('20:00');
+  const [exchangeDate, setExchangeDate] = useState(inWeek);
   const [autoDraw, setAutoDraw] = useState(false);
+  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const drawAt = `${drawDate}T${drawTime}`;
+
+  // дата вручения — не раньше жеребьёвки
+  const pickDrawDate = (v: string) => {
+    setDrawDate(v);
+    if (exchangeDate < v) setExchangeDate(v);
+  };
 
   const create = useAct(
     () =>
@@ -40,7 +41,7 @@ export function NewGroupPage() {
         body: {
           name: name.trim(),
           budget: Math.max(0, Math.round(Number(budget.replace(/\s/g, '')) || 0)),
-          currency,
+          currency: 'KZT',
           drawAt: localInputToIso(drawAt),
           exchangeDate,
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Almaty',
@@ -69,43 +70,40 @@ export function NewGroupPage() {
         </label>
 
         <div className="field">
-          <span>Бюджет подарка</span>
-          <div className="inline-field">
+          <span id="budget-label">Бюджет подарка</span>
+          <div className="dp-chips" role="group" aria-labelledby="budget-label">
+            {BUDGETS.map((b) => (
+              <button key={b} type="button" className={`dp-chip ${budget === String(b) ? 'sel' : ''}`} aria-pressed={budget === String(b)} onClick={() => setBudget(String(b))}>
+                {nf.format(b)} ₸
+              </button>
+            ))}
+          </div>
+          <div className="budget-input">
             <input
               className="input"
               inputMode="numeric"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ''))}
-              aria-label="Сумма бюджета"
-              placeholder="10000"
+              value={budget ? nf.format(Number(budget)) : ''}
+              onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+              aria-label="Своя сумма бюджета в тенге"
+              placeholder="Своя сумма"
             />
-            <div className="seg" role="radiogroup" aria-label="Валюта">
-              {CURRENCIES.map(([c, s]) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={currency === c}
-                  aria-label={c}
-                  className={currency === c ? 'sel' : ''}
-                  onClick={() => setCurrency(c)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            <span className="budget-cur" aria-hidden="true">₸</span>
           </div>
-          <small className="muted">0 — без ограничения</small>
+          <small className="muted">0 или пусто — без ограничения</small>
         </div>
 
-        <label className="field">
-          <span>Дата и время жеребьёвки</span>
-          <input className="input" lang="ru" type="datetime-local" value={drawAt} onChange={(e) => setDrawAt(e.target.value)} required />
-        </label>
-        <label className="field">
+        <div className="field">
+          <span>Дата жеребьёвки</span>
+          <DatePicker value={drawDate} onChange={pickDrawDate} label="Дата жеребьёвки" />
+        </div>
+        <div className="field">
+          <span>Время жеребьёвки</span>
+          <TimePicker value={drawTime} onChange={setDrawTime} label="Время жеребьёвки" minTime={drawDate === todayStr ? nowTime : undefined} />
+        </div>
+        <div className="field">
           <span>Дата вручения подарков</span>
-          <input className="input" lang="ru" type="date" value={exchangeDate} onChange={(e) => setExchangeDate(e.target.value)} required />
-        </label>
+          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawDate} label="Дата вручения подарков" />
+        </div>
 
         <Switch
           checked={autoDraw}

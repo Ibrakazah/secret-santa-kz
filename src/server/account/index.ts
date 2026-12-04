@@ -6,6 +6,7 @@ import { and, asc, eq, ne } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
 import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports } from '../db/schema.js';
 import { removeMember } from '../routes/groups.js';
+import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
 import { onRecipientGone } from '../notify/events.js';
 
@@ -27,11 +28,15 @@ export async function deleteAccount(db: DB, userId: string) {
           const [next] = await tx
             .select({ userId: memberships.userId })
             .from(memberships)
-            .where(and(eq(memberships.groupId, g.id), eq(memberships.ghost, false), ne(memberships.userId, userId)))
+            .innerJoin(users, eq(users.id, memberships.userId))
+            .where(and(eq(memberships.groupId, g.id), eq(memberships.ghost, false), eq(users.isBot, false), ne(memberships.userId, userId)))
             .orderBy(asc(memberships.joinedAt))
             .limit(1);
           if (next) await tx.update(groups).set({ organizerId: next.userId }).where(eq(groups.id, g.id));
-          else await tx.delete(groups).where(eq(groups.id, g.id));
+          else {
+            await tx.delete(groups).where(eq(groups.id, g.id));
+            await purgeBots(tx, [g.id]);
+          }
         }
       } else {
         await tx
@@ -43,7 +48,8 @@ export async function deleteAccount(db: DB, userId: string) {
           const [next] = await tx
             .select({ userId: memberships.userId })
             .from(memberships)
-            .where(and(eq(memberships.groupId, g.id), eq(memberships.ghost, false)))
+            .innerJoin(users, eq(users.id, memberships.userId))
+            .where(and(eq(memberships.groupId, g.id), eq(memberships.ghost, false), eq(users.isBot, false)))
             .orderBy(asc(memberships.joinedAt))
             .limit(1);
           if (next) await tx.update(groups).set({ organizerId: next.userId }).where(eq(groups.id, g.id));

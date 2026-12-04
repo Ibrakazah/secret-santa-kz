@@ -17,6 +17,7 @@ import { storeOf } from '../src/shared/stores.js';
 
 const file = process.argv[2] ?? fileURLToPath(new URL('./demo-urls.json', import.meta.url));
 const list: { url: string; store?: string; note?: string }[] = JSON.parse(readFileSync(file, 'utf8'));
+console.log(`Читаю ${file}: ссылок — ${list.length} (файл читается заново при каждом запуске)`);
 const dbUrl = process.env.DATABASE_URL ?? 'pglite:.data/db';
 const db = await createDb(dbUrl, { migrate: dbUrl.startsWith('pglite:') });
 const deps = { db, now: () => new Date(), env: { AUTH_MODE: 'mock', AI_MODELS: [] }, ai: null } as unknown as Deps;

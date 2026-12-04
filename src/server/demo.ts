@@ -4,6 +4,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { DB } from './db/index.js';
 import { groups, notifications, users } from './db/schema.js';
+import { purgeBots } from './bots/store.js';
 
 /** Как отправить запрос к API: снаружи — обычный fetch по адресу, изнутри cron — app.fetch без сети. */
 export type Fetcher = (path: string, init: RequestInit) => Promise<Response>;
@@ -92,6 +93,7 @@ export async function resetDemo(db: DB, f: Fetcher) {
   const demo = (await db.select({ id: users.id }).from(users).where(eq(users.isDemo, true))).map((u) => u.id);
   if (!demo.length) return 0;
   const removed = await db.delete(groups).where(inArray(groups.organizerId, demo)).returning({ id: groups.id });
+  await purgeBots(db, removed.map((g) => g.id));
   await db.delete(notifications).where(inArray(notifications.userId, demo));
   await seedDemo(f);
   return removed.length;

@@ -69,7 +69,8 @@ export const GroupInput = z
   .object({
     name: z.string().trim().min(1, 'Введите название').max(60),
     budget: z.number().int().min(0).max(100_000_000),
-    currency: z.enum(['KZT', 'RUB', 'USD', 'EUR']).default('KZT'),
+    /** Только тенге: любое присланное значение (старые клиенты шлют RUB/USD/EUR) принимается и сохраняется как KZT. */
+    currency: z.unknown().transform(() => 'KZT' as const).default('KZT'),
     drawAt: z.string().datetime({ offset: true }),
     exchangeDate: isoDate,
     tz: z.string().min(1).max(64).default('Asia/Almaty'),
@@ -106,8 +107,26 @@ export const Member = z.object({
   avatar,
   isOrganizer: z.boolean(),
   gone: z.boolean(),
+  /** Бот-участник, которого организатор добавил для показа функций. Не входит в приложение, Telegram не получает. */
+  isBot: z.boolean(),
 });
 export type Member = z.infer<typeof Member>;
+
+// ---------- боты (только организатор, только до жеребьёвки) ----------
+/** Не больше стольких ботов на группу. */
+export const BOTS_MAX = 6;
+/**
+ * POST   /api/groups/:id/bots            {name?}  → 201 Member (isBot: true). Без name — имя из встроенного списка. 409 conflict при лимите, 409 already_drawn после жеребьёвки.
+ * DELETE /api/groups/:id/bots/:botId              → 204 (только до жеребьёвки).
+ * Вишлист бота — те же маршруты вишлиста с параметром ?asBot=<botId>:
+ *   GET    /api/groups/:id/wishlist?asBot=…            PUT /api/groups/:id/wishlist/meta?asBot=… («что не дарить» и размеры)
+ *   POST   /api/groups/:id/wishlist/items?asBot=…      PATCH|DELETE /api/groups/:id/wishlist/items/:itemId?asBot=…
+ * Работает только если вызывает организатор этой группы и бот создан в ЭТОЙ группе, иначе 404 (как у чужой группы).
+ * Больше ничего от имени бота организатору недоступно: ни его пара, ни его получатель, ни чаты.
+ */
+export const BotInput = z.object({ name: name.optional() });
+export type BotInput = z.infer<typeof BotInput>;
+export const ASBOT_PARAM = 'asBot';
 
 export const GroupDetail = z.object({
   group: Group,
@@ -299,6 +318,8 @@ export const CatalogItem = z.object({
   currency: z.string().nullable(),
   /** корзина по цене в тенге: under5k | 5to15k | 15to30k | over30k; null — цены нет */
   budgetBand: z.string().nullable(),
+  /** цена в тенге (для карточек в другой валюте — по ориентировочному курсу); null — цены нет */
+  priceKzt: z.number().nullable().optional(),
   store: z.string().nullable(),
   tags: z.array(z.string()),
   /** сколько запрошенных тегов совпало (0 без фильтра по тегам) */

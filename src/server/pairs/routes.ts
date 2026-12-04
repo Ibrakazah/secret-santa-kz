@@ -14,6 +14,7 @@ import { loadWishlist } from '../routes/wishlist.js';
 import { onMessage, onReminder } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
 import { giftIdeas } from '../ai/ideas.js';
+import { botReceives, botReplyOnce, botSantaBuys } from './bots.js';
 
 export const pairsRoutes = new Hono<AppEnv>();
 
@@ -43,7 +44,10 @@ pairsRoutes.post('/groups/:id/bought', requireAuth, async (c) => {
   const me = c.get('user').id;
   const { group } = await loadMember(db, c.req.param('id'), me);
   if (!(await asGiver(db, group.id, me))) throw notFound('Жеребьёвка ещё не проведена');
-  await db.update(memberships).set({ bought: value }).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, me)));
+  await db.transaction(async (tx: any) => {
+    await tx.update(memberships).set({ bought: value }).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, me)));
+    await botReceives(tx, group.id, me, value); // если получатель — бот организатора, он «получает» подарок
+  });
   return c.body(null, 204);
 });
 
@@ -69,6 +73,7 @@ pairsRoutes.get('/groups/:id/santa', requireAuth, async (c) => {
     .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, a.giverId)));
   // santaGone всегда false: признак «мой Санта удалился» + видимый в списке удалённый участник = личность Санты.
   const out: SantaInfo = { santaBought: !!m?.bought && !m?.ghost, santaGone: false };
+  await botSantaBuys(db, a); // Санта-бот «купит» подарок после этого первого запроса
   return c.json(out);
 });
 
@@ -76,6 +81,7 @@ pairsRoutes.get('/groups/:id/santa', requireAuth, async (c) => {
 pairsRoutes.get('/groups/:id/progress', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  // Боты не считаются: их «куплено/получено» выставляются автоматически и выдали бы, что бот — чей-то Санта (или получатель).
   const [r] = await db
     .select({
       total: sql<number>`count(*)::int`,
@@ -83,7 +89,8 @@ pairsRoutes.get('/groups/:id/progress', requireAuth, async (c) => {
       received: sql<number>`count(*) filter (where ${memberships.received})::int`,
     })
     .from(memberships)
-    .where(eq(memberships.groupId, group.id));
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.groupId, group.id), eq(users.isBot, false)));
   const out: Progress = { total: Number(r.total), bought: Number(r.bought), received: Number(r.received) };
   return c.json(out);
 });
@@ -143,6 +150,7 @@ pairsRoutes.get('/groups/:id/chat/:side', requireAuth, async (c) => {
     .select({ n: sql<number>`count(*)::int` })
     .from(messages)
     .where(and(eq(messages.assignmentId, a.id), gt(messages.seq, myLast), eq(messages.fromGiver, !iAmGiver)));
+  if (!iAmGiver) await botSantaBuys(db, a);
   const out: ChatPage = { messages: rows.map((m: typeof messages.$inferSelect) => toMessage(m, iAmGiver)), unread: Number(u.n), unreadOther };
   return c.json(out);
 });
@@ -168,6 +176,7 @@ pairsRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
       .set(iAmGiver ? { giverLastReadSeq: Number(next) } : { receiverLastReadSeq: Number(next) })
       .where(eq(assignments.id, a.id));
     await onMessage(tx, group, a, iAmGiver, receiverName, now());
+    if (iAmGiver) await botReplyOnce(tx, group, a, now()); // получатель-бот отвечает один раз
     return row;
   });
   return c.json(toMessage(msg, iAmGiver), 201);
@@ -265,7 +274,7 @@ pairsRoutes.post('/groups/:id/recipient/ideas', requireAuth, async (c) => {
   if (!a) throw notFound('Жеребьёвка ещё не проведена');
   const wl = await loadWishlist(deps.db, group.id, a.receiverId);
   // В модель — только вишлист и бюджет, без имён (инвариант приватности).
-  return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: group.currency }));
+  return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT' }));
 });
 
 export { forbidden };

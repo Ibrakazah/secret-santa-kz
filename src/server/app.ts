@@ -4,6 +4,7 @@ import { HttpError, isUuid, safeEqual, type AppEnv, type Deps, type Env } from '
 import { auth } from './routes/auth.js';
 import { groupsRoutes } from './routes/groups.js';
 import { wishlistRoutes } from './routes/wishlist.js';
+import { botsRoutes } from './routes/bots.js';
 import { unfurlRoutes } from './routes/unfurl.js';
 import { relayRoutes } from './routes/relay.js';
 import { catalogRoutes } from './routes/catalog.js';
@@ -85,6 +86,7 @@ export function createApp(deps: Deps) {
   app.route('/', auth);
   app.route('/', groupsRoutes);
   app.route('/', wishlistRoutes);
+  app.route('/', botsRoutes);
   app.route('/', pairsRoutes);
   app.route('/', unfurlRoutes);
   app.route('/', relayRoutes);

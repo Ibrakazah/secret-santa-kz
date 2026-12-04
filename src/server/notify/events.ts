@@ -3,10 +3,14 @@
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { DBorTx, DB } from '../db/index.js';
 import { notifications, users } from '../db/schema.js';
+import { botIdsAmong } from '../bots/store.js';
 
 type N = { userId: string; groupId: string | null; kind: string; title: string; body: string; link: string | null; dedupeKey?: string; createdAt?: Date };
 
 async function push(tx: DBorTx, items: N[]) {
+  // ботам уведомления не нужны: они не входят в приложение и не получают Telegram
+  const bots = await botIdsAmong(tx, [...new Set(items.map((n) => n.userId))]);
+  items = items.filter((n) => !bots.has(n.userId));
   if (!items.length) return;
   await tx
     .insert(notifications)

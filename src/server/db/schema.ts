@@ -15,6 +15,10 @@ export const users = pgTable(
     name: text('name').notNull(),
     avatar: text('avatar').notNull(),
     isDemo: boolean('is_demo').notNull().default(false),
+    /** Бот-участник (добавляет организатор для показа функций): без пароля и сессий, без Telegram. */
+    isBot: boolean('is_bot').notNull().default(false),
+    /** Группа, в которой создан бот; управлять им может только организатор этой группы. Без FK: строки ботов чистим явно. */
+    botGroupId: uuid('bot_group_id'),
     tgChatId: bigint('tg_chat_id', { mode: 'number' }),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

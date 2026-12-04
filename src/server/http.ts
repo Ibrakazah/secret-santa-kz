@@ -111,13 +111,13 @@ export async function currentUser(c: C): Promise<SessionUser | null> {
   if (!raw) return null;
   const { db, now } = c.get('deps');
   const rows = await db
-    .select({ id: users.id, name: users.name, avatar: users.avatar, isDemo: users.isDemo, tgChatId: users.tgChatId, deletedAt: users.deletedAt })
+    .select({ id: users.id, name: users.name, avatar: users.avatar, isDemo: users.isDemo, isBot: users.isBot, tgChatId: users.tgChatId, deletedAt: users.deletedAt })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.idHash, await sha256(raw)), gt(sessions.expiresAt, now())))
     .limit(1);
   const u = rows[0];
-  if (!u || u.deletedAt) return null;
+  if (!u || u.deletedAt || u.isBot) return null; // боты не входят в приложение
   return { id: u.id, name: u.name, avatar: u.avatar, isDemo: u.isDemo, tgChatId: u.tgChatId };
 }
 

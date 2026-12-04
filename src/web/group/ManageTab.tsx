@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import type { DrawCheck, ExclusionsBody, GroupDetail, Member, Progress } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
 import { useAct, useExclusions, useProgress } from '../lib/hooks';
-import { dateRu, isoToLocalInput, localInputToIso } from '../lib/format';
+import { dateInput, dateRu, isoToDateTime, localInputToIso } from '../lib/format';
+import { DatePicker, TimePicker } from '../components/DatePicker';
 import { Avatar } from '../components/Avatar';
 import { Ring, Spinner, Switch } from '../components/Ui';
 import { Icon } from '../components/Icon';
@@ -310,14 +311,16 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
   const drawn = g.status !== 'open';
   const [name, setName] = useState(g.name);
   const [budget, setBudget] = useState(String(g.budget));
-  const [drawAt, setDrawAt] = useState(isoToLocalInput(g.drawAt));
+  const [drawDate, setDrawDate] = useState(isoToDateTime(g.drawAt).date);
+  const [drawTime, setDrawTime] = useState(isoToDateTime(g.drawAt).time);
   const [exchangeDate, setExchangeDate] = useState(g.exchangeDate);
   const [autoDraw, setAutoDraw] = useState(g.autoDraw);
   useEffect(() => {
     if (open) {
       setName(g.name);
       setBudget(String(g.budget));
-      setDrawAt(isoToLocalInput(g.drawAt));
+      setDrawDate(isoToDateTime(g.drawAt).date);
+      setDrawTime(isoToDateTime(g.drawAt).time);
       setExchangeDate(g.exchangeDate);
       setAutoDraw(g.autoDraw);
     }
@@ -329,7 +332,7 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
         // После жеребьёвки сервер разрешает менять только дату вручения.
         body: drawn
           ? { exchangeDate }
-          : { name: name.trim(), budget: Number(budget) || 0, exchangeDate, drawAt: localInputToIso(drawAt), autoDraw },
+          : { name: name.trim(), budget: Number(budget) || 0, exchangeDate, drawAt: localInputToIso(`${drawDate}T${drawTime}`), autoDraw },
       }),
     { invalidate: [['group', g.id], ['groups']], onSuccess: onClose },
   );
@@ -350,19 +353,30 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
           <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
-          <span>Бюджет</span>
+          <span>Бюджет, ₸</span>
           <input className="input" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ''))} />
         </label>
-        <label className="field">
+        <div className="field">
           <span>Дата вручения</span>
-          <input className="input" lang="ru" type="date" value={exchangeDate} onChange={(e) => setExchangeDate(e.target.value)} />
-        </label>
+          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawn ? undefined : drawDate} label="Дата вручения" />
+        </div>
         {!drawn && (
           <>
-            <label className="field">
-              <span>Дата и время жеребьёвки</span>
-              <input className="input" lang="ru" type="datetime-local" value={drawAt} onChange={(e) => setDrawAt(e.target.value)} />
-            </label>
+            <div className="field">
+              <span>Дата жеребьёвки</span>
+              <DatePicker
+                value={drawDate}
+                onChange={(v) => {
+                  setDrawDate(v);
+                  if (exchangeDate < v) setExchangeDate(v);
+                }}
+                label="Дата жеребьёвки"
+              />
+            </div>
+            <div className="field">
+              <span>Время жеребьёвки</span>
+              <TimePicker value={drawTime} onChange={setDrawTime} label="Время жеребьёвки" minTime={drawDate === dateInput(new Date()) ? new Date().toTimeString().slice(0, 5) : undefined} />
+            </div>
             <Switch checked={autoDraw} onChange={setAutoDraw} label="Автожеребьёвка" hint="Пройдёт сама в назначенное время" />
           </>
         )}

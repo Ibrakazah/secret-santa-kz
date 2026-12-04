@@ -575,6 +575,35 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
 .card .cat-empty p { color: var(--ink-2); }
 .quiz-catalog { margin-top: 18px; }
 
+/* ---------- Опросник вишлиста: товары из каталога (задача «WishQuiz: фокус и подсказки») ---------- */
+.sheet-body:has(.quiz) { padding-bottom: 32px; scroll-padding-bottom: 32px; }
+.sheet-foot:has(.row-btns) { position: relative; }
+.sheet-foot:has(.row-btns)::before { content: ""; position: absolute; left: 0; right: 0; top: -22px; height: 22px; pointer-events: none; background: linear-gradient(to top, rgba(246,236,210,.95), rgba(246,236,210,0)); }
+.qp-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.qp-card { position: relative; display: flex; flex-direction: column; overflow: hidden; cursor: pointer; border-radius: 18px; color: var(--ink); background-color: var(--paper-2); box-shadow: 0 0 0 1px var(--paper-edge); transition: box-shadow .15s, background-color .15s; }
+.qp-card.on { box-shadow: 0 0 0 3px var(--green); background-color: #f2f9ef; }
+.qp-card:has(.qp-check:focus-visible) { outline: 3px solid var(--cran-2); outline-offset: 2px; }
+.qp-check { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.qp-photo { aspect-ratio: 16 / 10; background: #efe3c6; overflow: hidden; flex: none; }
+.qp-photo img { width: 100%; height: 100%; object-fit: contain; background: #fff; display: block; }
+.qp-photo-empty { display: grid; place-items: center; font-size: 2.6rem; background: repeating-linear-gradient(135deg, #efe3c6 0 10px, #f6ecd2 10px 20px); }
+.qp-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
+.qp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qp-mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #bfae8a; background: #fff; color: #fff; flex: none; }
+.qp-card.on .qp-mark { background: var(--green); border-color: var(--green); }
+.qp-title { line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.qp-why { color: #2f6b4c; font-weight: 700; font-size: .8rem; }
+.qp-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.qp-link { font-weight: 800; font-size: .85rem; color: var(--cran-2); text-decoration: underline; min-height: 32px; display: inline-flex; align-items: center; }
+@media (min-width: 480px) { .qp-list { grid-template-columns: 1fr 1fr; } }
+.qp-ideas h4 { color: #17302a; font-size: 1rem; margin: 6px 0 2px; }
+.qp-idea-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.qp-idea { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; cursor: pointer; background: var(--paper-2); box-shadow: 0 0 0 1px var(--paper-edge); }
+.qp-idea.on { box-shadow: 0 0 0 2px var(--green); background-color: #f2f9ef; }
+.qp-idea input { width: 20px; height: 20px; accent-color: var(--green); flex: none; }
+.qp-idea-title { flex: 1; font-weight: 700; color: var(--ink); min-width: 0; }
+.qp-idea small { color: var(--ink-2); white-space: nowrap; }
+
 /* ---------- страница куратора ---------- */
 .page:has(.curate) { max-width: 1180px; }
 @media (min-width: 1024px) { .page:has(.curate) { padding-inline: 24px; } }
@@ -662,3 +691,50 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
   .cur-thumb { padding-top: 44px; }
 }
 .cur-tags.need { padding: 8px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--cran-2); }
+
+/* ---------- DatePicker / бюджет в тенге (задача: даты и тенге) ---------- */
+.dp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dp-trigger { display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font-weight: 700; }
+.dp-trigger .dp-value { flex: 1; min-width: 0; }
+.dp-trigger svg { flex: none; color: var(--cran); }
+.dp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dp-chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--paper-edge); background: var(--paper-2); color: var(--ink); font-weight: 700; font-size: .92rem; }
+.dp-chip.sel { background: var(--cran); border-color: var(--cran); color: #fff; }
+.dp-chip:disabled { opacity: .4; }
+.dp-select { width: auto; min-width: 104px; flex: none; font-weight: 700; }
+.dp-time .dp-chips { align-items: center; }
+.dp-pop { position: fixed; z-index: 80; visibility: hidden; width: 332px; max-width: calc(100vw - 16px); padding: 12px 10px 10px; border-radius: 18px; color: var(--ink); background-color: var(--paper); background-image: var(--noise); background-blend-mode: multiply; border: 2px solid var(--paper-edge); box-shadow: 0 16px 40px -8px rgba(0,0,0,.5); animation: fade .12s ease; }
+.dp-pop :focus-visible { outline-color: var(--cran-2); }
+.dp-wrap { position: fixed; inset: 0; z-index: 80; background: rgba(2,12,10,.62); display: flex; align-items: flex-end; justify-content: center; animation: fade .18s ease; }
+.dp-pop.dp-bottom { position: relative; visibility: visible; width: 100%; max-width: 560px; border-radius: 24px 24px 0 0; border: 0; padding: 0 16px calc(14px + env(safe-area-inset-bottom)); animation: slideup .25s cubic-bezier(.2,.9,.3,1); }
+.dp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 8px; }
+.dp-head strong { font-family: var(--font-display); font-size: 1rem; color: #17302a; }
+.dp-nav { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 0; background: #ecdfc1; color: var(--ink); }
+.dp-nav:disabled { opacity: .35; }
+.dp-nav:last-child svg { transform: rotate(180deg); }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-wd { text-align: center; font-size: .75rem; font-weight: 800; text-transform: uppercase; color: #6b5a4b; padding: 4px 0; }
+.dp-day { min-height: 44px; border-radius: 12px; border: 2px solid transparent; background: transparent; color: var(--ink); font-weight: 700; font-size: .98rem; }
+.dp-day:hover:not(:disabled) { background: #ecdfc1; }
+.dp-day.out { color: #a79683; font-weight: 600; }
+.dp-day:disabled { color: #b9a994; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.2); cursor: not-allowed; }
+.dp-day.today { border-color: var(--gold-deep); }
+.dp-day.sel { background: var(--cran); border-color: var(--cran); color: #fff; }
+.dp-foot { display: flex; justify-content: flex-end; padding-top: 8px; }
+.budget-input { position: relative; }
+.budget-input .input { padding-right: 40px; }
+.budget-cur { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-weight: 800; color: #6b5a4b; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .dp-pop, .dp-wrap { animation: none; } }
+
+/* --- задача BOTS UI: тестовые участники --- */
+.chip-bot { background: #dfe6f7; color: #1f2f66; }
+.bots-block { display: flex; flex-direction: column; gap: 12px; }
+.bots-block .card-head { margin: 0; }
+.bots-list li { flex-wrap: wrap; }
+.bots-list .btn-xs { padding: 6px 10px; font-size: .82rem; }
+.bot-create { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.bot-create .input { flex: 1 1 180px; min-width: 0; }
+.bot-add { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: end; }
+.bot-add .btn { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 420px) { .bot-add { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .bots-list .people-name { flex-basis: calc(100% - 60px); } .bots-list .btn-xs { margin-left: 52px; } }

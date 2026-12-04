@@ -1,11 +1,19 @@
-const SYMBOLS: Record<string, string> = { KZT: '₸', RUB: '₽', USD: '$', EUR: '€' };
+import { convert } from '../../shared/stores';
 
-export function currencySymbol(c?: string | null) {
-  return (c && SYMBOLS[c]) || c || '₸';
+/** Приложение работает только в тенге. */
+export function currencySymbol(_c?: string | null) {
+  return '₸';
 }
 
+const nf = new Intl.NumberFormat('ru-RU');
+
+/** Сумма в тенге. Если сохранённая сумма в другой валюте (старые данные) — пересчёт с пометкой «≈». */
 export function money(amount: number, currency?: string | null) {
-  return `${new Intl.NumberFormat('ru-RU').format(amount)} ${currencySymbol(currency)}`;
+  if (currency && currency !== 'KZT') {
+    const kzt = convert(amount, currency, 'KZT');
+    if (kzt != null) return `≈ ${nf.format(kzt)} ₸`;
+  }
+  return `${nf.format(amount)} ₸`;
 }
 
 export function budgetText(amount: number, currency?: string | null) {
@@ -23,6 +31,18 @@ export function dateRu(iso: string, withYear = true) {
       ...(withYear ? { year: 'numeric' } : {}),
     })
     .replace(/\s?г\.$/, '');
+}
+
+const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+/** 'YYYY-MM-DD' → «5 декабря, пт» (с годом, если он не текущий) */
+export function dateLong(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  const dt = new Date(y, m - 1, d);
+  const yr = y === new Date().getFullYear() ? '' : ` ${y}`;
+  return `${d} ${MONTHS_GEN[m - 1]}${yr}, ${WD[dt.getDay()]}`;
 }
 
 export function dateTimeRu(iso: string, tz?: string) {
@@ -94,6 +114,12 @@ export function localInputToIso(v: string) {
   const sign = off >= 0 ? '+' : '-';
   const abs = Math.abs(off);
   return `${v.length === 16 ? v + ':00' : v}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
+
+/** ISO → 'YYYY-MM-DD' и 'HH:mm' в локальном времени. */
+export function isoToDateTime(iso: string): { date: string; time: string } {
+  const v = isoToLocalInput(iso);
+  return { date: v.slice(0, 10), time: v.slice(11, 16) };
 }
 
 export function dateInput(d: Date) {

@@ -7,7 +7,7 @@ import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { UnfurlInput, type UnfurlResult } from '../../shared/api.js';
 import { body, requireAuth, rateLimit, HttpError, type AppEnv } from '../http.js';
-import { storeOf } from '../../shared/stores.js';
+import { convert, storeOf } from '../../shared/stores.js';
 import { wbArticle, wildberries } from '../market/wildberries.js';
 import { humanizeSlug } from '../market/slug.js';
 import { viaRelay, toUnfurl, relayTuning } from '../market/relay.js';
@@ -273,6 +273,19 @@ export function parseProduct(html: string, baseUrl: string): UnfurlResult {
   return out;
 }
 
+const SYMBOL: Record<string, string> = { RUB: '₽', USD: '$', EUR: '€' };
+
+/** Только тенге: цена в другой валюте пересчитывается по ориентировочному курсу, исходная цена остаётся в пометке. */
+export function toTenge(r: UnfurlResult): UnfurlResult {
+  if (r.price == null) return { ...r, currency: null };
+  const cur = r.currency ?? 'KZT';
+  if (cur === 'KZT') return { ...r, currency: 'KZT' };
+  const kzt = convert(r.price, cur, 'KZT');
+  if (kzt == null) return { ...r, price: null, currency: null }; // неизвестная валюта: лучше без цены, чем с неверной
+  const was = `≈ из ${r.price.toLocaleString('ru-RU')} ${SYMBOL[cur] ?? cur} по ориентировочному курсу`;
+  return { ...r, price: kzt, currency: 'KZT', priceNote: r.priceNote ? `${r.priceNote}; ${was}` : was };
+}
+
 unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   const { url } = await body(c, UnfurlInput);
   const { db, now, fetchPage } = c.get('deps');
@@ -297,15 +310,15 @@ unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
     // ссылка без читаемого слага (ozon.ru/product/123/): прямой разбор сдался, но кеш или агент могут знать карточку
     if (e instanceof HttpError && e.status === 422) {
       const relayed = await relay();
-      if (relayed) return c.json(toUnfurl(relayed.result, store!.id));
+      if (relayed) return c.json(toTenge(toUnfurl(relayed.result, store!.id)));
     }
     throw e;
   }
   if (direct.source === 'url') {
     const relayed = await relay();
-    if (relayed) return c.json(toUnfurl(relayed.result, store!.id));
+    if (relayed) return c.json(toTenge(toUnfurl(relayed.result, store!.id)));
   }
-  return c.json(direct);
+  return c.json(toTenge(direct));
 });
 
 /**

@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Wishlist } from '../../shared/api';
 import { CATEGORIES, mergeList, recommend, type GiftKind } from '../../shared/gifts';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { Sheet } from '../components/Sheet';
-import { GiftCard } from '../components/GiftCard';
-import { CatalogFeed } from '../components/CatalogCards';
+import { QuizPicks } from '../components/QuizPicks';
+import { fitsBudget, notBanned, useCatalogFeed } from '../lib/catalog';
 import type { CatalogItem } from '../../shared/api';
 import { Icon } from '../components/Icon';
 
@@ -41,12 +41,20 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
 
   const dontText = mergeList(wishlist.dontGift, [...dont, ...dontOther.split(',')]);
   const ideas = useMemo(
-    () => recommend({ interests, budget, currency, dontGift: dontText, kind, limit: 8 }),
+    () => recommend({ interests, budget, currency, dontGift: dontText, kind, limit: 6 }),
     [interests, budget, currency, dontText, kind],
   );
-  // по умолчанию отмечаем 4 идеи по очереди из разных категорий, а не первые подряд
+  const lastStep = step === STEPS.length - 1;
+  const feed = useCatalogFeed({ tags: interests, budget, currency, limit: 12, enabled: open && lastStep });
+  const products = useMemo(
+    () => (feed.data?.pages.flatMap((p) => p.items) ?? []).filter((i) => fitsBudget(i, budget, currency) && notBanned(i, dontText)),
+    [feed.data, budget, currency, dontText],
+  );
+  const catalogEmpty = !feed.isPending && !products.length && !feed.hasNextPage;
+  // общие идеи по умолчанию не отмечаем; если каталог пуст — отмечаем 4 из разных категорий, чтобы не уйти с пустым вишлистом
   const sel = chosen ?? (() => {
     const picked: string[] = [];
+    if (!catalogEmpty) return new Set(picked);
     const pool = ideas.some((i) => i.match) ? ideas.filter((i) => i.match) : ideas;
     for (let round = 0; picked.length < 4 && round < 4; round++) {
       const seen = new Set<string>();
@@ -61,15 +69,16 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
     return new Set(picked);
   })();
 
-  const reset = () => {
+  // Sheet перезапускает эффект (и возвращает фокус на диалог) при каждой смене onClose, поэтому close должен быть стабильным,
+  // иначе после каждого введённого символа поле теряет фокус.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const close = useCallback(() => {
+    onCloseRef.current();
     setStep(0);
     setChosen(null);
     setCatSel(new Map());
-  };
-  const close = () => {
-    onClose();
-    reset();
-  };
+  }, []);
 
   const save = useAct(
     async () => {
@@ -97,7 +106,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
   );
 
   const toggle = <T,>(list: T[], set: (v: T[]) => void, v: T) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const last = step === STEPS.length - 1;
+  const last = lastStep;
 
   return (
     <Sheet
@@ -217,64 +226,35 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
         {last && (
           <section className="stack-sm">
             <h3>Вот что можно попросить</h3>
-            <p className="muted small">Под бюджет группы{interests.length ? ' и ваши интересы' : ''}. Отметьте, что добавить, — потом всё можно поправить.</p>
-            {ideas.length === 0 && <p className="notice notice-warn">Под эти ответы в каталоге ничего не нашлось — ответы всё равно сохраним.</p>}
-            <ul className="quiz-ideas">
-              {ideas.map((r) => {
-                const on = sel.has(r.id);
-                return (
-                  <li key={r.id}>
-                    <label className={`quiz-idea ${on ? 'on' : ''}`}>
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={() => {
-                          const s = new Set(sel);
-                          if (on) s.delete(r.id);
-                          else s.add(r.id);
-                          setChosen(s);
-                        }}
-                      />
-                      <GiftCard r={r} currency={currency} compact />
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="stack-sm quiz-catalog">
-              <h3>Из каталога</h3>
-              <p className="muted small">Настоящие товары со ссылкой и ценой — их проверили кураторы.</p>
-              <CatalogFeed
-                tags={interests}
-                budget={budget}
-                currency={currency}
-                dontGift={dontText}
-                limit={6}
-                compact
-                hideWhenEmpty
-                renderAction={(it) => {
-                  const on = catSel.has(it.id);
-                  return (
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${on ? 'btn-gold' : 'btn-primary'}`}
-                      aria-pressed={on}
-                      aria-label={on ? `Убрать из вишлиста: ${it.title}` : `Добавить в вишлист: ${it.title}`}
-                      onClick={() =>
-                        setCatSel((m) => {
-                          const n = new Map(m);
-                          if (on) n.delete(it.id);
-                          else n.set(it.id, it);
-                          return n;
-                        })
-                      }
-                    >
-                      {on ? <><Icon name="check" size={16} /> Выбрано</> : <><Icon name="plus" size={16} /> В вишлист</>}
-                    </button>
-                  );
-                }}
-              />
-            </div>
+            <p className="muted small">Настоящие товары под бюджет группы{interests.length ? ' и ваши интересы' : ''}. Отметьте, что добавить, — потом всё можно поправить.</p>
+            <QuizPicks
+              interests={interests}
+              currency={currency}
+              products={products}
+              loading={feed.isPending}
+              failed={feed.isError}
+              hasMore={!!feed.hasNextPage}
+              loadingMore={feed.isFetchingNextPage}
+              onMore={() => feed.fetchNextPage()}
+              onRetry={() => feed.refetch()}
+              selected={catSel}
+              onToggle={(it) =>
+                setCatSel((m) => {
+                  const n = new Map(m);
+                  if (n.has(it.id)) n.delete(it.id);
+                  else n.set(it.id, it);
+                  return n;
+                })
+              }
+              ideas={ideas}
+              ideaSel={sel}
+              onToggleIdea={(id) => {
+                const s2 = new Set(sel);
+                if (s2.has(id)) s2.delete(id);
+                else s2.add(id);
+                setChosen(s2);
+              }}
+            />
             {(dont.length > 0 || dontOther || clothes || shoes) && (
               <p className="notice notice-info small">
                 Также сохраним: {[dont.length || dontOther ? 'что не дарить' : '', clothes || shoes ? 'размеры' : ''].filter(Boolean).join(' и ')}.

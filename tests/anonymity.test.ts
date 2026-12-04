@@ -122,7 +122,7 @@ describe('анонимность пар', () => {
     const { clients, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г']);
     await clients[0].post(`/groups/${group.id}/draw`);
     const d = await clients[0].get(`/groups/${group.id}`);
-    for (const m of d.json.members) expect(Object.keys(m).sort()).toEqual(['avatar', 'gone', 'isOrganizer', 'name', 'userId']);
+    for (const m of d.json.members) expect(Object.keys(m).sort()).toEqual(['avatar', 'gone', 'isBot', 'isOrganizer', 'name', 'userId']);
     expect(d.text).not.toMatch(/bought.*bought/); // bought только в блоке me
   });
 

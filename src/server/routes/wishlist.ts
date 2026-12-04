@@ -3,11 +3,23 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { WishItemInput, WishlistMetaInput, type Wishlist, type WishItem } from '../../shared/api.js';
 import type { DBorTx } from '../db/index.js';
 import { memberships, wishlistItems } from '../db/schema.js';
-import { body, requireAuth, loadMember, notFound, isUuid, HttpError, type AppEnv } from '../http.js';
+import { convert } from '../../shared/stores.js';
+import { body, requireAuth, notFound, isUuid, HttpError, type AppEnv } from '../http.js';
+import { wishlistOwner } from './bots.js';
 
 export const wishlistRoutes = new Hono<AppEnv>();
 
 const MAX_ITEMS = 30;
+
+/** Только тенге: цена в другой валюте пересчитывается по ориентировочному курсу, остальное — тенге. Цены нет — валюты тоже. */
+function inTenge(input: WishItemInput): WishItemInput {
+  if (input.price === undefined) return input;
+  if (input.price === null) return { ...input, currency: null };
+  const cur = input.currency ?? 'KZT';
+  if (cur === 'KZT') return { ...input, currency: 'KZT' };
+  const kzt = convert(input.price, cur, 'KZT');
+  return kzt == null ? { ...input, currency: 'KZT' } : { ...input, price: kzt, currency: 'KZT' };
+}
 
 export const toItem = (r: typeof wishlistItems.$inferSelect): WishItem => ({
   id: r.id,
@@ -33,17 +45,17 @@ export async function loadWishlist(db: DBorTx, groupId: string, userId: string):
   return { items: items.map(toItem), dontGift: m?.dontGift ?? '', sizes: m?.sizes ?? '' };
 }
 
+// Все маршруты вишлиста работают и для бота организатора: ?asBot=<botId> (см. routes/bots.ts, wishlistOwner).
 wishlistRoutes.get('/groups/:id/wishlist', requireAuth, async (c) => {
   const { db } = c.get('deps');
-  const { group } = await loadMember(db, c.req.param('id'), c.get('user').id);
-  return c.json(await loadWishlist(db, group.id, c.get('user').id));
+  const { group, userId } = await wishlistOwner(c, db);
+  return c.json(await loadWishlist(db, group.id, userId));
 });
 
 wishlistRoutes.put('/groups/:id/wishlist/meta', requireAuth, async (c) => {
   const input = await body(c, WishlistMetaInput);
   const { db } = c.get('deps');
-  const userId = c.get('user').id;
-  const { group } = await loadMember(db, c.req.param('id'), userId);
+  const { group, userId } = await wishlistOwner(c, db);
   await db
     .update(memberships)
     .set({ dontGift: input.dontGift, sizes: input.sizes })
@@ -54,8 +66,7 @@ wishlistRoutes.put('/groups/:id/wishlist/meta', requireAuth, async (c) => {
 wishlistRoutes.post('/groups/:id/wishlist/items', requireAuth, async (c) => {
   const input = await body(c, WishItemInput);
   const { db } = c.get('deps');
-  const userId = c.get('user').id;
-  const { group } = await loadMember(db, c.req.param('id'), userId);
+  const { group, userId } = await wishlistOwner(c, db);
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(wishlistItems)
@@ -63,15 +74,14 @@ wishlistRoutes.post('/groups/:id/wishlist/items', requireAuth, async (c) => {
   if (Number(n) >= MAX_ITEMS) throw new HttpError(400, 'validation', `В вишлисте не больше ${MAX_ITEMS} позиций`);
   const [row] = await db
     .insert(wishlistItems)
-    .values({ ...input, groupId: group.id, userId, position: Number(n) })
+    .values({ ...inTenge(input), groupId: group.id, userId, position: Number(n) })
     .returning();
   return c.json(toItem(row), 201);
 });
 
 async function ownItem(c: any) {
   const { db } = c.get('deps');
-  const userId = c.get('user').id;
-  const { group } = await loadMember(db, c.req.param('id'), userId);
+  const { group, userId } = await wishlistOwner(c, db);
   const itemId = c.req.param('itemId');
   if (!isUuid(itemId)) throw notFound('Позиция не найдена');
   const [row] = await db
@@ -85,7 +95,7 @@ async function ownItem(c: any) {
 wishlistRoutes.patch('/groups/:id/wishlist/items/:itemId', requireAuth, async (c) => {
   const input = await body(c, WishItemInput);
   const row = await ownItem(c);
-  const [upd] = await c.get('deps').db.update(wishlistItems).set(input).where(eq(wishlistItems.id, row.id)).returning();
+  const [upd] = await c.get('deps').db.update(wishlistItems).set(inTenge(input)).where(eq(wishlistItems.id, row.id)).returning();
   return c.json(toItem(upd));
 });
 

@@ -4,6 +4,7 @@ import { groups, memberships, exclusions, assignments, users, wishlistItems } fr
 import { or, inArray } from 'drizzle-orm';
 import { draw, validatePairs, type DrawResult } from './algorithm.js';
 import { onDrawn, onAutodrawFail, onDrawCancelled } from '../notify/events.js';
+import { botsOnDrawn } from '../pairs/bots.js';
 import { HttpError, conflict } from '../http.js';
 
 async function loadInput(tx: Tx | DB, groupId: string) {
@@ -56,6 +57,7 @@ export async function runDraw(db: DB, groupId: string, rng: () => number, now: D
     await tx.insert(assignments).values(r.pairs.map((p) => ({ groupId, giverId: p.giver, receiverId: p.receiver })));
     await tx.update(groups).set({ status: 'drawn', drawnAt: now, autoDraw: false }).where(eq(groups.id, groupId));
     await onDrawn(tx, g, input.participants);
+    await botsOnDrawn(tx, g, now);
     return { warning: r.warning };
   });
 }

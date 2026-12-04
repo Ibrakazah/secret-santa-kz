@@ -7,7 +7,7 @@ import {
   CatalogQueuePage, CatalogRecheckResult, CatalogReportResult, type CatalogStatus,
 } from '../../shared/api.js';
 import { BUDGET_BANDS, budgetBand, isBudgetBand, parseTags, tagsReadyToPublish } from '../../shared/catalog.js';
-import { storeOf } from '../../shared/stores.js';
+import { KZT_PER, storeOf } from '../../shared/stores.js';
 import { catalogItems, catalogReports, users } from '../db/schema.js';
 import { HttpError, body, isUuid, notFound, rateLimit, requireAuth, requireCurator, type AppEnv } from '../http.js';
 import { catalogTuning, cleanPrice, importUrls, pool, recheckRow, RECHECK_PER_HOUR, REPORTS_MIN_ACCOUNT_AGE_H, REPORTS_TO_HIDE, TIMEOUT, toCurator, toPublic } from '../catalog/service.js';
@@ -22,7 +22,20 @@ const intParam = (v: string | undefined, def: number, min: number, max: number) 
 const bad = (msg: string) => new HttpError(400, 'validation', msg);
 
 // ---------- публичная выдача ----------
-/** GET /catalog?tags=coffee,man&budget=5to15k&limit=24&cursor=… — approved, по числу совпавших тегов, затем по свежести. */
+/** Цена карточки в тенге прямо в SQL (курсы из shared/stores.ts); неизвестная валюта даёт null. */
+const priceKztSql = sql`(${catalogItems.price}::numeric * (case ${catalogItems.currency} ${sql.join(
+  Object.entries(KZT_PER).map(([cur, rate]) => sql`when ${cur} then ${rate}::numeric`), sql` `)} else null end))`;
+const optPrice = (v: string | undefined, name: string) => {
+  if (v === undefined || v === '') return null;
+  if (!/^\d{1,9}$/.test(v)) throw bad(`${name}: целое число тенге`);
+  return Number(v);
+};
+
+/**
+ * GET /catalog?tags=coffee,man&budget=5to15k&minPrice=3000&maxPrice=15000&limit=24&cursor=…
+ * approved, по числу совпавших тегов, затем по свежести. Цены — в тенге: minPrice/maxPrice сравниваются с ценой в тенге
+ * (для карточек в другой валюте — по ориентировочному курсу); карточки без цены не отсеиваются.
+ */
 catalogRoutes.get('/catalog', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { tags, unknown } = parseTags(csv(c.req.query('tags')));
@@ -30,6 +43,8 @@ catalogRoutes.get('/catalog', requireAuth, async (c) => {
   const bands = csv(c.req.query('budget'));
   const badBand = bands.find((b) => !isBudgetBand(b));
   if (badBand) throw bad(`Неизвестная корзина бюджета: ${badBand.slice(0, 20)}. Допустимы: ${BUDGET_BANDS.map((b) => b.id).join(', ')}`);
+  const minPrice = optPrice(c.req.query('minPrice'), 'minPrice');
+  const maxPrice = optPrice(c.req.query('maxPrice'), 'maxPrice');
   const limit = intParam(c.req.query('limit'), 24, 1, 60);
   const cursor = c.req.query('cursor');
   const offset = cursor === undefined || cursor === '' ? 0 : /^\d{1,6}$/.test(cursor) ? Number(cursor) : NaN;
@@ -41,6 +56,8 @@ catalogRoutes.get('/catalog', requireAuth, async (c) => {
   if (arr) where.push(sql`${catalogItems.tags} && ${arr}`);
   // карточки без цены (корзины нет) не отсеиваем: так же ведёт себя клиент (fitsBudget)
   if (bands.length) where.push(or(inArray(catalogItems.budgetBand, bands), isNull(catalogItems.budgetBand))!);
+  if (minPrice != null) where.push(sql`(${catalogItems.price} is null or ${priceKztSql} >= ${minPrice})`);
+  if (maxPrice != null) where.push(sql`(${catalogItems.price} is null or ${priceKztSql} <= ${maxPrice})`);
   const rows = await db
     .select({ r: catalogItems, matched: score.as('matched') })
     .from(catalogItems)
