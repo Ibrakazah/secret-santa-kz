@@ -5,11 +5,13 @@
 **Демо:** https://secret-santa-kz.vercel.app · **Код:** https://github.com/Ibrakazah/secret-santa-kz · **Тесты:** 69 автотестов, включая 5 000 случайных жеребьёвок и дифференциальный тест анонимности.
 
 <p>
+<img src="docs/screens/parser.jpg" width="160" alt="Парсер маркетплейсов: вставили ссылку Wildberries — фото, название, цена и пересчёт в тенге">
 <img src="docs/screens/give.jpg" width="160" alt="Кому я дарю: получатель, отметка «подарок куплен», идеи подарка">
 <img src="docs/screens/chat.jpg" width="160" alt="Анонимный чат с получателем">
 <img src="docs/screens/quiz.jpg" width="160" alt="Опросник «Вишлист за минуту»">
 <img src="docs/screens/ideas.jpg" width="160" alt="Подборки «Что подарить?»">
 <img src="docs/screens/reveal.jpg" width="160" alt="Раскрытие: кто кому дарил">
+<img src="docs/screens/santa-search.jpg" width="160" alt="Санта видит товар с Flip и ищет остальное в Kaspi, Wildberries, Ozon">
 </p>
 
 <sub>Кому я дарю · анонимный чат · опросник для вишлиста · подборки подарков · раскрытие. Снято с живого демо.</sub>
