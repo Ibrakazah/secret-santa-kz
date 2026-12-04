@@ -74,11 +74,13 @@ pairsRoutes.get('/groups/:id/santa', requireAuth, async (c) => {
   const a = await asReceiver(db, group.id, me);
   if (!a) throw notFound('Жеребьёвка ещё не проведена');
   const [m] = await db
-    .select({ bought: memberships.bought, ghost: memberships.ghost })
+    .select({ bought: memberships.bought })
     .from(memberships)
     .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, a.giverId)));
   // santaGone всегда false: признак «мой Санта удалился» + видимый в списке удалённый участник = личность Санты.
-  const out: SantaInfo = { santaBought: !!m?.bought && !m?.ghost, santaGone: false };
+  // santaBought тоже не зависит от ghost: удаление аккаунта не сбрасывает bought, и ответ до и после удаления Санты одинаковый
+  // (иначе true → false в момент появления «Удалённого участника» выдал бы, кто Санта).
+  const out: SantaInfo = { santaBought: !!m?.bought, santaGone: false };
   // Санта-бот «купит» подарок после первого запроса ОРГАНИЗАТОРА (демо). У остальных получателей флаг от запросов не зависит:
   // иначе перескок false → true выдал бы, что их Санта — бот.
   if (group.organizerId === me) await botSantaBuys(db, a);
@@ -214,7 +216,7 @@ pairsRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
 });
 
 // ---------- раскрытие ----------
-// Единое для всех: в group.revealAt или по кнопке организатора. До этого пары не видит никто (см. docs/DECISIONS.md, ADR-24).
+// Единое для всех: в group.revealAt или по кнопке организатора. До этого пары не видит никто (см. docs/DECISIONS.md, ADR-31).
 pairsRoutes.get('/groups/:id/reveal/status', requireAuth, async (c) => {
   const { db, now } = c.get('deps');
   const { group } = await loadMember(db, c.req.param('id'), c.get('user').id);

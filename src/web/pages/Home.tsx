@@ -46,7 +46,7 @@ export function HomePage() {
         </>
       )}
 
-      {groups.isError && (
+      {groups.isError && !list && (
         <div className="card hm-state" role="alert">
           <Illu name="garland-broken" size={140} />
           <h3>Не достучались до Северного полюса</h3>

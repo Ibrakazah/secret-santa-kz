@@ -1,7 +1,9 @@
 import { Component, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
+import { OfflineBar } from './components/OfflineBar';
 import { Snow } from './components/Snow';
+import { DrawShuffleHost } from './components/DrawShuffle';
 import { Spinner } from './components/Ui';
 import { Illu } from './components/Illustrations';
 import { useMe } from './lib/hooks';
@@ -15,10 +17,13 @@ import { ProfilePage } from './pages/Profile';
 import { IdeasPage } from './pages/Ideas';
 import { CuratePage } from './pages/Curate';
 
-class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
+export class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
   state = { err: false };
   static getDerivedStateFromError() {
     return { err: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error('[ui] render error', error);
   }
   render() {
     if (!this.state.err) return this.props.children;
@@ -45,6 +50,7 @@ function ScrollToTop() {
 }
 
 function Shell() {
+  const { pathname } = useLocation();
   return (
     <>
       <ScrollToTop />
@@ -53,12 +59,15 @@ function Shell() {
       </a>
       <Snow />
       <Header />
+      <OfflineBar />
       <main className="page" id="main" tabIndex={-1}>
-        <Boundary>
+        {/* key: ошибка рендера на одном экране не должна «залипать» на всех остальных */}
+        <Boundary key={pathname}>
           <Outlet />
         </Boundary>
       </main>
       <footer className="foot">С Новым годом! Пары знает только Санта.</footer>
+      <DrawShuffleHost />
     </>
   );
 }
@@ -67,7 +76,9 @@ function RequireAuth() {
   const { data, isPending, isError, refetch } = useMe();
   const loc = useLocation();
   if (isPending) return <Spinner label="Заходим…" />;
-  if (isError)
+  // Ошибка фонового опроса при уже известном пользователе не должна сносить открытый экран
+  // (и всё, что в нём набрано): показываем карточку, только если данных нет вовсе.
+  if (isError && data === undefined)
     return (
       <div className="card center-text shell-state">
         <Illu name="garland-broken" size={140} />

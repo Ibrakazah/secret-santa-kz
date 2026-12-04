@@ -82,7 +82,6 @@ describe('redactIdentity: обычный текст не ломаем', () => {
     'У меня 1 500 000 тенге на 3 подарка',
     'Бюджет 10 000 тенге, не больше 25 000',
     'Твой Тайный Санта',
-    'Привет, Ян', // короче 3 букв — не скрываем
     'Купи данные для отчёта и розетку',
     'Это красная роза?', // «Роза» в группе — имя: проверяем ниже отдельно; здесь слово в нижнем регистре тоже имя
     'Размер M, цвет синий, 5 штук',
@@ -101,13 +100,26 @@ describe('redactIdentity: обычный текст не ломаем', () => {
   }
 
   it('слово, совпавшее с именем, скрывается только в той группе, где такой участник есть', () => {
-    expect(redactIdentity('Подарю розу', ['Роза', 'Бекзат', 'Дана']).text).toBe(`Подарю ${M}`);
+    expect(redactIdentity('Подарю Розу', ['Роза', 'Бекзат', 'Дана']).text).toBe(`Подарю ${M}`);
     expect(redactIdentity('Подарю розу', ['Бекзат', 'Дана', 'Ерлан']).text).toBe('Подарю розу');
   });
 
-  it('имя короче 3 букв никогда не скрывается; в слове-родителе имя не режется', () => {
-    expect(redactIdentity('Ян и Ли', ['Ян', 'Ли', 'Дана']).masked).toBe(false);
+  it('короткие имена (Ян, Ая, Ли) скрываются как целое слово с заглавной; в слове-родителе имя не режется', () => {
+    expect(redactIdentity('Ян, привет', ['Ян', 'Алия', 'Бекзат']).text).toBe(`${M}, привет`);
+    expect(redactIdentity('Ая это ты?', ['Ая', 'Дана', 'Ерлан']).text).toBe(`${M} это ты?`);
+    expect(redactIdentity('Привет, Ли', ['Ли', 'Дана', 'Ерлан']).text).toBe(`Привет, ${M}`);
+    expect(redactIdentity('Янтарь и лиса, ты ли это', ['Ян', 'Ли', 'Дана']).masked).toBe(false); // частица «ли» и слова на «ян»
     expect(redactIdentity('Данные и Даниил', ['Дана']).text).toBe('Данные и Даниил');
+  });
+
+  it('имена-омонимы: «Роза» скрываем, а «розы», «вера в чудо», «любовь это» — обычные слова — нет', () => {
+    const g = ['Роза', 'Вера', 'Любовь', 'Лилия', 'Бекзат'];
+    for (const t of ['Купи розы', 'красивая роза', 'вера в чудо', 'любовь это', 'лилии красивые']) expect(redactIdentity(t, g).text, t).toBe(t);
+    expect(redactIdentity('Привет, Роза и Вера', g).text).toBe(`Привет, ${M} и ${M}`);
+  });
+
+  it('подписи и «я X» не трогают обычные слова с заглавной', () => {
+    for (const t of ['Обнимаю Всех', 'Целую Маму', 'Твой Подарок', 'Ваш Заказ', 'Я Рад', 'Я Устал', "I'm Sure", 'I am Hungry']) expect(redactIdentity(t, ['Алия']).text, t).toBe(t);
   });
 
   it('текст без группы остаётся как есть; контакты скрываются и без имён', () => {
@@ -122,6 +134,48 @@ describe('redactIdentity: обычный текст не ломаем', () => {
     expect(phon('Дмитрий')).toBe(phon('Dmitry'));
     expect(phon('Ерлан')).toBe(phon('Yerlan'));
     expect(phon('Жанар')).not.toBe(phon('Данар'));
+  });
+});
+
+// Обходы скрытия (QA): ударения, гомоглифы, J вместо Zh, разрыв слова, уменьшительные, растяжки, шаблоны контактов.
+describe('redactIdentity: обходы', () => {
+  const G = ['Алия Кенжебаева', 'Бекзат', 'Дана', 'Ерлан', 'Жанар', 'Жансая', 'Aigerim', 'Дмитрий', 'Павел', 'Мария', 'Ольга', 'Динара', 'Александр', 'Мадияр', 'Алибек'];
+  const hidden = (t: string, g = G) => {
+    const r = redactIdentity(t, g);
+    expect(r.masked, t).toBe(true);
+    return r.text;
+  };
+  const noLetters = (t: string) => hidden(t).replace(/[▒\s]/g, '');
+  it('ударение, греческие и полноширинные буквы, цифры-замены', () => {
+    for (const t of ['Алия́', 'Али́я', 'Αлия', 'Δлия', 'Ａｌｉｙａ', '𝐀𝐥𝐢𝐲𝐚', 'Al1ya', '4лия', 'Ал1я', 'bek3at']) expect(noLetters(t), t).toBe('');
+  });
+  it('казахская J вместо Zh', () => {
+    expect(noLetters('Janar')).toBe('');
+    expect(noLetters('Jansaya')).toBe('');
+  });
+  it('слово разорвано пробелом или переносом строки', () => {
+    for (const t of ['Бек зат', 'Бе кзат', 'Ер лан', 'Бе\nкзат']) expect(noLetters(t), t).toBe('');
+    expect(redactIdentity('как дела у вас там сегодня', G).masked).toBe(false);
+  });
+  it('уменьшительные и разговорные формы', () => {
+    for (const t of ['Дима', 'Митя', 'Паша', 'Павлик', 'Маша', 'Маруся', 'Оля', 'Олечка', 'Данка', 'Данечка', 'Алька', 'Бека', 'Бекс', 'Ерик', 'Мади', 'Алик', 'Динарочка', 'Динуля', 'Дина', 'Саша', 'Alexander', 'Masha']) expect(noLetters(t), t).toBe('');
+  });
+  it('растяжки и суффиксы', () => {
+    for (const t of ['Алияяя', 'Жансаяя', 'Бекзатушка', 'Ерланчик', 'Жанарочка', 'алия\u200bк']) expect(noLetters(t), t).toBe('');
+  });
+  it('представления и контакты без двоеточия, ссылки и телефоны', () => {
+    for (const t of ['моё имя Нурлан', 'мое имя Нурлан', 'меня звать Нурлан', 'зовут Нурлан', 'менің атым Нурлан', 'инста nurlan_k', 'ник nurlan_k', 'мой тг nurlan_k', 'insta nurlan_k', 'tg://resolve?domain=nurlan', 'github.com/nurlan', 't . me/nurlan', 'tme/nurlan', 'nurlan[at]mail.ru', '＠nurlan', '0701 123 4567', '+7_701_123_45_67']) {
+      const out = hidden(t, ['Алия']);
+      expect(out, t).not.toMatch(/nurlan|Нурлан|701/i);
+    }
+  });
+  it('символ NUL вырезается', () => {
+    expect(redactIdentity('при\u0000вет', ['Алия']).text).toBe('привет');
+  });
+  it('худший случай по скорости: 1000 знаков одиночных букв', () => {
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i++) redactIdentity('а б в г д '.repeat(100), G);
+    expect((performance.now() - t0) / 20).toBeLessThan(60);
   });
 });
 
@@ -322,5 +376,44 @@ describe('чат: имена скрываются в обе стороны', () 
     const clean = await clients[0].post(`/groups/${group.id}/chat/preview`, { text: 'Просто текст' });
     expect(clean.json).toEqual({ text: 'Просто текст', masked: false, hidden: 0 });
     expect(await db.select().from(messages)).toHaveLength(0);
+  });
+});
+
+describe('чат: обходы скрытия через API', () => {
+  it('разорванное, транслитом с цифрой и уменьшительное имя получателя скрываются до записи', async () => {
+    const { clients, group, pair, db } = await drawnGroup();
+    const { giver, receiver } = await pair(clients[0]);
+    const label = receiver.label;
+    const variants: Record<string, string[]> = {
+      Алия: ['Алия́', 'А л и я', 'Али я', 'Алька'],
+      Бекзат: ['бек зат', 'Бе кзат', 'bek3at', 'Бека'],
+      Дана: ['Данка', 'Д а н а', 'Данечка'],
+      Ерлан: ['Ер лан', 'Ерик', 'Yerlan'],
+    };
+    for (const text of variants[label] ?? []) {
+      const r = await giver.post(`/groups/${group.id}/chat/recipient`, { text: `привет ${text}` });
+      expect(r.status).toBe(201);
+      expect(r.json.masked, text).toBe(true);
+      expect(r.json.text, text).toBe(`привет ${MASK}`);
+    }
+    const stored = await db.select().from(messages);
+    for (const m of stored) expect(m.body).toBe(`привет ${MASK}`);
+  });
+
+  it('символ NUL не роняет отправку (201, а не 500) и не попадает в базу', async () => {
+    const { clients, group, pair, db } = await drawnGroup();
+    const { giver } = await pair(clients[1]);
+    const r = await giver.post(`/groups/${group.id}/chat/recipient`, { text: 'при\u0000вет' });
+    expect(r.status).toBe(201);
+    expect(r.json.text).toBe('привет');
+    expect((await db.select().from(messages))[0].body).toBe('привет');
+  });
+
+  it('между жеребьёвкой и раскрытием имя менять нельзя, аватар можно', async () => {
+    const { clients } = await drawnGroup();
+    const r = await clients[2].patch('/me', { name: 'Привет' });
+    expect(r.status).toBe(409);
+    expect((await clients[2].patch('/me', { avatar: 'fox' })).status).toBe(200);
+    expect((await clients[2].patch('/me', { name: 'Дана', avatar: 'owl' })).status).toBe(200); // то же имя — не смена
   });
 });

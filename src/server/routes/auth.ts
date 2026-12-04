@@ -3,8 +3,8 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, type Me, type AuthConfig } from '../../shared/api.js';
-import { users, tgLinkTokens } from '../db/schema.js';
-import { body, createSession, destroySession, requireAuth, notFound, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
+import { users, tgLinkTokens, groups, memberships } from '../db/schema.js';
+import { body, createSession, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
 import { forbidDemoAccountDeletion } from '../bots/demoGuard.js';
 
@@ -124,6 +124,17 @@ auth.get('/me', requireAuth, (c) => c.json(toMe(c.get('user'), c.get('deps').env
 auth.patch('/me', requireAuth, async (c) => {
   const input = await body(c, PatchMeInput);
   const { db } = c.get('deps');
+  // Скрытие имён в чате держится на списке имён группы: между жеребьёвкой и раскрытием имя менять нельзя
+  // (иначе можно назваться «Привет» и портить чужие сообщения, а старое имя перестало бы скрываться).
+  if (input.name !== undefined && input.name !== c.get('user').name) {
+    const [busy] = await db
+      .select({ id: groups.id })
+      .from(memberships)
+      .innerJoin(groups, eq(groups.id, memberships.groupId))
+      .where(and(eq(memberships.userId, c.get('user').id), eq(groups.status, 'drawn')))
+      .limit(1);
+    if (busy) throw conflict('Имя нельзя менять, пока идёт игра: после жеребьёвки и до раскрытия оно скрывается в чатах. Аватар поменять можно.');
+  }
   const [u] = await db.update(users).set(input).where(eq(users.id, c.get('user').id)).returning();
   return c.json(toMe(u, c.get('deps').env));
 });

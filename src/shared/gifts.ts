@@ -9,7 +9,8 @@ export type GiftKind = 'thing' | 'experience';
  * showIf — показывать, только если среди ответов на вопрос q есть хоть один из значений (нет ответа на q — условие не мешает);
  * hideIf — скрыть, если среди ответов на q есть хоть одно из значений (например, «уже есть кофемолка»).
  */
-export type GiftGate = { q: string; showIf?: string[]; hideIf?: string[] };
+/** need — без явного ответа идею не показываем (вещь только для тех, у кого уже есть инструмент/проигрыватель). */
+export type GiftGate = { q: string; showIf?: string[]; hideIf?: string[]; need?: boolean };
 export type CatalogGift = {
   id: string;
   /** Своя иконка у каждой идеи (не одна на категорию). */
@@ -38,6 +39,7 @@ const g = (id: string, emoji: string, title: string, why: string, min: number, m
 });
 const show = (q: string, ...v: string[]): GiftGate => ({ q, showIf: v });
 const hide = (q: string, ...v: string[]): GiftGate => ({ q, hideIf: v });
+const need = (q: string, ...v: string[]): GiftGate => ({ q, showIf: v, need: true });
 
 // Подбор для коллег и малознакомых людей: без одежды и обуви (размер), парфюма, алкоголя, интимного и «про тело» (массажёры, спа, бельё).
 // Всё, что зависит от модели устройства или размера, оставлено только там, где ответы опросника это уточняют.
@@ -146,10 +148,10 @@ export const CATEGORIES: GiftCategory[] = [
     gifts: [
       g('music-speaker', '🔈', 'Портативная колонка', 'Музыка на кухне, в душе и на пикнике.', 10000, 35000, 'портативная колонка bluetooth', 'thing', [hide('owned', 'speaker')]),
       g('music-headphones', '🎧', 'Беспроводные наушники', 'Подарок, которым пользуются каждый день.', 12000, 60000, 'беспроводные наушники', 'thing', [hide('owned', 'headphones')]),
-      g('music-strings', '🎸', 'Комплект струн и медиаторов', 'Музыканту всегда нужны свежие струны.', 3000, 9000, 'струны для гитары', 'thing', [show('owned', 'instrument')]),
-      g('music-tuner', '🎚️', 'Тюнер-прищепка', 'Настроить инструмент за секунды.', 3000, 7000, 'тюнер прищепка', 'thing', [show('owned', 'instrument')]),
+      g('music-strings', '🎸', 'Комплект струн и медиаторов', 'Музыканту всегда нужны свежие струны.', 3000, 9000, 'струны для гитары', 'thing', [need('owned', 'instrument')]),
+      g('music-tuner', '🎚️', 'Тюнер-прищепка', 'Настроить инструмент за секунды.', 3000, 7000, 'тюнер прищепка', 'thing', [need('owned', 'instrument')]),
       g('music-player', '📀', 'Проигрыватель винила', 'Чтобы пластинки наконец заиграли дома.', 30000, 100000, 'проигрыватель винила', 'thing', [show('format', 'vinyl'), hide('owned', 'player')]),
-      g('music-sleeves', '🗂️', 'Конверты и подставка для хранения пластинок', 'Коллекция в порядке и на виду.', 3000, 10000, 'конверты для виниловых пластинок', 'thing', [show('owned', 'player')]),
+      g('music-sleeves', '🗂️', 'Конверты и подставка для хранения пластинок', 'Коллекция в порядке и на виду.', 3000, 10000, 'конверты для виниловых пластинок', 'thing', [need('owned', 'player')]),
       g('music-mic', '🎙️', 'Блютуз-микрофон для караоке', 'Домашнее караоке без лишних проводов.', 8000, 20000, 'блютуз микрофон караоке'),
       g('music-subs', '🎶', 'Подписка на музыкальный сервис', 'Вся музыка мира в телефоне на целый год.', 2500, 6000, 'подписка музыкальный сервис'),
       g('music-concert', '🎤', 'Билет на концерт', 'Живой звук и вечер, который запомнится.', 8000, 40000, 'билеты на концерт', 'experience'),
@@ -276,7 +278,10 @@ export function gateResult(gift: { gate?: GiftGate[] }, answers: Record<string, 
   for (const gt of gift.gate ?? []) {
     const raw = answers?.[gt.q];
     const given = raw === undefined ? null : Array.isArray(raw) ? raw : [raw];
-    if (!given || !given.length) continue; // нет ответа — условие не мешает
+    if (!given || !given.length) {
+      if (gt.need) return { ok: false, boost: 0 };
+      continue; // нет ответа — условие не мешает
+    }
     if (gt.hideIf?.some((x) => given.includes(x))) return { ok: false, boost: 0 };
     if (gt.showIf) {
       if (!gt.showIf.some((x) => given.includes(x))) return { ok: false, boost: 0 };

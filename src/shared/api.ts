@@ -280,7 +280,7 @@ export type Message = z.infer<typeof Message>;
 export const ChatPage = z.object({ messages: z.array(Message), unread: z.number(), unreadOther: z.number() });
 export type ChatPage = z.infer<typeof ChatPage>;
 
-export const SendMessageInput = z.object({ text: z.string().trim().min(1).max(1000) });
+export const SendMessageInput = z.object({ text: z.string().transform((t) => t.replace(/\u0000/g, '')).pipe(z.string().trim().min(1).max(1000)) });
 /** POST /groups/:id/chat/preview {text} → ChatPreview: что будет скрыто ДО отправки (ничего не сохраняется). Любой участник группы. */
 export const ChatPreview = z.object({ text: z.string(), masked: z.boolean(), hidden: z.number() });
 export type ChatPreview = z.infer<typeof ChatPreview>;

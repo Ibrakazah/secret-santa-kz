@@ -76,10 +76,17 @@ export function parseAiJson(raw: string) {
   return AiAnswer.parse(JSON.parse(raw.slice(start, end + 1)));
 }
 
+/**
+ * Сколько ждём модель. Функция на Vercel Hobby живёт 10 с: при 20 с платформа убивала её до фолбэка,
+ * и пользователь получал 504 вместо запасных идей, потратив попытку из дневного лимита.
+ */
+export const IDEAS_AI_TIMEOUT_MS = 6500;
+
 export async function giftIdeas(
   deps: Deps,
   userId: string,
   input: { wishlist: Wishlist; budget: number; currency: string },
+  timeoutMs = IDEAS_AI_TIMEOUT_MS,
 ): Promise<IdeasResult> {
   const { db, ai, env, now } = deps;
   const key = await hashKey(input.wishlist, input.budget, input.currency);
@@ -98,18 +105,33 @@ export async function giftIdeas(
     throw e;
   }
 
+  // Неудачная попытка (таймаут, ошибка модели, пустой ответ) не съедает личный лимит: возвращаем единицу.
+  // Общий потолок не возвращаем — он защищает ключ и от неудачных вызовов тоже.
+  const refund = () => rateLimit(db, `ai:${userId}`, Number.MAX_SAFE_INTEGER, 86400, now(), -1).catch(() => {});
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const raw = await ai.complete({
-      system: SYSTEM_PROMPT,
-      user: buildUserPrompt(input.wishlist, input.budget, input.currency),
-      models: env.AI_MODELS,
-    });
+    const raw = await Promise.race([
+      ai.complete({
+        system: SYSTEM_PROMPT,
+        user: buildUserPrompt(input.wishlist, input.budget, input.currency),
+        models: env.AI_MODELS,
+        timeoutMs,
+      }),
+      // страховка на случай клиента, который не уважает timeoutMs
+      new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error('ai timeout')), timeoutMs + 200))),
+    ]);
     const ideas = applyGuardrails(parseAiJson(raw).ideas, input.budget, input.wishlist.dontGift).slice(0, 5);
-    if (!ideas.length) return fallback();
+    if (!ideas.length) {
+      await refund();
+      return fallback();
+    }
     await db.insert(aiCache).values({ hash: key, ideas }).onConflictDoNothing();
     return { ideas, source: 'ai' };
   } catch {
+    await refund();
     return fallback();
+  } finally {
+    clearTimeout(timer);
   }
 }
 

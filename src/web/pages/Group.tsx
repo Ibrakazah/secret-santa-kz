@@ -93,13 +93,40 @@ export function GroupPage() {
   const activeLabel = tabs.find((t) => t.id === active)?.label;
   useTitle(q.data ? `${activeLabel} · ${q.data.group.name}` : 'Группа');
 
+  // Активная вкладка — в центр полосы (иначе на мобильном она уходит под правое затухание),
+  // а затухание включаем, только когда справа действительно есть ещё вкладки.
   useEffect(() => {
-    barRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  }, [active, status]);
+    const bar = barRef.current;
+    if (!bar) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const el = bar.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && bar.scrollWidth > bar.clientWidth) {
+      const left = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2;
+      bar.scrollTo({ left: Math.max(0, left), behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }, [active, status, q.data !== undefined]);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const upd = () => {
+      bar.toggleAttribute('data-more', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
+      bar.toggleAttribute('data-less', bar.scrollLeft > 4);
+    };
+    upd();
+    bar.addEventListener('scroll', upd, { passive: true });
+    window.addEventListener('resize', upd);
+    return () => {
+      bar.removeEventListener('scroll', upd);
+      window.removeEventListener('resize', upd);
+    };
+  }, [q.data !== undefined, tabs.length]);
 
   if (q.isPending) return <GroupSkeleton />;
-  if (q.isError) {
-    const gone = q.error instanceof ApiError && (q.error.code === 'not_found' || q.error.code === 'forbidden');
+  const gone = q.isError && q.error instanceof ApiError && (q.error.code === 'not_found' || q.error.code === 'forbidden');
+  // Сбой фонового опроса при уже загруженной группе не сносит экран (черновик чата, формы):
+  // экран остаётся, сверху — тонкая строка «нет связи». 403/404 — доступа действительно нет.
+  if (q.isError && (gone || !q.data)) {
     return gone ? (
       <div className="card center-text">
         <IlluEnvelope />
@@ -121,6 +148,8 @@ export function GroupPage() {
     );
   }
   const d = q.data;
+  if (!d) return <GroupSkeleton />;
+  const stale = q.isError;
   const g = d.group;
   if (tab && !tabs.some((t) => t.id === tab)) return <Navigate to={`/g/${id}`} replace />;
   const days = daysUntil(g.exchangeDate, g.tz);
@@ -131,6 +160,11 @@ export function GroupPage() {
       <Link to="/" className="back-link">
         <Icon name="back" size={18} /> Мои группы
       </Link>
+      {stale && (
+        <p className="stale-note" role="status">
+          Нет связи — данные могут быть устаревшими. Обновим сами, когда сеть вернётся.
+        </p>
+      )}
       <section className="group-head">
         <div className="group-head-main">
           <div className="group-head-top">

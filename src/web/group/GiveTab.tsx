@@ -17,6 +17,7 @@ import { matchCategories, recommend, type Recommended } from '../../shared/gifts
 import type { SuggestedIdea } from '../../shared/ideaTemplates';
 import type { SuggestResult, Wishlist } from '../../shared/api';
 import { RecipientTags } from '../components/GiftQuestions';
+import { GiftUnwrap } from '../components/GiftUnwrap';
 
 /** Подборка под интересы получателя: ответы его опросника, угаданные по тексту категории и реальные товары из каталога. Без ИИ, имя получателя никуда не уходит. */
 function CatalogPicks({ groupId, wishlist, budget, currency }: { groupId: string; wishlist: Wishlist; budget: number; currency: string }) {
@@ -50,13 +51,18 @@ function CatalogPicks({ groupId, wishlist, budget, currency }: { groupId: string
 }
 
 function HandPicks({ cats, picks, budget, currency, specific }: { cats: string[]; picks: (Recommended | SuggestedIdea)[]; budget: number; currency: string; specific: boolean }) {
-  const grid = (
+  const gridOf = (list: (Recommended | SuggestedIdea)[]) => (
     <div className="gift-grid gift-grid-give">
-      {picks.map((r) => (
+      {list.map((r) => (
         <GiftCard key={r.id} r={r} currency={currency} />
       ))}
     </div>
   );
+  const grid = gridOf(picks);
+  // первые идеи видны сразу — иначе блок выглядел пустым (заголовок и свёрнутая ссылка)
+  const SHOWN = 3;
+  const head = picks.slice(0, SHOWN);
+  const rest = picks.slice(SHOWN);
   return (
     <section className="card stack-sm">
       <div className="card-head">
@@ -71,10 +77,15 @@ function HandPicks({ cats, picks, budget, currency, specific }: { cats: string[]
       {specific ? (
         grid
       ) : (
-        <details className="more-ideas">
-          <summary>Ещё идеи без ссылки ({picks.length})</summary>
-          {grid}
-        </details>
+        <>
+          {gridOf(head)}
+          {rest.length > 0 && (
+            <details className="more-ideas">
+              <summary>Ещё идеи ({rest.length})</summary>
+              {gridOf(rest)}
+            </details>
+          )}
+        </>
       )}
     </section>
   );
@@ -118,7 +129,7 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
                     {i.priceMin === i.priceMax ? money(i.priceMin, currency) : `${money(i.priceMin, currency).replace(/\s\S+$/, '')}–${money(i.priceMax, currency)}`}
                   </span>
                   <a href={`https://www.google.com/search?q=${encodeURIComponent(i.searchQuery)}`} target="_blank" rel="noopener noreferrer">
-                    Найти ↗
+                    Найти <span aria-hidden="true">↗</span>
                   </a>
                 </div>
               </li>
@@ -161,7 +172,7 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
     );
   }
   const r = q.data;
-  return (
+  const body = (
     <div className="stack">
       <section className="card postcard recipient-card">
         <p className="eyebrow">Вы дарите подарок</p>
@@ -212,5 +223,12 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
         </>
       )}
     </div>
+  );
+  // первое открытие после жеребьёвки — коробка с бантом; ушедшему получателю распаковывать нечего
+  if (r.gone) return body;
+  return (
+    <GiftUnwrap key={group.id} groupId={group.id} avatar={r.avatar} name={r.name}>
+      {body}
+    </GiftUnwrap>
   );
 }

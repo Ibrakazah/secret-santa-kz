@@ -50,7 +50,7 @@
 | GET `/api/groups/:id/reveal` | участник, revealed | — | `RevealResult` |
 | GET `/api/groups/:id/reveal/status` | участник | — | `RevealStatus` `{revealed, revealAt, secondsLeft, serverNow, revealedAt, drawn}`; для таймера обратного отсчёта |
 | PUT `/api/groups/:id/wishlist/interests` | участник (`?asBot=`) | `InterestsInput` `{interestDetails}` | `Wishlist`; ответы опросника по интересам |
-| GET `/api/groups/:id/chat/preview` | участник | — | `ChatPreview`; последние сообщения обеих сторон, уже с маскированием |
+| POST `/api/groups/:id/chat/preview` | участник | `SendMessageInput` `{text}` | `ChatPreview` `{text, masked, hidden}`: что будет скрыто в тексте до отправки; ничего не сохраняется |
 | GET `/api/groups/:id/recipient/suggestions` | даритель | — | `SuggestResult`; идеи по ответам получателя и бюджету группы, без ИИ |
 | POST `/api/ideas` | авториз. | `SuggestInput` | `SuggestResult` `{ideas: SuggestedIdea[], source: 'db'|'builtin'}` |
 | POST `/api/catalog/sync-ideas` | куратор | — | `IdeasSyncResult`; 401/403; 502 при пустом или сломанном источнике |
@@ -99,7 +99,7 @@
 
 ## Единое раскрытие пар (revealAt)
 
-`GroupInput`/`PatchGroupInput.revealAt` — ISO-время (nullable). `null` — по умолчанию 12:00 в часовом поясе группы в день `exchangeDate`. `Group.revealAt` — действующее время, `revealAtCustom` — задано ли вручную. Все пары раскрываются одновременно: лениво при любом запросе после времени и по `/api/cron`; переход `drawn -> revealed` атомарный и один раз, уведомления (лента и Telegram) создаются в той же транзакции с `dedupeKey reveal:<group>:<user>`. `POST /reveal/open` («Раскрыть сейчас») раскрывает немедленно. До раскрытия `GET /reveal` — 409 `not_revealed` с `details: {revealAt}` (без `secondsLeft`, чтобы ответ не зависел от пары); таймер — по `GET /reveal/status`. После раскрытия все участники видят всю цепочку, `someHidden` всегда false; `POST /reveal/consent` оставлен для совместимости и ничего не меняет.
+`GroupInput`/`PatchGroupInput.revealAt` — ISO-время (nullable). `null` — по умолчанию 12:00 в часовом поясе группы в день `exchangeDate`. `Group.revealAt` — действующее время, `revealAtCustom` — задано ли вручную. Все пары раскрываются одновременно: лениво при любом запросе после времени и по `/api/cron`; переход `drawn -> revealed` атомарный и один раз, уведомления (лента и Telegram) создаются в той же транзакции с `dedupeKey reveal:<group>:<user>`. `POST /reveal/open` («Раскрыть сейчас») раскрывает немедленно. До раскрытия `GET /reveal` — 409 `not_revealed` с `details: {revealAt}` (без `secondsLeft`, чтобы ответ не зависел от пары); таймер — по `GET /reveal/status`. После раскрытия все участники видят всю цепочку, `someHidden` всегда false; `POST /reveal/consent` оставлен для совместимости и ничего не меняет. Время по умолчанию не бывает раньше жеребьёвки (+1 час); если к моменту жеребьёвки действующее время уже прошло, оно фиксируется как «жеребьёвка + 1 час». `PATCH` после жеребьёвки не принимает прошедшую дату вручения и сброс времени раскрытия на уже прошедшее (400); перенос жеребьёвки позже выбранного `revealAt` — тоже 400. Дата вручения проверяется как реальная календарная (`2027-02-31` → 400). Имя нельзя менять между жеребьёвкой и раскрытием (`PATCH /api/me` → 409).
 
 ## Анонимный чат
 

@@ -265,6 +265,8 @@ export function suggestIdeas(opts: SuggestOptions): SuggestedIdea[] {
   const seen = new Set(specific.map((i) => i.searchQuery.toLowerCase()));
   const generic: SuggestedIdea[] = [];
   for (const r of base) {
+    // только выбранные интересы: ролл для мышц человеку, выбравшему музыку и кофе, не нужен
+    if (all.length && !all.includes(r.category.id)) continue;
     if (isInappropriateIdea(r.title, r.q, r.why)) continue;
     const q = r.q.toLowerCase();
     if (seen.has(q)) continue;

@@ -8,6 +8,8 @@ import { relTime } from '../lib/format';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
+import { useToast } from './Toast';
+import { SOUND_EVENT, chime, isSoundOn, setSoundOn, unlockAudio } from '../lib/sound';
 
 /* ---------- гирлянда ---------- */
 
@@ -234,6 +236,56 @@ function Bell() {
   );
 }
 
+/* ---------- колокольчики ---------- */
+
+/** Состояние «звук включён», общее для шапки и профиля. */
+export function useSoundOn(): [boolean, (v: boolean) => void] {
+  const [on, setOn] = useState(isSoundOn);
+  useEffect(() => {
+    const sync = () => setOn(isSoundOn());
+    window.addEventListener(SOUND_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(SOUND_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  // после перезагрузки AudioContext «спит» до жеста — будим на первом касании
+  useEffect(() => {
+    if (!on) return;
+    const wake = () => unlockAudio();
+    window.addEventListener('pointerdown', wake, { once: true });
+    return () => window.removeEventListener('pointerdown', wake);
+  }, [on]);
+  const set = useCallback((v: boolean) => {
+    setSoundOn(v);
+    setOn(v);
+    if (v) chime(0); // подтверждение: включение — это жест, контекст просыпается
+  }, []);
+  return [on, set];
+}
+
+/** Переключатель звука колокольчиков. По умолчанию выключен. */
+function SoundToggle() {
+  const [on, set] = useSoundOn();
+  const toast = useToast();
+  return (
+    <button
+      type="button"
+      className={`icon-btn sound-btn${on ? ' on' : ''}`}
+      aria-pressed={on}
+      aria-label="Звук колокольчиков"
+      title={on ? 'Колокольчики: вкл' : 'Колокольчики: выкл'}
+      onClick={() => {
+        set(!on);
+        toast(on ? 'Колокольчики выключены' : 'Колокольчики включены');
+      }}
+    >
+      <Icon name={on ? 'music' : 'music-off'} size={20} />
+    </button>
+  );
+}
+
 /* ---------- шапка ---------- */
 
 export function Header() {
@@ -254,6 +306,7 @@ export function Header() {
                   <Icon name="gift" size={22} />
                 </Link>
               )}
+              <SoundToggle />
               <Bell />
               <Link
                 to="/profile"

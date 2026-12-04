@@ -254,7 +254,10 @@ describe('POST /api/ideas и подсказки Санте', () => {
     const r = await u.post('/ideas', { interests: ['music'], interestDetails: { music: { artist: 'Queen', format: ['vinyl'] } }, budget: 40000, limit: 5 });
     expect(r.status).toBe(200);
     expect(r.json.source).toBe('builtin');
-    expect(r.json.ideas).toHaveLength(5);
+    // добивки чужими интересами нет: только музыка (идея по ответам + идеи категории)
+    expect(r.json.ideas.length).toBeGreaterThanOrEqual(3);
+    expect(r.json.ideas.length).toBeLessThanOrEqual(5);
+    for (const i of r.json.ideas) expect(i.interest).toBe('music');
     expect(r.json.ideas[0]).toMatchObject({ title: 'Виниловая пластинка Queen', specific: true });
     const empty = await u.post('/ideas', {});
     expect(empty.status).toBe(200);
@@ -411,5 +414,36 @@ describe('синхронизация базы идей', () => {
     expect(ideaEmoji('какой-то-новый')).toBe(ideaEmoji('какой-то-новый'));
     expect(usableIdea({ id: 'x', cat: 'music', title: 'Колонка', why: '', min: 1000, max: 2000, q: '', kind: 'thing', status: 'new' })).toBe(true);
     expect(usableIdea({ id: 'x', cat: 'music', title: 'Колонка', why: '', min: 1000, max: 2000, q: '', kind: 'thing', status: 'fix' })).toBe(false);
+  });
+});
+
+describe('QA: подборка только по выбранным интересам и устойчивость базы идей', () => {
+  it('музыка и кофе: никаких роллов для мышц, налобных фонарей и струн без ответа «есть инструмент»', () => {
+    const r = suggestIdeas({ interests: ['music', 'coffee'], details: {}, budget: 15000, limit: 40 });
+    expect(r.length).toBeGreaterThan(3);
+    for (const i of r) expect(['music', 'coffee'], `${i.id} ${i.title}`).toContain(i.interest);
+    expect(r.some((i) => i.id === 'music-strings' || i.id === 'music-tuner')).toBe(false);
+    const withInstrument = suggestIdeas({ interests: ['music'], details: { music: { owned: ['instrument'] } }, budget: 15000, limit: 40 });
+    expect(withInstrument.some((i) => i.id === 'music-strings')).toBe(true);
+  });
+
+  it('ideaEmoji: id вроде constructor/__proto__ даёт строку, а не функцию', () => {
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(typeof ideaEmoji(id), id).toBe('string');
+  });
+
+  it('синхронизация переживает ord вне int32, NUL в тексте и странные id: остальные идеи импортируются', async () => {
+    const json = src([
+      ['music-speaker', 'music', 'Портативная колонка', { ord: 1e12 }],
+      ['mu-nul', 'music', 'abc\u0000def'],
+      ['constructor', 'music', 'Пластинка винил', { min: 1000, max: 9000 }],
+      ['__proto__', 'music', 'Плохой id'],
+      ['mu-ok', 'music', 'Музыкальная шкатулка'],
+    ]);
+    const t = await curatorEnv(json);
+    const r = await t.curator.post('/catalog/sync-ideas');
+    expect(r.status, r.text).toBe(200);
+    expect(r.json.skipped.invalid).toBe(1); // __proto__
+    const ideas = await t.user.post('/ideas', { interests: ['music', 'coffee', 'books'] });
+    expect(ideas.status, ideas.text).toBe(200);
   });
 });

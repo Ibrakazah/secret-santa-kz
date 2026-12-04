@@ -66,7 +66,7 @@ async function scenario(seed: number) {
     return out;
   };
   // Уведомления дарителю «{получатель} ответил(а)» — разрешённое знание дарителя (ссылка на его чат с получателем).
-  const maskGiverOwn = (s: string) => s.replace(/"title":"[^"]*ответил\(а\) ✉️"/g, '"title":"<give>"');
+  const maskGiverOwn = (s: string) => s.replace(/"title":"[^"]*ответил\(а\)"/g, '"title":"<give>"');
 
   const trace: Trace = new Map();
   for (let i = 0; i < clients.length; i++) {

@@ -15,7 +15,9 @@ async function loadInput(tx: Tx | DB, groupId: string) {
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(and(eq(memberships.groupId, groupId), eq(memberships.ghost, false)));
   const ex = await tx.select().from(exclusions).where(eq(exclusions.groupId, groupId));
+  const [g] = await tx.select({ organizerId: groups.organizerId }).from(groups).where(eq(groups.id, groupId));
   return {
+    organizer: g?.organizerId,
     members,
     participants: members.map((m) => m.userId),
     exclusions: ex.map((e) => [e.userA, e.userB] as [string, string]),
@@ -31,9 +33,10 @@ function named(result: DrawResult, members: { userId: string; name: string }[]) 
 /** Сухой прогон без записи. */
 export async function checkDraw(db: DB, groupId: string, rng: () => number) {
   const input = await loadInput(db, groupId);
-  const r = draw({ participants: input.participants, exclusions: input.exclusions, rng });
+  const r = draw({ participants: input.participants, exclusions: input.exclusions, rng, organizer: input.organizer });
   if (r.ok) return r.warning ? { ok: true as const, warning: r.warning } : { ok: true as const };
-  return { ok: false as const, reason: r.reason, blockers: named(r, input.members) };
+  // too_constrained для клиента — та же «невозможна»: «не хватает вариантов для X, уберите часть исключений».
+  return { ok: false as const, reason: r.reason === 'too_constrained' ? ('impossible' as const) : r.reason, blockers: named(r, input.members) };
 }
 
 /**
@@ -47,19 +50,23 @@ export async function runDraw(db: DB, groupId: string, rng: () => number, now: D
     if (g.status !== 'open') throw conflict('Жеребьёвка уже проведена', 'already_drawn');
 
     const input = await loadInput(tx, groupId);
-    const r = draw({ participants: input.participants, exclusions: input.exclusions, rng });
+    const r = draw({ participants: input.participants, exclusions: input.exclusions, rng, organizer: input.organizer });
     if (!r.ok) {
       if (r.reason === 'too_few') throw new HttpError(409, 'too_few_members', 'Для жеребьёвки нужно минимум 3 участника');
+      if (r.reason === 'too_constrained') {
+        // Тот же код, что у «невозможна»: клиент показывает, кому не хватает вариантов, и просит убрать исключения.
+        throw new HttpError(409, 'draw_impossible', 'Исключений так много, что пары почти предопределены: уберите часть из них', { blockers: named(r, input.members) });
+      }
       throw new HttpError(409, 'draw_impossible', 'С такими исключениями жеребьёвка невозможна', { blockers: named(r, input.members) });
     }
     const bad = validatePairs(input.participants, input.exclusions, r.pairs);
     if (bad) throw new Error(`draw produced invalid pairs: ${bad}`);
 
     await tx.insert(assignments).values(r.pairs.map((p) => ({ groupId, giverId: p.giver, receiverId: p.receiver })));
-    // Пары не должны раскрыться «сразу после жеребьёвки»: если время раскрытия уже прошло или наступит в ближайшие минуты
+    // Пары не должны раскрыться «сразу после жеребьёвки»: если время раскрытия уже прошло
     // (поздняя жеребьёвка в день вручения, ленивый автозапуск), фиксируем его как «через час» — организатор видит это в «Управлении».
     const due = effectiveRevealAt(g).getTime();
-    const pinned = due < now.getTime() + 5 * 60_000 ? new Date(now.getTime() + REVEAL_GAP_MS) : undefined;
+    const pinned = due <= now.getTime() ? new Date(now.getTime() + REVEAL_GAP_MS) : undefined;
     await tx.update(groups).set({ status: 'drawn', drawnAt: now, autoDraw: false, ...(pinned ? { revealAt: pinned } : {}) }).where(eq(groups.id, groupId));
     await onDrawn(tx, g, input.participants);
     await botsOnDrawn(tx, g, now);

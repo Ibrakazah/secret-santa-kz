@@ -104,7 +104,7 @@ export function telegramClient(token: string) {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(4000), // досылка укладывается в 6 с бюджета функции
         body: JSON.stringify({
           chat_id: chatId,
           text,

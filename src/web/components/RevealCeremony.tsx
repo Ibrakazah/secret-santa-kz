@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { haptic } from '../lib/telegram';
+import { chime, jingle } from '../lib/sound';
 import type { RevealResult } from '../../shared/api';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
@@ -112,6 +114,8 @@ export function RevealCeremony({
       const t = setTimeout(() => {
         setStage('open');
         fx.current?.fire('burst');
+        chime(0);
+        haptic('medium');
       }, CRACK_MS);
       return () => clearTimeout(t);
     }
@@ -143,6 +147,8 @@ export function RevealCeremony({
   // новая карточка: подкрутить, чтобы она была видна; своя пара — золотые искры
   useEffect(() => {
     if (stage !== 'cascade' || skipped || shown < 1) return;
+    chime(shown - 1);
+    haptic('light');
     const el = els.current[shown - 1];
     if (!el) return;
     const r = el.getBoundingClientRect();
@@ -152,7 +158,11 @@ export function RevealCeremony({
 
   // финал: большой залп и снегопад
   useEffect(() => {
-    if (stage !== 'done' || reduced) return;
+    if (stage !== 'done') return;
+    // звук и вибрация — не движение: при reduced-motion остаются (звук всё равно выключен по умолчанию)
+    jingle();
+    haptic('success');
+    if (reduced) return;
     fx.current?.fire('burst');
     const t = setTimeout(() => fx.current?.fire('snow'), 250);
     return () => clearTimeout(t);

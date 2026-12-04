@@ -125,3 +125,7 @@
 @keyframes rv-in-fade { from { opacity: 0; } }
 
 .rv-grid > .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* --- QA-правки: раскрытие: свечение конверта не даёт горизонтальную прокрутку --- */
+.rv-wait, .rv-stage { overflow-x: clip; }
+.rv-env-glow { inset: -18%; }

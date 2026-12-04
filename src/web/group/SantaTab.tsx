@@ -1,6 +1,8 @@
 import type { GroupDetail } from '../../shared/api';
 import { api } from '../lib/api';
-import { useAct, useSanta } from '../lib/hooks';
+import { useAct, useReveal, useSanta } from '../lib/hooks';
+import { Link } from 'react-router-dom';
+import { Avatar } from '../components/Avatar';
 import { Switch } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
@@ -34,6 +36,10 @@ export function SantaTab({ detail }: { detail: GroupDetail }) {
   const info = q.data;
   const state: SantaState = me.received ? 'received' : info?.santaBought ? 'bought' : 'searching';
   const c = COPY[state];
+  // после раскрытия пары уже открыты всем: показываем Санту по имени, а не «узнаете, если…»
+  const revealed = group.status === 'revealed';
+  const rv = useReveal(group.id, revealed);
+  const mySanta = revealed ? rv.data?.pairs.find((p) => p.toMe)?.giver : undefined;
   return (
     <div className="stack">
       <section className="card postcard center-text santa-card">
@@ -47,7 +53,23 @@ export function SantaTab({ detail }: { detail: GroupDetail }) {
         <h3 className="santa-state">{c.title}</h3>
         <p className="muted santa-text">{c.text}</p>
         {info?.santaGone && <p className="notice notice-warn">Ваш Санта покинул группу, но обмен продолжается.</p>}
-        <p className="muted santa-anon">Кто это — узнаете только если Санта сам захочет раскрыться.</p>
+        {revealed ? (
+          mySanta ? (
+            <div className="santa-revealed">
+              <Avatar id={mySanta.avatar} size={56} />
+              <p className="santa-anon">
+                Ваш Санта — <strong>{mySanta.name}</strong>
+              </p>
+              <Link className="btn btn-gold btn-sm" to={`/g/${group.id}/reveal`}>
+                Сказать спасибо
+              </Link>
+            </div>
+          ) : (
+            <p className="muted santa-anon">Пары открыты — загляните во вкладку «Раскрытие».</p>
+          )
+        ) : (
+          <p className="muted santa-anon">Кто это — узнаете в момент раскрытия, который назначил организатор.</p>
+        )}
         <Switch
           checked={me.received}
           onChange={(v) => received.mutate(v)}

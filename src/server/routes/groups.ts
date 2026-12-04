@@ -255,6 +255,14 @@ groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
     const existing = await tx.select().from(memberships).where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
     if (existing.length) return g.id; // идемпотентно
     if (g.status !== 'open') throw conflict('Жеребьёвка уже прошла — вступить нельзя', 'already_drawn');
+    // Демо-аккаунты общие (при AUTH_MODE=mock в них входит кто угодно), поэтому демо и настоящие люди в одной группе
+    // не смешиваются: иначе посторонний под демо-входом увидел бы получателя-человека, его вишлист и чат.
+    const [org] = await tx.select({ isDemo: users.isDemo }).from(users).where(eq(users.id, g.organizerId));
+    if (!!org?.isDemo !== c.get('user').isDemo) {
+      throw forbidden(c.get('user').isDemo
+        ? 'Демо-аккаунт может вступать только в демо-группы. Войдите под своим именем'
+        : 'Это демо-группа: в неё входят только демо-аккаунты');
+    }
     await tx.insert(memberships).values({ groupId: g.id, userId });
     return g.id;
   });

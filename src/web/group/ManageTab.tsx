@@ -11,6 +11,7 @@ import { Ring, Spinner, Switch } from '../components/Ui';
 import { Icon } from '../components/Icon';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
+import { startDrawShuffle } from '../components/DrawShuffle';
 
 type Blockers = { userId: string; name: string }[];
 
@@ -284,7 +285,11 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
     errors: { already_drawn: 'Жеребьёвка уже прошла' },
     onSuccess: () => {
       setConfirm(false);
-      toast('Жеребьёвка прошла! Участники получили уведомления');
+      // тасовка конвертов поверх экрана, тост — после неё (слой живёт в оболочке и переживает перерисовку вкладки)
+      startDrawShuffle(
+        detail.members.filter((m) => !m.gone).map((m) => m.avatar),
+        () => toast('Пары готовы — откройте «Кому я дарю»'),
+      );
     },
     onError: (e) => {
       setConfirm(false);

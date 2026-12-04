@@ -183,3 +183,18 @@ describe('DNS-rebinding: проверка адреса при соединени
     expect(await safeFetchHtml('https://example.com/')).toContain('Example Domain');
   });
 });
+
+describe('прокси картинок: тип по сигнатуре', () => {
+  it('png/jpeg/gif/webp/avif узнаются по байтам (фото Alser приходят как binary/octet-stream); svg и html — нет', async () => {
+    const { sniffImage } = await import('../src/server/routes/unfurl');
+    const pad = (...b: number[]) => Uint8Array.from([...b, ...new Array(16).fill(0)]);
+    expect(sniffImage(pad(0x89, 0x50, 0x4e, 0x47))).toBe('image/png');
+    expect(sniffImage(pad(0xff, 0xd8, 0xff, 0xe0))).toBe('image/jpeg');
+    expect(sniffImage(pad(0x47, 0x49, 0x46, 0x38, 0x39, 0x61))).toBe('image/gif');
+    expect(sniffImage(Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0, 0]))).toBe('image/webp');
+    expect(sniffImage(Uint8Array.from([0, 0, 0, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0]))).toBe('image/avif');
+    expect(sniffImage(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'))).toBeNull();
+    expect(sniffImage(new TextEncoder().encode('<!doctype html><html></html>'))).toBeNull();
+    expect(sniffImage(new Uint8Array(3))).toBeNull();
+  });
+});

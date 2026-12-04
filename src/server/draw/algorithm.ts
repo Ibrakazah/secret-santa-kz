@@ -6,11 +6,125 @@ export type DrawInput = {
   participants: string[];
   exclusions: [string, string][];
   rng: () => number; // [0, 1)
+  /** Организатор: он один задаёт и видит исключения и знает своего получателя — по нему проверяем «не предопределены ли пары». */
+  organizer?: string;
 };
 
 export type DrawResult =
   | { ok: true; pairs: { giver: string; receiver: string }[]; warning?: 'small_group' }
-  | { ok: false; reason: 'too_few' | 'impossible'; blockers: string[] };
+  | { ok: false; reason: 'too_few' | 'impossible' | 'too_constrained'; blockers: string[] };
+
+/**
+ * Сколько разных получателей должно оставаться у каждого дарителя (с учётом ВСЕХ исключений, а не только его собственных).
+ * Иначе организатор, который один видит и задаёт исключения, может подобрать их так, что пары предопределены,
+ * и узнать их до раскрытия. n = 3 — отдельный случай (warning: 'small_group'): там вариантов меньше по определению.
+ * Порог 2, а не больше: «не дарить трём своим родственникам» в группе из 6 — обычная просьба, её не запрещаем.
+ */
+export const minChoices = (n: number) => (n <= 3 ? 1 : 2);
+
+/**
+ * Для каждого дарителя — число получателей, с которыми существует хоть одна допустимая жеребьёвка.
+ * matchR — любое совершенное паросочетание (получатель → даритель). Ребро u → r (r не текущий получатель u)
+ * входит в какое-то совершенное паросочетание тогда и только тогда, когда u и даритель r лежат в одной
+ * компоненте сильной связности орграфа «u → v, если u может дарить текущему получателю v» (чередующийся цикл).
+ */
+export function choicesPerGiver(adj: number[][], matchR: number[]): number[] {
+  const comp = sccOfGivers(adj, matchR);
+  return adj.map((rs, u) => rs.filter((r) => matchR[r] === u || comp[matchR[r]] === comp[u]).length);
+}
+
+/** Компоненты сильной связности орграфа дарителей «u → v, если u может дарить текущему получателю v». */
+function sccOfGivers(adj: number[][], matchR: number[]): number[] {
+  const n = adj.length;
+  const giverOf = matchR; // получатель r сейчас у дарителя giverOf[r]
+  // Тарьян итеративно: группы до сотен человек, но без риска переполнить стек.
+  const index = new Array<number>(n).fill(-1);
+  const low = new Array<number>(n).fill(0);
+  const onStack = new Array<boolean>(n).fill(false);
+  const comp = new Array<number>(n).fill(-1);
+  const stack: number[] = [];
+  let counter = 0;
+  let comps = 0;
+  const succ = (u: number) => adj[u].map((r) => giverOf[r]);
+  for (let s = 0; s < n; s++) {
+    if (index[s] !== -1) continue;
+    const work: { u: number; next: number[]; i: number }[] = [{ u: s, next: succ(s), i: 0 }];
+    index[s] = low[s] = counter++;
+    stack.push(s);
+    onStack[s] = true;
+    while (work.length) {
+      const top = work[work.length - 1];
+      if (top.i < top.next.length) {
+        const v = top.next[top.i++];
+        if (index[v] === -1) {
+          index[v] = low[v] = counter++;
+          stack.push(v);
+          onStack[v] = true;
+          work.push({ u: v, next: succ(v), i: 0 });
+        } else if (onStack[v]) low[top.u] = Math.min(low[top.u], index[v]);
+        continue;
+      }
+      work.pop();
+      if (work.length) low[work[work.length - 1].u] = Math.min(low[work[work.length - 1].u], low[top.u]);
+      if (low[top.u] === index[top.u]) {
+        let w: number;
+        do {
+          w = stack.pop()!;
+          onStack[w] = false;
+          comp[w] = comps;
+        } while (w !== top.u);
+        comps++;
+      }
+    }
+  }
+  return comp;
+}
+
+/**
+ * Паросочетание, где u дарит r (ребро u → r допустимо в какой-то жеребьёвке): сдвиг по чередующемуся пути
+ * от прежнего дарителя r до u. Возвращает null, если такой жеребьёвки нет.
+ */
+function forceEdge(adj: number[][], matchR: number[], u: number, r: number): number[] | null {
+  const n = adj.length;
+  if (matchR[r] === u) return matchR.slice();
+  const matchG = new Array<number>(n);
+  matchR.forEach((g, rr) => (matchG[g] = rr));
+  const start = matchR[r];
+  const prev = new Array<number>(n).fill(-2);
+  prev[start] = -1;
+  const queue = [start];
+  while (queue.length && prev[u] === -2) {
+    const x = queue.shift()!;
+    for (const rr of adj[x]) {
+      const w = matchR[rr];
+      if (rr === r || prev[w] !== -2) continue;
+      prev[w] = x;
+      queue.push(w);
+    }
+  }
+  if (prev[u] === -2) return null;
+  const out = matchR.slice();
+  // путь start → … → u: каждый берёт получателя следующего, u берёт r
+  for (let w = u; prev[w] !== -1; w = prev[w]) out[matchG[w]] = prev[w];
+  out[r] = u;
+  return out;
+}
+
+/**
+ * Узнаёт ли организатор ВСЕ пары по своим исключениям и своему получателю: для какого-то его варианта
+ * у каждого остального дарителя остаётся ровно один получатель. Возвращает индексы таких «прозрачных» дарителей или [].
+ */
+function organizerSeesAll(adj: number[][], matchR: number[], o: number): number[] {
+  const n = adj.length;
+  for (const r of adj[o]) {
+    const forced = forceEdge(adj, matchR, o, r);
+    if (!forced) continue;
+    const fixedAdj = adj.map((rs, i) => (i === o ? [r] : rs));
+    const ch = choicesPerGiver(fixedAdj, forced);
+    if (ch.every((c, i) => i === o || c <= 1)) return Array.from({ length: n }, (_, i) => i).filter((i) => i !== o);
+  }
+  return [];
+}
 
 function shuffle<T>(arr: T[], rng: () => number): T[] {
   const a = arr.slice();
@@ -25,7 +139,7 @@ export function exclusionKey(a: string, b: string) {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-export function draw({ participants, exclusions, rng }: DrawInput): DrawResult {
+export function draw({ participants, exclusions, rng, organizer }: DrawInput): DrawResult {
   const people = Array.from(new Set(participants));
   const n = people.length;
   if (n < 3) return { ok: false, reason: 'too_few', blockers: [] };
@@ -65,6 +179,19 @@ export function draw({ participants, exclusions, rng }: DrawInput): DrawResult {
         if (v && matchR[r] !== -1) S.add(matchR[r]);
       });
       return { ok: false, reason: 'impossible', blockers: [...S].map((i) => people[i]) };
+    }
+  }
+
+  // Хватает ли свободы выбора: иначе исключения фактически назначают пары, и организатор знает их заранее.
+  if (n > 3) {
+    const need = minChoices(n);
+    const choices = choicesPerGiver(adj, matchR);
+    const tight = people.filter((_, i) => choices[i] < need);
+    if (tight.length) return { ok: false, reason: 'too_constrained', blockers: tight };
+    const o = organizer === undefined ? undefined : idx.get(organizer);
+    if (o !== undefined) {
+      const seen = organizerSeesAll(adj, matchR, o);
+      if (seen.length) return { ok: false, reason: 'too_constrained', blockers: seen.map((i) => people[i]) };
     }
   }
 

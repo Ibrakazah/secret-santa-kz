@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UnfurlResult, WishItem, Wishlist } from '../../shared/api';
 import { parseShareText } from '../../shared/share';
-import { api } from '../lib/api';
+import { api, errMsg } from '../lib/api';
+import { createSerialSaver } from '../lib/serialSaver';
 import { useAct, useWishlist } from '../lib/hooks';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { Illu, IlluWishlist } from '../components/Illustrations';
@@ -280,42 +281,53 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
   );
 }
 
+type MetaVals = { dontGift: string; sizes: string };
+const sameMeta = (a: MetaVals, b: MetaVals) => a.dontGift === b.dontGift && a.sizes === b.sizes;
+
 function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
   const [dontGift, setDontGift] = useState(data.dontGift);
   const [sizes, setSizes] = useState(data.sizes);
-  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const saved = useRef({ dontGift: data.dontGift, sizes: data.sizes });
-  const latest = useRef({ dontGift, sizes });
-  latest.current = { dontGift, sizes };
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const alive = useRef(true);
   const qc = useQueryClient();
-  const put = (v: { dontGift: string; sizes: string }) => api<Wishlist>(`/groups/${groupId}/wishlist/meta`, { method: 'PUT', body: v });
-  const save = useAct(put, {
+  const toast = useToast();
+  // Один PUT за раз; «сохранено» — только по ответу сервера. Правка, сделанная во время
+  // медленного запроса, досылается после него, а не теряется (см. lib/serialSaver).
+  const saver = useRef<ReturnType<typeof createSerialSaver<MetaVals, Wishlist>>>(null);
+  saver.current ??= createSerialSaver<MetaVals, Wishlist>({
+    initial: { dontGift: data.dontGift, sizes: data.sizes },
+    same: sameMeta,
+    send: (v) => api<Wishlist>(`/groups/${groupId}/wishlist/meta`, { method: 'PUT', body: v }),
     // кладём ответ в кэш, чтобы при возврате на вкладку поля не откатились к старому снимку
-    onSuccess: (r) => {
-      qc.setQueryData(['wishlist', groupId], r);
-      setState('saved');
-    },
-    onError: () => setState('idle'),
+    onSaved: (r) => qc.setQueryData(['wishlist', groupId], r),
   });
+  saver.current.set({ dontGift, sizes });
+
+  const flush = async () => {
+    const sv = saver.current!;
+    if (!sv.dirty()) return;
+    if (alive.current) setState('saving');
+    const res = await sv.flush().catch(() => 'error' as const);
+    if (!alive.current || res === 'busy') return;
+    if (res === 'error') {
+      setState('error');
+      toast(errMsg(sv.lastError), 'error');
+    } else if (!sv.dirty()) setState('saved');
+  };
 
   // ушли с вкладки до конца паузы — сохраняем сразу, а не теряем ввод
-  useEffect(
-    () => () => {
-      const v = latest.current;
-      if (v.dontGift !== saved.current.dontGift || v.sizes !== saved.current.sizes) {
-        void put(v).then((r) => qc.setQueryData(['wishlist', groupId], r)).catch(() => {});
-      }
-    },
-    [], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      void flush();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (dontGift === saved.current.dontGift && sizes === saved.current.sizes) return;
+    if (!saver.current!.dirty()) return;
     setState('saving');
-    const t = setTimeout(() => {
-      saved.current = { dontGift, sizes };
-      save.mutate({ dontGift, sizes });
-    }, 800);
+    const t = setTimeout(() => void flush(), 800);
     return () => clearTimeout(t);
   }, [dontGift, sizes]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -324,7 +336,11 @@ function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
       <div className="card-head">
         <h2>О чём важно знать</h2>
         <span className="save-state" aria-live="polite">
-          {state === 'saving' ? 'Сохраняем…' : state === 'saved' ? '✓ Сохранено' : ''}
+          {state === 'saving' ? 'Сохраняем…' : state === 'saved' ? '✓ Сохранено' : state === 'error' ? (
+            <button type="button" className="save-retry" onClick={() => void flush()}>
+              Не сохранено. Повторить
+            </button>
+          ) : ''}
         </span>
       </div>
       <label className="field">
@@ -359,7 +375,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
   const cta = (
         <section className={`quiz-cta ${empty ? 'big' : ''}`}>
           <div className="quiz-cta-art" aria-hidden="true">
-            <Illu name="santa-silhouette" size={96} />
+            <Illu name="santa-silhouette" size={empty ? 66 : 54} />
           </div>
           <div className="quiz-cta-text">
             <strong>{empty ? 'Не знаете, что попросить?' : 'Добавить ещё идей?'}</strong>

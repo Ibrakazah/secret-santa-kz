@@ -45,13 +45,16 @@ export function GroupCard({ group: g, index }: { group: GroupSummary; index: num
       </span>
       <span className="hm-body">
         <span className="hm-title">
-          <h3>{g.name}</h3>
-          {g.isOrganizer && (
-            <span className="hm-crown" title="Вы организатор">
-              <Icon name="crown" size={16} />
-              <span className="sr-only">Вы организатор</span>
-            </span>
-          )}
+          {/* корона — внутри заголовка, чтобы на длинном переносе стояла сразу после текста */}
+          <h3>
+            {g.name}
+            {g.isOrganizer && (
+              <span className="hm-crown" title="Вы организатор">
+                <Icon name="crown" size={16} />
+                <span className="sr-only">Вы организатор</span>
+              </span>
+            )}
+          </h3>
         </span>
         <span className="hm-meta">
           <span>
@@ -63,7 +66,7 @@ export function GroupCard({ group: g, index }: { group: GroupSummary; index: num
         <span className="hm-next">{nextStep(g)}</span>
         <StatusChip status={g.status} />
       </span>
-      <Countdown date={g.exchangeDate} />
+      {g.status === 'revealed' ? <span className="hm-count done">Пары открыты</span> : <Countdown date={g.exchangeDate} />}
     </Link>
   );
 }

@@ -14,7 +14,10 @@ export type SourceIdea = {
 };
 export type ParsedSource = { rev: number | null; ideas: SourceIdea[]; invalid: number; cats: string[] };
 
-const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// NUL в тексте Postgres не принимает — вырезаем (одна плохая строка не должна ронять всю синхронизацию)
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\u0000/g, '').trim().slice(0, max) : '');
+const ID_RE = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
+const ORD_MAX = 1_000_000_000;
 const price = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100_000_000 ? Math.round(v) : null);
 
 /** Формат источника: { rev, data: { cats: [{id, data}], ideas: [{id, data: {cat,title,why,min,max,q,kind,status,note,ord}}], products } }. */
@@ -28,7 +31,7 @@ export function parseIdeasSource(json: unknown): ParsedSource {
     const id = str(row?.id, 80);
     const d = row?.data ?? {};
     const title = str(d.title, 160);
-    if (!id || !title || seen.has(id)) {
+    if (!id || !ID_RE.test(id) || !title || seen.has(id)) {
       invalid++;
       continue;
     }
@@ -39,7 +42,7 @@ export function parseIdeasSource(json: unknown): ParsedSource {
     ideas.push({
       id, cat: str(d.cat, 40).toLowerCase() || 'other', title, why: str(d.why, 300), min, max, q: str(d.q, 120) || title,
       kind: d.kind === 'experience' ? 'experience' : 'thing', status: str(d.status, 20).toLowerCase() || 'new',
-      ord: Number.isFinite(d.ord) ? Math.trunc(d.ord) : 0,
+      ord: typeof d.ord === 'number' && Number.isFinite(d.ord) ? Math.max(-ORD_MAX, Math.min(ORD_MAX, Math.trunc(d.ord))) : 0,
     });
   }
   const cats = (Array.isArray(data.cats) ? data.cats : []).map((c: any) => str(c?.id, 40).toLowerCase()).filter(Boolean);
@@ -74,7 +77,7 @@ const BUILTIN_EMOJI = new Map(CATEGORIES.flatMap((c) => c.gifts.map((g) => [g.id
 export function ideaEmoji(id: string): string {
   const b = BUILTIN_EMOJI.get(id);
   if (b) return b.emoji;
-  if (ICONS[id]) return ICONS[id];
+  if (Object.hasOwn(ICONS, id) && typeof ICONS[id] === 'string') return ICONS[id];
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return FALLBACK[h % FALLBACK.length];

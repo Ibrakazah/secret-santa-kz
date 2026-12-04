@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../../shared/gifts';
+import { CategoryGlyph } from './GiftCard';
 import { ANSWER_MAX, interestQuestions, type AnswerValue, type InterestAnswers, type InterestDetails, type InterestQuestion } from '../../shared/quiz';
 
 const CAT = new Map(CATEGORIES.map((c) => [c.id, c] as const));
@@ -104,7 +105,7 @@ export function InterestDetailsForm({ interests, details, onChange, openId, onOp
         return (
           <section key={id} className={`gq-block ${open ? 'open' : ''}`} style={{ ['--tint' as string]: c?.tint ?? 'var(--cran)' }}>
             <button type="button" className="gq-head" aria-expanded={open} onClick={() => onOpen(open ? null : id)}>
-              <span className="gq-emoji" aria-hidden="true">{c?.emoji ?? '🎁'}</span>
+              <span className="gq-emoji" aria-hidden="true"><CategoryGlyph id={id} title={c?.title ?? id} size={28} /></span>
               <span className="gq-head-text">
                 <strong>{headingOf(id)}</strong>
                 <small>{c?.title}{n ? ` · отвечено: ${n}` : ' · можно пропустить'}</small>
@@ -141,7 +142,7 @@ export function RecipientTags({ details }: { details: InterestDetails }) {
         const c = CAT.get(b.id);
         return (
           <div key={b.id} className="gtags-block" style={{ ['--tint' as string]: c?.tint ?? 'var(--cran)' }}>
-            <h3><span aria-hidden="true">{c?.emoji} </span>{c?.title ?? b.id}</h3>
+            <h3 className="gtags-title"><CategoryGlyph id={b.id} title={c?.title ?? b.id} size={18} />{c?.title ?? b.id}</h3>
             {b.rows.map(({ q, tags }) => (
               <div key={q.id} className="gtags-row">
                 <small>{q.label}</small>

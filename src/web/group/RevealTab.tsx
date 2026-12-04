@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { chime } from '../lib/sound';
 import { useQueryClient } from '@tanstack/react-query';
 import type { GroupDetail, RevealResult } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
@@ -8,6 +9,7 @@ import { ErrorBox, Spinner } from '../components/Ui';
 import { ConfirmSheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { RevealCountdown } from '../components/RevealEnvelope';
+import { RevealCeremony } from '../components/RevealCeremony';
 import { Avatar } from '../components/Avatar';
 import { Confetti } from '../components/Confetti';
 import { Icon } from '../components/Icon';
@@ -85,14 +87,6 @@ const SEAL_CLIP = `polygon(${Array.from({ length: 28 }, (_, i) => {
   return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`;
 }).join(',')})`;
 
-const dayMonth = (iso: string, tz?: string) => {
-  try {
-    return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: tz });
-  } catch {
-    return iso;
-  }
-};
-
 /** До раскрытия: запечатанное письмо и живой отсчёт. Когда время вышло, печать дрожит, пока сервер подтверждает раскрытие. */
 function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: number; shaking: boolean }) {
   const { group, me } = detail;
@@ -115,10 +109,7 @@ function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: n
         </div>
         <h2>{shaking ? 'Печать трескается…' : 'Конверт запечатан'}</h2>
         {shaking ? <p className="lead">Секунду, открываем конверт для всех.</p> : <RevealCountdown seconds={seconds} />}
-        <p className="rv-when">
-          <b>{dayMonth(group.revealAt, group.tz)}</b> узнаем, кто кому дарил
-          <small>{dateTimeRu(group.revealAt, group.tz)}, все пары откроются одновременно</small>
-        </p>
+        <p className="rv-when">Все пары откроются одновременно {dateTimeRu(group.revealAt, group.tz)}</p>
       </section>
       <p className="hint-dark">До этого момента никто, даже организатор, не знает, кто кому дарит. Свою пару вы видите во вкладке «Кому я дарю».</p>
       {me.isOrganizer && (
@@ -268,18 +259,20 @@ function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
   );
 }
 
-function Revealed({ groupId, startClosed }: { groupId: string; startClosed: boolean }) {
+/** play — сыграть церемонию (конверт открывается, пары раскрываются каскадом); иначе сразу открытые карточки. */
+function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
   const q = useReveal(groupId, true);
   const { data: user } = useMe();
   const me: RevealMe = user ? { name: user.name, avatar: user.avatar } : null;
   const [opened, setOpened] = useState<Set<number> | null>(null);
   const [burst, setBurst] = useState(0);
+  const [ceremony, setCeremony] = useState(play ? 1 : 0); // >0 — идёт церемония (число — номер повтора)
   const total = q.data?.pairs.length ?? 0;
 
-  // первый показ данных: открыто всё, если церемонию уже видели; иначе все карточки лежат оборотом
+  // первый показ данных: карточки открыты (церемония показывает пары сама)
   useEffect(() => {
-    if (q.data && opened === null) setOpened(startClosed ? new Set() : new Set(q.data.pairs.map((_, i) => i)));
-  }, [q.data, opened, startClosed]);
+    if (q.data && opened === null) setOpened(new Set(q.data.pairs.map((_, i) => i)));
+  }, [q.data, opened]);
 
   const change = (next: Set<number>) => {
     if (next.size > 0) markSeen(groupId);
@@ -298,6 +291,27 @@ function Revealed({ groupId, startClosed }: { groupId: string; startClosed: bool
     );
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
   const pairs = q.data.pairs;
+  if (ceremony > 0) {
+    const mine = pairs.some((p) => p.toMe);
+    return (
+      <div className="stack">
+        <RevealCeremony
+          key={ceremony}
+          pairs={pairs}
+          me={me}
+          thanks={<ThanksForm groupId={groupId} pairs={pairs} />}
+          canThank={mine}
+          onStart={() => markSeen(groupId)}
+          onThankClick={() => document.getElementById('rv-thanks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+        />
+        <div className="rv-actions">
+          <button className="rv-replay" onClick={() => setCeremony(0)}>
+            Показать карточками и хороводом
+          </button>
+        </div>
+      </div>
+    );
+  }
   const open = opened ?? new Set<number>();
   const allOpen = total > 0 && open.size === total;
   const mineIdx = pairs.findIndex((p) => p.toMe);
@@ -319,11 +333,9 @@ function Revealed({ groupId, startClosed }: { groupId: string; startClosed: bool
               Открыть все
             </button>
           )}
-          {open.size > 0 && (
-            <button className="rv-replay" onClick={() => setOpened(new Set())}>
-              Показать раскрытие ещё раз
-            </button>
-          )}
+          <button className="rv-replay" onClick={() => setCeremony((n) => n + 1)}>
+            Показать раскрытие ещё раз
+          </button>
         </div>
       </section>
       {total === 0 ? (
@@ -342,7 +354,10 @@ function Revealed({ groupId, startClosed }: { groupId: string; startClosed: bool
               onFlip={() => {
                 const n = new Set(open);
                 if (n.has(i)) n.delete(i);
-                else n.add(i);
+                else {
+                  n.add(i);
+                  chime(i);
+                }
                 change(n);
               }}
             />
@@ -367,15 +382,17 @@ export function RevealTab({ detail }: { detail: GroupDetail }) {
   useEffect(() => {
     if (st.data) offset.current = Date.parse(st.data.serverNow) - st.dataUpdatedAt;
   }, [st.data, st.dataUpdatedAt]);
+  const revealed = !!st.data?.revealed;
   const [now, setNow] = useState(() => Date.now());
+  // часы нужны только для отсчёта: после раскрытия не перерисовываем всю цепочку 4 раза в секунду
   useEffect(() => {
+    if (revealed) return;
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
-  }, []);
+  }, [revealed]);
 
   const target = st.data ? Date.parse(st.data.revealAt) : 0;
   const seconds = st.data ? Math.max(0, Math.ceil((target - (now + offset.current)) / 1000)) : 0;
-  const revealed = !!st.data?.revealed;
   const due = !!st.data && !revealed && seconds <= 0;
 
   // время вышло, а сервер ещё не подтвердил — спрашиваем чаще
@@ -404,5 +421,5 @@ export function RevealTab({ detail }: { detail: GroupDetail }) {
     if (st.isError && !st.data) return <ErrorBox error={st.error} onRetry={() => void refetch()} />;
     return <Waiting detail={detail} seconds={seconds} shaking={due} />;
   }
-  return <Revealed groupId={id} startClosed={!!decided.current} />;
+  return <Revealed groupId={id} play={!!decided.current} />;
 }

@@ -376,6 +376,18 @@ export function titleFromUrl(raw: string): string | null {
   return humanizeSlug(best.split(' ')).slice(0, 120);
 }
 
+/** Тип растровой картинки по первым байтам (png, jpeg, gif, webp, avif); null — не картинка или не поддерживается. */
+export function sniffImage(b: Uint8Array): string | null {
+  const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
+  if (b.length < 12) return null;
+  if (at(0, 0x89, 0x50, 0x4e, 0x47)) return 'image/png';
+  if (at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (at(0, 0x47, 0x49, 0x46, 0x38)) return 'image/gif';
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+  if (at(4, 0x66, 0x74, 0x79, 0x70) && (at(8, 0x61, 0x76, 0x69, 0x66) || at(8, 0x61, 0x76, 0x69, 0x73))) return 'image/avif';
+  return null;
+}
+
 // Прокси картинок вишлиста: браузер Санты не ходит на чужой сервер напрямую,
 // иначе владелец картинки (например, сам получатель) увидел бы IP и время просмотра — то есть Санту.
 unfurlRoutes.get('/img', requireAuth, async (c) => {
@@ -386,9 +398,10 @@ unfurlRoutes.get('/img', requireAuth, async (c) => {
   await rateLimit(db, `img:${c.get('user').id}`, 300, 3600, now());
   try {
     const { body, contentType } = await safeFetch(parsed.data.url, { accept: 'image/*', maxBytes: 2_000_000 });
-    const type = contentType.split(';')[0].trim().toLowerCase();
-    // svg не отдаём: в нём может быть скрипт
-    if (!/^image\/(png|jpe?g|gif|webp|avif)$/.test(type)) throw new Error('type');
+    // Тип определяем по сигнатуре файла, а не по заголовку магазина: часть магазинов (Alser) отдаёт фото как binary/octet-stream.
+    // svg и всё, что не растровая картинка, не отдаём: в svg может быть скрипт.
+    const type = sniffImage(body);
+    if (!type || /^(text|application\/(json|xml|javascript))/i.test(contentType.trim())) throw new Error('type');
     return new Response(body, {
       headers: {
         'Content-Type': type,

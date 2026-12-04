@@ -1,0 +1,62 @@
+/* ---------- распаковка получателя («Кому я дарю», первое открытие) ---------- */
+.gu-card { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow: hidden; }
+.gu-card h2 { margin: 0; }
+.gu-card .muted { margin: 0; max-width: 34ch; }
+.gu-stage { position: relative; width: min(240px, 70vw); aspect-ratio: 1; margin: 4px auto 0; }
+.gu-box { width: 100%; height: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gu-art { width: 100%; height: 100%; overflow: visible; display: block; }
+.gu-cta { max-width: 320px; }
+
+/* ожидание: коробка чуть покачивается, приглашая развязать бант */
+.gu-card:not(.gu-opening) .gu-art { animation: gu-wiggle 3.2s ease-in-out 1s infinite; transform-origin: 50% 92%; }
+.gu-box:hover .gu-bow { transform: scale(1.06); }
+
+.gu-art .gu-bow, .gu-art .gu-ribbon, .gu-art .gu-lid { transform-box: fill-box; transform-origin: 50% 50%; transition: transform var(--d-base, .2s) ease; }
+.gu-art .gu-ribbon-h { transform-origin: 50% 50%; }
+.gu-art .gu-lid { transform-origin: 30% 100%; }
+
+/* 1. бант раскручивается и исчезает — 300 мс */
+.gu-opening .gu-bow { animation: gu-bow-off 300ms ease-in forwards; }
+/* 2. лента расходится от центра — 250 мс */
+.gu-opening .gu-ribbon-h { animation: gu-ribbon-x 250ms ease-in 250ms forwards; }
+.gu-opening .gu-ribbon-v { animation: gu-ribbon-y 250ms ease-in 250ms forwards; }
+/* 3. крышка подлетает — 450 мс, пружина */
+.gu-opening .gu-lid { animation: gu-lid-off 450ms var(--ease-spring) 450ms forwards; }
+/* 4. получатель поднимается из коробки — 500 мс */
+.gu-rise {
+  position: absolute; left: 50%; top: 18%; width: max-content; max-width: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  translate: -50% 0; opacity: 0; transform: translateY(40px) scale(.6);
+  animation: gu-rise 500ms var(--ease-spring) 800ms forwards;
+}
+.gu-rise .avatar { border-radius: 50%; box-shadow: 0 0 0 4px var(--gold), 0 8px 24px rgba(0,0,0,.25); background: var(--paper, #fffaf0); }
+.gu-rise strong { padding: 4px 12px; border-radius: 999px; background: var(--paper, #fffaf0); color: var(--ink); font-size: 1.05rem; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.18); overflow-wrap: anywhere; }
+.gu-opening .gu-body { animation: gu-sink 400ms ease-in 1500ms forwards; }
+
+/* после распаковки обычная карточка проявляется мягко */
+.gu-after { animation: gu-fade 240ms ease-out both; }
+
+.gu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+
+@keyframes gu-wiggle {
+  0%, 70%, 100% { transform: rotate(0); }
+  76% { transform: rotate(-3deg); }
+  82% { transform: rotate(3deg); }
+  88% { transform: rotate(-2deg); }
+  94% { transform: rotate(1deg); }
+}
+@keyframes gu-bow-off { to { transform: rotate(220deg) scale(0); opacity: 0; } }
+@keyframes gu-ribbon-x { to { transform: scaleX(0); } }
+@keyframes gu-ribbon-y { to { transform: scaleY(0); } }
+@keyframes gu-lid-off {
+  70% { transform: translateY(-120px) rotate(-18deg); opacity: 1; }
+  100% { transform: translateY(-150px) rotate(-24deg); opacity: 0; }
+}
+@keyframes gu-rise { to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes gu-sink { to { opacity: .35; } }
+@keyframes gu-fade { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-card .gu-art, .gu-art .gu-bow, .gu-art .gu-ribbon, .gu-art .gu-lid { animation: none !important; transition: none !important; }
+  .gu-after { animation: gu-fade 120ms linear both !important; animation-duration: 120ms !important; }
+}

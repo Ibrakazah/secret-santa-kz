@@ -6,24 +6,23 @@ import { GiftPlaceholder } from './GiftIcon';
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
 /**
- * Фото товара. Порядок: через наш прокси /api/img (чужой магазин не видит IP Санты) → при ошибке для карточек каталога
- * (адреса из проверенного куратором каталога, не из вишлиста) пробуем напрямую без Referer → красивая заглушка со значком по названию.
- * Пока грузится — мерцающий скелетон. Почему не грузилось: часть магазинов отдаёт картинки с неверным Content-Type
- * (Alser: binary/octet-stream), а наш прокси такие отбрасывает; браузер же такой файл спокойно показывает.
+ * Фото товара: только через наш прокси /api/img (чужой магазин не видит IP Санты; CSP сайта запрещает чужие img-src, прямой путь
+ * не работал бы на проде). Прокси определяет тип по сигнатуре файла, поэтому фото Alser/Halyk (binary/octet-stream) тоже грузятся.
+ * Не загрузилось — красивая заглушка со значком по названию. Пока грузится — мерцающий скелетон.
  */
-export function GiftPhoto({ url, title, category, direct = false, className = '' }: {
+export function GiftPhoto({ url, title, category, className = '' }: {
   url: string | null;
   title: string;
   category?: string | null;
-  /** разрешить запасной путь напрямую (только для каталога) */
+  /** устарело: прямого пути нет (CSP), параметр ничего не делает */
   direct?: boolean;
   className?: string;
 }) {
-  return <PhotoInner key={url ?? ''} url={url} title={title} category={category} direct={direct} className={className} />;
+  return <PhotoInner key={url ?? ''} url={url} title={title} category={category} className={className} />;
 }
 
-function PhotoInner({ url, title, category, direct, className }: { url: string | null; title: string; category?: string | null; direct: boolean; className: string }) {
-  const [stage, setStage] = useState<'proxy' | 'direct' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
+function PhotoInner({ url, title, category, className }: { url: string | null; title: string; category?: string | null; className: string }) {
+  const [stage, setStage] = useState<'proxy' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
   const [loaded, setLoaded] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   // картинка могла загрузиться из кеша до того, как React повесил onLoad
@@ -32,7 +31,7 @@ function PhotoInner({ url, title, category, direct, className }: { url: string |
     if (el?.complete && el.naturalWidth > 0) setLoaded(true);
   }, [stage]);
   if (stage === 'failed' || !url) return <div className={`gphoto ${className}`}><GiftPlaceholder title={title} category={category} /></div>;
-  const src = stage === 'proxy' ? `/api/img?u=${encodeURIComponent(url)}` : url;
+  const src = `/api/img?u=${encodeURIComponent(url)}`;
   return (
     <div className={`gphoto ${loaded ? 'is-loaded' : 'is-loading'} ${className}`}>
       {!loaded && <span className="gphoto-skel shimmer" aria-hidden="true" />}
@@ -45,7 +44,7 @@ function PhotoInner({ url, title, category, direct, className }: { url: string |
         decoding="async"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
-        onError={() => setStage(stage === 'proxy' && direct ? 'direct' : 'failed')}
+        onError={() => setStage('failed')}
       />
     </div>
   );

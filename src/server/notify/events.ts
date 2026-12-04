@@ -1,6 +1,6 @@
 // События → строки notifications (outbox) в переданной транзакции.
 // Получателю НИКОГДА не пишем имя Санты (инвариант №7).
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DBorTx, DB } from '../db/index.js';
 import { notifications, users } from '../db/schema.js';
 import { botIdsAmong } from '../bots/store.js';
@@ -30,7 +30,7 @@ export async function onDrawn(tx: DBorTx, g: { id: string; name: string }, membe
       userId,
       groupId: g.id,
       kind: 'drawn',
-      title: 'Жеребьёвка прошла 🎲',
+      title: 'Жеребьёвка прошла',
       body: `В группе «${g.name}» определились пары — посмотрите, кому вы дарите подарок.`,
       link: `/g/${g.id}/give`,
       // жеребьёвку можно отменить и провести заново — тогда снова нужно уведомить
@@ -72,7 +72,7 @@ export async function onMessage(
       userId: a.receiverId,
       groupId: g.id,
       kind: 'message',
-      title: 'Тайный Санта написал вам ✉️',
+      title: 'Тайный Санта написал вам',
       body: `Новое сообщение от вашего Тайного Санты в группе «${g.name}».`,
       link: `/g/${g.id}/chat?side=santa`,
       dedupeKey: key,
@@ -83,7 +83,7 @@ export async function onMessage(
       userId: a.giverId,
       groupId: g.id,
       kind: 'message',
-      title: `${receiverName} ответил(а) ✉️`,
+      title: `${receiverName} ответил(а)`,
       body: `Ваш получатель в группе «${g.name}» прислал сообщение.`,
       link: `/g/${g.id}/chat?side=recipient`,
       dedupeKey: key,
@@ -100,7 +100,7 @@ export async function onReminder(
   dedupeSuffix: string,
 ) {
   const when = { d3: 'через 3 дня', d1: 'завтра', d0: 'сегодня', manual: fmtDate(g.exchangeDate) }[kind];
-  const title = kind === 'manual' ? 'Напоминание от организатора 🔔' : kind === 'd0' ? 'Сегодня день вручения! 🎁' : 'Скоро вручение подарков 🎄';
+  const title = kind === 'manual' ? 'Напоминание от организатора' : kind === 'd0' ? 'Сегодня день вручения!' : 'Скоро вручение подарков';
   await push(
     tx,
     memberIds.map((userId) => ({
@@ -123,7 +123,7 @@ export async function onRevealed(tx: DBorTx, g: { id: string; name: string }, me
       userId,
       groupId: g.id,
       kind: 'reveal',
-      title: 'Раскрытие! Кто чей Санта 🎅',
+      title: 'Раскрытие! Кто чей Санта',
       body: `Сейчас раскроются все пары в группе «${g.name}» — загляните, кто был вашим Тайным Сантой.`,
       link: `/g/${g.id}/reveal`,
       dedupeKey: `reveal:${g.id}:${userId}`,
@@ -136,7 +136,7 @@ export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; 
     userId: g.organizerId,
     groupId: g.id,
     kind: 'autodraw_fail',
-    title: 'Автожеребьёвка не прошла ⚠️',
+    title: 'Автожеребьёвка не прошла',
     body: `Группа «${g.name}»: ${reason} Автожеребьёвка выключена — проведите жеребьёвку вручную.`,
     link: `/g/${g.id}`,
     dedupeKey: `autodraw_fail:${g.id}:${Date.now()}`,
@@ -151,7 +151,7 @@ export async function onDrawCancelled(tx: DBorTx, g: { id: string; name: string 
       userId,
       groupId: g.id,
       kind: 'draw_cancelled',
-      title: 'Жеребьёвку проведут заново 🔄',
+      title: 'Жеребьёвку проведут заново',
       body: `Организатор группы «${g.name}» отменил жеребьёвку. Скоро будут новые пары — прежние больше не действуют.`,
       link: `/g/${g.id}`,
       dedupeKey: `undraw:${g.id}:${userId}:${stamp}`,
@@ -170,31 +170,75 @@ export async function onRecipientGone(tx: DBorTx, g: { id: string; name: string 
   }]);
 }
 
-/** Досылка outbox в Telegram. Возвращает число отправленных. */
-export async function flushOutbox(db: DB, send: ((chatId: number, text: string, link: string | null) => Promise<void>) | null, publicUrl: string) {
+/** Сколько досылка может работать за один вызов: функция на Vercel живёт 10 с, waitUntil — в том же лимите. */
+export const OUTBOX_BUDGET_MS = 6000;
+/** Через сколько «забранное», но не подтверждённое уведомление снова считается неотправленным (функцию могли убить). */
+export const OUTBOX_LEASE_MS = 60_000;
+const OUTBOX_CONCURRENCY = 5;
+// Аренда хранится в том же tg_sent_at, без новой колонки: «забранное» = метка далеко в будущем (момент забора + 100 лет).
+// Подтверждённая отправка ставит настоящее время. Так строки, забранные убитой функцией, не теряются навсегда.
+const LEASE_SHIFT_MS = 100 * 365 * 86400_000;
+
+/**
+ * Досылка outbox в Telegram. Возвращает число отправленных.
+ * Не дольше budgetMs; параллельно до 5 отправок; каждое уведомление сначала берётся «в аренду» атомарно,
+ * поэтому параллельные досылки (после запроса, ленивый тик, cron) не отправят его дважды, а аренда,
+ * не подтверждённая за OUTBOX_LEASE_MS, снова становится доступной.
+ */
+export async function flushOutbox(
+  db: DB,
+  send: ((chatId: number, text: string, link: string | null) => Promise<void>) | null,
+  publicUrl: string,
+  opts: { budgetMs?: number; now?: () => Date } = {},
+) {
   if (!send) return 0;
+  const clock = opts.now ?? (() => new Date());
+  const startedAt = Date.now();
+  const deadline = startedAt + (opts.budgetMs ?? OUTBOX_BUDGET_MS);
+  const t0 = clock().getTime();
+  // аренда протухла, если взята раньше, чем OUTBOX_LEASE_MS назад
+  const staleBefore = new Date(t0 - OUTBOX_LEASE_MS + LEASE_SHIFT_MS);
+  const leased = new Date(t0 + LEASE_SHIFT_MS / 2);
+  const available = or(isNull(notifications.tgSentAt), and(gt(notifications.tgSentAt, leased), lt(notifications.tgSentAt, staleBefore)));
   const pending = await db
     .select({ n: notifications, chat: users.tgChatId })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.userId))
-    .where(and(isNull(notifications.tgSentAt), lt(notifications.tgAttempts, 5), sql`${users.tgChatId} is not null`))
+    .where(and(available, lt(notifications.tgAttempts, 5), sql`${users.tgChatId} is not null`))
     .limit(50);
   let sent = 0;
-  for (const { n, chat } of pending) {
-    // Сначала «забираем» уведомление атомарно: параллельные досылки (после запроса, ленивый тик, cron) не отправят его дважды.
-    const claimed = await db
-      .update(notifications)
-      .set({ tgSentAt: new Date() })
-      .where(and(eq(notifications.id, n.id), isNull(notifications.tgSentAt)))
-      .returning({ id: notifications.id });
-    if (!claimed.length) continue;
-    try {
-      await send(chat!, `<b>${escapeHtml(n.title)}</b>\n${escapeHtml(n.body)}`, n.link ? publicUrl + n.link : null);
-      sent++;
-    } catch {
-      await db.update(notifications).set({ tgSentAt: null, tgAttempts: sql`${notifications.tgAttempts} + 1` }).where(eq(notifications.id, n.id));
+  let next = 0;
+  const worker = async () => {
+    while (next < pending.length && Date.now() < deadline) {
+      const { n, chat } = pending[next++];
+      const lease = new Date(clock().getTime() + (Date.now() - startedAt) + LEASE_SHIFT_MS);
+      // попытка считается при заборе: уведомление, на котором функция каждый раз умирает, не крутится вечно
+      const claimed = await db
+        .update(notifications)
+        .set({ tgSentAt: lease, tgAttempts: sql`${notifications.tgAttempts} + 1` })
+        .where(and(eq(notifications.id, n.id), available, lt(notifications.tgAttempts, 5)))
+        .returning({ id: notifications.id });
+      if (!claimed.length) continue;
+      const left = deadline - Date.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const outcome = await Promise.race([
+        send(chat!, `<b>${escapeHtml(n.title)}</b>\n${escapeHtml(n.body)}`, n.link ? publicUrl + n.link : null).then(
+          () => 'ok' as const,
+          () => 'fail' as const,
+        ),
+        new Promise<'late'>((res) => (timer = setTimeout(() => res('late'), Math.max(left, 0)))),
+      ]).finally(() => clearTimeout(timer));
+      const mine = and(eq(notifications.id, n.id), eq(notifications.tgSentAt, lease));
+      if (outcome === 'ok') {
+        await db.update(notifications).set({ tgSentAt: new Date() }).where(mine);
+        sent++;
+      } else if (outcome === 'fail') {
+        await db.update(notifications).set({ tgSentAt: null }).where(mine);
+      }
+      // 'late': не знаем, дошло ли — аренду не трогаем, через OUTBOX_LEASE_MS уведомление попробуют снова
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(OUTBOX_CONCURRENCY, pending.length) }, worker));
   return sent;
 }
 

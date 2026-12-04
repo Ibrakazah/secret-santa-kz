@@ -102,3 +102,57 @@
   .gs-line, .gs-pill, .gs-card { animation: none; }
   .garland-prog .bulb, .garland-prog:not(.seen) .bulb { animation: none !important; opacity: 1 !important; }
 }
+
+/* ---------- жеребьёвка: тасовка конвертов (бриф, раздел 5) ----------
+   веер лицом 150 мс → переворот 300 → 3 тасовки по 240 → печать 400 */
+.ds-overlay {
+  position: fixed; inset: 0; z-index: var(--z-sheet);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  background: rgba(4,14,12,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: fade var(--d-base, .2s) ease; cursor: pointer; perspective: 900px;
+}
+.ds-stack { position: relative; width: 112px; height: 150px; }
+.ds-env {
+  position: absolute; inset: 0;
+  /* веер: конверты расходятся по --off, после переворота собираются в стопку */
+  transform: translateX(calc(var(--off) * var(--step, 30px))) rotate(calc(var(--off) * 4deg));
+  animation: ds-gather 300ms ease-in-out 150ms forwards, ds-shuffle 240ms ease-in-out calc(450ms + var(--k) * 12ms) 3;
+  z-index: var(--k);
+}
+.ds-env-in { position: absolute; inset: 0; transform-style: preserve-3d; animation: ds-flip 300ms ease-in-out calc(150ms + var(--k) * 15ms) forwards; }
+.ds-face { position: absolute; inset: 0; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.ds-front { display: grid; place-items: center; background: var(--paper, #fffaf0); box-shadow: inset 0 0 0 2px var(--paper-edge, #e5d6b8), 0 8px 22px rgba(0,0,0,.35); }
+/* аватар в углу, как индекс игральной карты: в веере виден у каждого конверта */
+.ds-front .avatar { position: absolute; left: 4px; top: 6px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+.ds-front-mark { color: var(--cran); opacity: .35; }
+.ds-back { transform: rotateY(180deg); background: linear-gradient(180deg, #f6efdc, #eadbb8); overflow: hidden; }
+.ds-flap { position: absolute; left: 0; right: 0; top: 0; height: 58%; background: linear-gradient(180deg, #e7d6af, #d9c493); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ds-seal {
+  position: absolute; left: 50%; top: 50%; z-index: 20; width: 52px; height: 52px; margin: -22px 0 0 -26px;
+  display: grid; place-items: center; border-radius: 50%; color: var(--gold);
+  background: radial-gradient(circle at 35% 30%, #d8435d, var(--cran) 60%, #7d1428);
+  box-shadow: 0 0 0 3px rgba(125,20,40,.35), 0 6px 14px rgba(0,0,0,.35);
+  opacity: 0; transform: scale(1.4);
+}
+.ds-seal.on { animation: ds-seal 400ms var(--ease-spring) forwards; }
+.ds-caption { margin: 0; color: var(--snow, #fff); font: 800 1.15rem/1.3 Manrope, system-ui, sans-serif; letter-spacing: .01em; text-align: center; min-height: 1.5em; }
+
+@keyframes ds-flip { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
+@keyframes ds-gather { to { transform: translate(calc(var(--off) * 1.5px), calc(var(--k) * -1.5px)) rotate(calc(var(--off) * .6deg)); } }
+@keyframes ds-shuffle {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  50% { translate: calc(var(--dir) * 24px) 0; rotate: calc(var(--dir) * 8deg); }
+}
+@keyframes ds-seal { from { opacity: 0; transform: scale(1.4); } to { opacity: 1; transform: scale(1); } }
+
+/* reduced-motion: без переворота и тасовки — стопка рубашкой вверх, печать сразу на месте */
+.ds-reduced .ds-env, .ds-reduced .ds-env-in, .ds-reduced .ds-seal { animation: none !important; }
+.ds-reduced .ds-env { transform: translate(calc(var(--off) * 1.5px), calc(var(--k) * -1.5px)); }
+.ds-reduced .ds-env-in { transform: rotateY(180deg); }
+.ds-reduced .ds-seal { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-env, .ds-env-in { animation: none !important; }
+  .ds-env { transform: translate(calc(var(--off) * 1.5px), calc(var(--k) * -1.5px)); }
+  .ds-env-in { transform: rotateY(180deg); }
+  .ds-seal { opacity: 1; transform: none; animation: none !important; }
+}

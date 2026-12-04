@@ -23,7 +23,9 @@ body {
   line-height: 1.5;
   color: var(--snow);
   background: var(--bg-night);
-  overflow-x: hidden;
+  /* clip, а не hidden: hidden делает body контейнером прокрутки, и все position:sticky
+     (шапка, вкладки, поле ввода чата) перестают прилипать. */
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 body::before {
@@ -531,7 +533,7 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
 .notif:not(.unread) { opacity: .78; }
 .item-meta a.store-badge { color: #fff; font-size: .76rem; }
 .chip-approx { margin-left: .35em; }
-@media (min-width: 1024px) { .page, .topbar-in { max-width: 720px; } }
+@media (min-width: 1024px) { .page { max-width: 960px; } }
 .skeleton-card { display: grid; gap: 12px; min-height: 96px; }
 .skeleton-card .shimmer-line:first-child { height: 18px; width: 60%; }
 
@@ -813,7 +815,7 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
 .rv-gift { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--cran); color: var(--gold); box-shadow: 0 0 0 3px #fff, 0 2px 6px rgba(0,0,0,.35); }
 .rv-badge { display: flex; width: fit-content; align-items: center; gap: 5px; margin: -4px auto 12px; padding: 3px 12px; border-radius: 999px; background: var(--cran); color: #fff; font-size: .75rem; font-weight: 800; letter-spacing: .03em; }
 .rv-mine { background-image: linear-gradient(135deg, #fff6d6, #ffe7a0 50%, #fff3c4); background-blend-mode: normal; box-shadow: 0 0 0 3px var(--gold), 0 0 30px rgba(242,193,78,.6), 0 12px 26px -12px rgba(0,0,0,.65); }
-.rv-mine.rv-in::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.7), transparent); transform: translateX(0) skewX(-15deg); animation: rv-sheen 3.2s ease-in-out .6s infinite; pointer-events: none; }
+.rv-mine.rv-in::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.4), transparent); transform: translateX(0) skewX(-15deg); animation: rv-sheen 3.2s ease-in-out .6s 3 both; pointer-events: none; }
 
 .rv-finale { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 18px; text-align: center; border-radius: 24px; background: radial-gradient(circle at 50% 0, rgba(242,193,78,.3), transparent 70%), var(--pine-2); box-shadow: inset 0 0 0 1.5px rgba(242,193,78,.55); animation: rv-finale-in .8s cubic-bezier(.2,1.2,.4,1) both; }
 .rv-finale h2 { color: var(--gold); font-size: 1.7rem; text-shadow: 0 0 18px rgba(242,193,78,.55); }
@@ -1016,3 +1018,5 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
 @import "./styles/group.css";
 @import "./styles/chat-reveal.css";
 @import "./styles/gifts.css";
+@import "./styles/web-fixes.css";
+@import "./styles/unwrap.css";

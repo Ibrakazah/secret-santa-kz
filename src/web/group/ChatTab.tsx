@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { draftKey, readDraft, writeDraft } from '../lib/drafts';
 import type { ChatSide, Message } from '../../shared/api';
 import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
 import { timeRu } from '../lib/format';
@@ -72,7 +73,15 @@ function Conversation({
   const q = useChat(groupId, side, active);
   const post = usePostMessage(groupId, side);
   const toast = useToast();
-  const [text, setText] = useState('');
+  const dKey = draftKey(groupId, side);
+  // Черновик свой у каждой стороны (и переживает уход со вкладки), чтобы текст,
+  // написанный получателю, никогда не оказался в поле «Моему Санте».
+  const [text, setTextState] = useState(() => readDraft(dKey));
+  const setText = (v: string) => {
+    setTextState(v);
+    writeDraft(dKey, v);
+  };
+  const sending = useRef(false);
   const [hit, setHit] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -99,10 +108,22 @@ function Conversation({
 
   const send = () => {
     const t = text.trim();
-    if (!t || post.isPending) return;
+    // ref, а не post.isPending: состояние мутации доходит до рендера через setTimeout(0),
+    // и два быстрых Enter успевали отправить одно сообщение дважды.
+    if (!t || sending.current) return;
+    sending.current = true;
+    writeDraft(dKey, '');
     post.mutate(t, {
+      onSettled: () => {
+        sending.current = false;
+      },
+      onError: () => writeDraft(dKey, text),
       onSuccess: (sent) => {
         setText('');
+        // кнопка «Отправить» на время запроса выключается и теряет фокус — возвращаем его в поле,
+        // чтобы можно было сразу писать дальше (на телефоне не закрывается клавиатура)
+        const a = document.activeElement;
+        if (!a || a === document.body || (a as HTMLElement).classList?.contains('send-btn')) inputRef.current?.focus({ preventScroll: true });
         if (sent.masked) {
           // сервер скрыл имя или контакт: мягко объясняем, что так и задумано
           toast('Мы скрыли имя, чтобы вы остались анонимными', 'info');
@@ -187,7 +208,13 @@ function Conversation({
             }
           }}
         />
-        <button className="send-btn" disabled={!text.trim() || post.isPending} aria-label="Отправить">
+        <button
+          className="send-btn"
+          disabled={!text.trim() || post.isPending}
+          aria-label="Отправить"
+          // касание кнопки не уводит фокус из поля: клавиатура телефона остаётся открытой
+          onPointerDown={(e) => e.preventDefault()}
+        >
           <Icon name="send" size={20} />
         </button>
         <p className={`composer-note ${hit ? 'hit' : ''}`}>
@@ -216,6 +243,7 @@ export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; u
       <div role="tabpanel" id="chat-panel" aria-labelledby={`chat-tab-${side}`}>
       {side === 'recipient' ? (
         <Conversation
+          key="recipient"
           groupId={groupId}
           side="recipient"
           active
@@ -227,7 +255,7 @@ export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; u
           }}
         />
       ) : (
-        <Conversation groupId={groupId} side="santa" active other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: 'Вы не знаете, кто это' }} />
+        <Conversation key="santa" groupId={groupId} side="santa" active other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: 'Вы не знаете, кто это' }} />
       )}
       </div>
     </div>

@@ -1,0 +1,61 @@
+/* Правки зоны web по итогам аудита (стабильность и визуал). Подключается последним. */
+
+/* ---------- связь ---------- */
+.offline-bar {
+  position: relative; z-index: var(--z-content);
+  margin: 0; padding: 8px 16px; text-align: center;
+  font-size: .85rem; font-weight: 700; line-height: 1.35;
+  color: var(--warn-ink); background: var(--warn-bg); border-bottom: 2px solid var(--warn-edge);
+}
+.stale-note {
+  margin: 0; padding: 8px 12px; border-radius: 12px;
+  font-size: .82rem; font-weight: 700; line-height: 1.35;
+  color: var(--warn-ink); background: var(--warn-bg);
+}
+.save-retry {
+  min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--cran-2, #8f1c31); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer;
+}
+
+/* ---------- чат: силуэт Санты в шапке не уезжает в центр (у Illu inline margin:auto) ---------- */
+.chat-head > .illu-slot { margin: 0 !important; }
+
+/* ---------- значки интересов вместо эмодзи и букв ---------- */
+.gq-emoji { font-size: 0; }
+.pick-dot { background: color-mix(in srgb, var(--tint) 22%, #fff); }
+.pick-dot .gc-glyph, .pick-dot .gc-stamp { width: 20px !important; height: 20px !important; }
+.gtags-title { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- лист (sheet) на десктопе: подвал скругляет нижние углы ---------- */
+@media (min-width: 640px) {
+  .sheet-foot { border-radius: 0 0 var(--r-sheet) var(--r-sheet); }
+}
+
+/* ---------- лента интересов на /ideas: первая плитка не прилипает к краю ---------- */
+.cat-strip { scroll-padding-inline: 16px; }
+@media (max-width: 380px) { .cat-strip { scroll-padding-inline: 12px; } }
+
+/* ---------- вкладки группы: затухание только там, где действительно есть продолжение ---------- */
+@media (max-width: 1023px) {
+  .tabs { -webkit-mask-image: none; mask-image: none; }
+  .tabs[data-more] { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .tabs[data-less] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%); mask-image: linear-gradient(90deg, transparent, #000 12%); }
+  .tabs[data-more][data-less] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 85%, transparent); }
+}
+
+/* ---------- шаги опросника на узком экране: подпись только у текущего шага ---------- */
+@media (max-width: 559px) {
+  .quiz-steps li { min-width: 0; align-items: center; }
+  .quiz-steps li span { display: block; min-height: 1.35em; line-height: 1.35; white-space: nowrap; }
+  .quiz-steps li:not(.now) span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .quiz-steps li:not(.now)::after { content: ""; min-height: 1.35em; }
+}
+
+/* ---------- «Мой Санта» после раскрытия ---------- */
+.santa-revealed { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.santa-revealed .santa-anon { font-size: 1rem; color: var(--ink); }
+
+/* ---------- карточка группы: корона сразу после названия ---------- */
+.hm-title h3 .hm-crown { display: inline-flex; vertical-align: -2px; margin-left: 6px; }

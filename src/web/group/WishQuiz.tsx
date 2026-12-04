@@ -11,6 +11,7 @@ import { QuizPicks } from '../components/QuizPicks';
 import { fitsBudget, notBanned, useCatalogFeed } from '../lib/catalog';
 import type { CatalogItem } from '../../shared/api';
 import { Icon } from '../components/Icon';
+import { CategoryGlyph } from '../components/GiftCard';
 import { Illu, type IlluName } from '../components/Illustrations';
 import { InterestDetailsForm, answeredCount, interestsWithQuestions } from '../components/GiftQuestions';
 import { useIdeaSuggestions } from '../components/GiftSuggest';
@@ -207,7 +208,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
                   aria-pressed={interests.includes(c.id)}
                   onClick={() => toggle(interests, setInterests, c.id)}
                 >
-                  {interests.includes(c.id) ? <Icon name="check" size={14} /> : <span className="pick-dot" aria-hidden="true">{c.title.charAt(0)}</span>}
+                  {interests.includes(c.id) ? <Icon name="check" size={14} /> : <span className="pick-dot" aria-hidden="true"><CategoryGlyph id={c.id} title={c.title} size={20} /></span>}
                   {c.title}
                 </button>
               ))}

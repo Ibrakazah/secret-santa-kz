@@ -49,7 +49,7 @@ export function StoreBadge({ store, href }: { store: Store; href?: string | null
   return href ? (
     <a className="store-badge" style={style} href={href} target="_blank" rel="noopener noreferrer nofollow">
       <i className="store-dot" aria-hidden="true" />
-      {store.name} ↗
+      {store.name} <span aria-hidden="true">↗</span>
     </a>
   ) : (
     <span className="store-badge" style={style}><i className="store-dot" aria-hidden="true" />{store.name}</span>
@@ -79,7 +79,7 @@ export function ItemBody({ item, groupCurrency, search }: { item: WishItem; grou
             <StoreBadge store={store} href={item.url} />
           ) : (
             <a href={item.url!} target="_blank" rel="noopener noreferrer nofollow">
-              {host(item.url!)} ↗
+              {host(item.url!)} <span aria-hidden="true">↗</span>
             </a>
           ))}
       </div>

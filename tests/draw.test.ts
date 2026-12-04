@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { draw, validatePairs, exclusionKey } from '../src/server/draw/algorithm';
+import { draw, validatePairs, exclusionKey, minChoices } from '../src/server/draw/algorithm';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `u${String(i).padStart(2, '0')}`);
 
@@ -30,6 +30,41 @@ function bruteForcePossible(people: string[], exclusions: [string, string][]): b
     return false;
   };
   return rec(0);
+}
+
+/** Все допустимые перестановки (perm[i] — индекс получателя i). */
+function allDraws(people: string[], exclusions: [string, string][]): number[][] {
+  const banned = new Set(exclusions.map(([a, b]) => exclusionKey(a, b)));
+  const n = people.length;
+  const used = new Array(n).fill(false);
+  const cur: number[] = [];
+  const out: number[][] = [];
+  const rec = (i: number) => {
+    if (i === n) return void out.push(cur.slice());
+    for (let j = 0; j < n; j++) {
+      if (used[j] || j === i || banned.has(exclusionKey(people[i], people[j]))) continue;
+      used[j] = true;
+      cur.push(j);
+      rec(i + 1);
+      cur.pop();
+      used[j] = false;
+    }
+  };
+  rec(0);
+  return out;
+}
+
+/** Эталон вердикта перебором: возможно, у каждого ≥ minChoices вариантов, организатор (индекс 0) не узнаёт все пары. */
+function bruteVerdict(people: string[], exclusions: [string, string][], withOrganizer: boolean): boolean {
+  const n = people.length;
+  const all = allDraws(people, exclusions);
+  if (!all.length) return false;
+  if (n <= 3) return true;
+  for (let g = 0; g < n; g++) if (new Set(all.map((p) => p[g])).size < minChoices(n)) return false;
+  if (withOrganizer) {
+    for (const r of new Set(all.map((p) => p[0]))) if (all.filter((p) => p[0] === r).length === 1) return false;
+  }
+  return true;
 }
 
 const instance = (maxN: number) =>
@@ -120,6 +155,7 @@ describe('жеребьёвка: свойства (fast-check)', () => {
         const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
         const r = draw({ participants: p, exclusions: ex, rng: seeded(seed) });
         if (r.ok) return validatePairs(p, ex, r.pairs) === null;
+        if (r.reason === 'too_constrained') return r.blockers.length > 0;
         if (r.reason !== 'impossible') return false;
         // Холл: у множества blockers меньше допустимых получателей, чем самих blockers
         const banned = new Set(ex.map(([a, b]) => exclusionKey(a, b)));
@@ -136,7 +172,22 @@ describe('жеребьёвка: свойства (fast-check)', () => {
       fc.property(instance(8), ({ n, exclusions, seed }) => {
         const p = ids(n);
         const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
-        return draw({ participants: p, exclusions: ex, rng: seeded(seed) }).ok === bruteForcePossible(p, ex);
+        const r = draw({ participants: p, exclusions: ex, rng: seeded(seed) });
+        // «невозможна» — ровно когда перебор не нашёл ни одной жеребьёвки
+        if (!r.ok && r.reason === 'impossible' && bruteForcePossible(p, ex)) return false;
+        return r.ok === bruteVerdict(p, ex, false);
+      }),
+      { numRuns: 3000 },
+    );
+  });
+
+  it('n ≤ 7, с организатором: отказ ровно тогда, когда по исключениям и своему получателю он узнал бы все пары', () => {
+    fc.assert(
+      fc.property(instance(7), ({ n, exclusions, seed }) => {
+        const p = ids(n);
+        const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
+        const r = draw({ participants: p, exclusions: ex, rng: seeded(seed), organizer: p[0] });
+        return r.ok === bruteVerdict(p, ex, true);
       }),
       { numRuns: 3000 },
     );

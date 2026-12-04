@@ -4,6 +4,7 @@ import type { SuggestedIdea } from '../../shared/ideaTemplates';
 import { money } from '../lib/format';
 import { storeOf } from '../../shared/stores';
 import { GiftSkeleton } from './GiftParts';
+import { IdeaGlyph, ideaTint } from './GiftCard';
 import { whyFits } from './GiftProductCard';
 import { Icon } from './Icon';
 import { PriceChip, Thumb, host } from './WishlistView';
@@ -67,7 +68,7 @@ export function QuizProduct({ item, interests, currency, on, onToggle }: {
 function QuizIdea({ idea, currency, on, onToggle }: { idea: SuggestedIdea; currency: string; on: boolean; onToggle: () => void }) {
   const price = idea.priceMin === idea.priceMax ? money(idea.priceMax, currency) : `${money(idea.priceMin, currency).replace(/\s\S+$/, '')}–${money(idea.priceMax, currency)}`;
   return (
-    <PickRow on={on} onToggle={onToggle} label={idea.title} photo={<Thumb url={null} title={idea.title} className="qp-thumb" />}>
+    <PickRow on={on} onToggle={onToggle} label={idea.title} photo={<span className="qp-glyph" style={ideaTint(idea.title)}><IdeaGlyph title={idea.title} category={idea.interest} size={72} /></span>}>
       <strong className="qp-title">{idea.title}</strong>
       <span className="qp-meta">
         <span className="chip chip-gold">{price}</span>

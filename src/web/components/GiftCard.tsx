@@ -122,15 +122,15 @@ export function WantButton({ title, added, pending, onClick }: { title: string; 
   );
 }
 
-/** Фото товара: через наш прокси → напрямую (только каталог) → значок идеи. Показывается целиком (contain). */
-export function CardPhoto({ url, title, category, direct }: { url: string | null; title: string; category?: string | null; direct?: boolean }) {
-  return <PhotoInner key={url ?? ''} url={url} title={title} category={category} direct={!!direct} />;
+/** Фото товара: через наш прокси (прямого пути нет: CSP сайта запрещает чужие img-src) → значок идеи. Показывается целиком (contain). */
+export function CardPhoto({ url, title, category }: { url: string | null; title: string; category?: string | null; /** устарело, ничего не делает */ direct?: boolean }) {
+  return <PhotoInner key={url ?? ''} url={url} title={title} category={category} />;
 }
 
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
-function PhotoInner({ url, title, category, direct }: { url: string | null; title: string; category?: string | null; direct: boolean }) {
-  const [stage, setStage] = useState<'proxy' | 'direct' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
+function PhotoInner({ url, title, category }: { url: string | null; title: string; category?: string | null }) {
+  const [stage, setStage] = useState<'proxy' | 'failed'>(isHttp(url) ? 'proxy' : 'failed');
   const [loaded, setLoaded] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -151,13 +151,13 @@ function PhotoInner({ url, title, category, direct }: { url: string | null; titl
         key={stage}
         ref={img}
         className={loaded ? 'is-loaded' : ''}
-        src={stage === 'proxy' ? `/api/img?u=${encodeURIComponent(url)}` : url}
+        src={`/api/img?u=${encodeURIComponent(url)}`}
         alt=""
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
-        onError={() => setStage(stage === 'proxy' && direct ? 'direct' : 'failed')}
+        onError={() => setStage('failed')}
       />
     </>
   );

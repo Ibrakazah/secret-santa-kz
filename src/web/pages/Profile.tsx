@@ -14,6 +14,9 @@ import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { isMiniApp } from '../lib/telegram';
+import { Switch } from '../components/Ui';
+import { useSoundOn } from '../components/Header';
+import { clearUnwrapped } from '../lib/unwrap';
 
 export function ProfilePage() {
   useTitle('Профиль');
@@ -207,6 +210,8 @@ export function ProfilePage() {
         {tgMissing && <p className="notice notice-warn">Бот пока не настроен. Уведомления доступны в приложении — колокольчик в шапке.</p>}
       </section>
 
+      <FestiveBlock />
+
       <section className="card stack-sm pf-account">
         <h2>Аккаунт</h2>
         {!inTg && (
@@ -237,5 +242,32 @@ export function ProfilePage() {
         </ul>
       </ConfirmSheet>
     </div>
+  );
+}
+
+/** Праздничные эффекты: звук колокольчиков и повтор распаковки получателя (удобно на демо). */
+function FestiveBlock() {
+  const [sound, setSound] = useSoundOn();
+  const toast = useToast();
+  return (
+    <section className="card stack-sm pf-festive" aria-labelledby="pf-festive">
+      <h2 id="pf-festive">Праздничные эффекты</h2>
+      <Switch
+        checked={sound}
+        onChange={setSound}
+        label="Звук колокольчиков"
+        hint="Перезвон при раскрытии пар, распаковке подарка и жеребьёвке. По умолчанию выключен."
+      />
+      <button
+        type="button"
+        className="btn btn-ghost-paper btn-block"
+        onClick={() => {
+          const n = clearUnwrapped();
+          toast(n ? 'Коробка снова закрыта — загляните в «Кому я дарю»' : 'Коробка снова закрыта', 'info');
+        }}
+      >
+        <Icon name="gift" size={18} /> Показать распаковку снова
+      </button>
+    </section>
   );
 }
