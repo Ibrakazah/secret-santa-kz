@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from './db/index.js';
 import { groups, memberships, jobState } from './db/schema.js';
 import { runDueAutoDraws } from './draw/service.js';
+import { runDueReveals } from './pairs/reveal.js';
 import { onReminder, flushOutbox } from './notify/events.js';
 import { todayIn, type Deps } from './http.js';
 
@@ -46,6 +47,8 @@ export async function runAllJobs(deps: Deps) {
   const ran: string[] = [];
   const draws = await runDueAutoDraws(deps.db, deps.rng, now);
   if (draws.length) ran.push(`autodraw:${draws.length}`);
+  const reveals = await runDueReveals(deps.db, now);
+  if (reveals) ran.push(`reveal:${reveals}`);
   const r = await runReminders(deps.db, now);
   if (r) ran.push(`reminders:${r}`);
   const sent = await flushOutbox(deps.db, deps.telegram ? (id, t, l) => deps.telegram!.send(id, t, l) : null, deps.env.PUBLIC_URL);

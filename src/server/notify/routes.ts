@@ -54,9 +54,21 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   if (!chatId) return c.json({ ok: true });
   // Код приходит через deep link (/start КОД) или обычным сообщением: если чат с ботом уже открыт,
   // Telegram-клиенты не всегда передают параметр start — тогда код из профиля просто вставляют в чат.
-  const m = text.trim().match(/^(?:\/start\s+)?([A-Za-z0-9_-]{20,64})$/);
+  const t = text.trim();
+  const base = env.PUBLIC_URL;
+  // Mini App: /start join_КОД открывает группу прямо в Telegram, обычный /start — главную. Это не привязка: вход идёт по initData.
+  const join = t.match(/^\/start(?:@\w+)?\s+join_([A-Za-z0-9]{6})$/);
+  if (join) {
+    await telegram?.send(chatId, '🎁 Вас позвали в игру «Тайный Санта». Откройте группу, чтобы вступить.', `${base}/j/${join[1].toUpperCase()}`, 'Открыть группу').catch(() => {});
+    return c.json({ ok: true });
+  }
+  if (/^\/start(?:@\w+)?$/.test(t)) {
+    await telegram?.send(chatId, '🎄 Привет! «Тайный Санта» открывается прямо здесь, без отдельного приложения. Чтобы подключить уведомления без входа через приложение, пришлите сюда код из профиля.', base, 'Открыть Тайного Санту').catch(() => {});
+    return c.json({ ok: true });
+  }
+  const m = t.match(/^(?:\/start\s+)?([A-Za-z0-9_-]{20,64})$/);
   if (!m) {
-    await telegram?.send(chatId, 'Привет! Я присылаю уведомления «Тайного Санты». Откройте профиль в приложении, нажмите «Подключить Telegram» и пришлите сюда код оттуда.').catch(() => {});
+    await telegram?.send(chatId, 'Привет! Я присылаю уведомления «Тайного Санты». Откройте приложение кнопкой ниже; код привязки, если нужен, берётся в профиле — пришлите его сюда.', base, 'Открыть Тайного Санту').catch(() => {});
     return c.json({ ok: true });
   }
   const [tok] = await db
@@ -67,20 +79,28 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
     await telegram?.send(chatId, 'Код не подошёл или устарел (он действует 30 минут). Откройте профиль в приложении и нажмите «Подключить Telegram» ещё раз.').catch(() => {});
     return c.json({ ok: true });
   }
-  await db.transaction(async (tx) => {
-    await tx.update(users).set({ tgChatId: null }).where(eq(users.tgChatId, chatId)); // «последний побеждает»
+  // Чат, который уже принадлежит другому живому аккаунту, не отбираем: tgChatId — ключ входа из Mini App,
+  // и иначе чужая ссылка t.me/бот?start=КОД подменила бы личность владельца чата.
+  const linked = await db.transaction(async (tx) => {
+    const [holder] = await tx.select({ id: users.id }).from(users).where(and(eq(users.tgChatId, chatId), isNull(users.deletedAt))).limit(1);
+    if (holder && holder.id !== tok.userId) return false;
     await tx.update(users).set({ tgChatId: chatId }).where(eq(users.id, tok.userId));
     await tx.update(tgLinkTokens).set({ consumedAt: now() }).where(eq(tgLinkTokens.token, tok.token));
     // старое не досылаем: в Telegram идут только уведомления после привязки
     await tx.update(notifications).set({ tgSentAt: now() }).where(and(eq(notifications.userId, tok.userId), isNull(notifications.tgSentAt)));
-  });
+    return true;
+  }).catch(() => false); // гонка за уникальный индекс users_tg_uq — тоже отказ
+  if (!linked) {
+    await telegram?.send(chatId, 'Этот Telegram уже подключён к другому аккаунту «Тайного Санты», поэтому код не принят. Свой аккаунт откройте кнопкой ниже: вход через Telegram работает без кода.', base, 'Открыть Тайного Санту').catch(() => {});
+    return c.json({ ok: true });
+  }
   await telegram?.send(chatId, '🎄 Готово! Уведомления о жеребьёвке, сообщениях и дне вручения будут приходить сюда.').catch(() => {});
   return c.json({ ok: true });
 });
 
 export function telegramClient(token: string) {
   return {
-    async send(chatId: number, text: string, link?: string | null) {
+    async send(chatId: number, text: string, link?: string | null, buttonText = 'Открыть') {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -89,7 +109,8 @@ export function telegramClient(token: string) {
           chat_id: chatId,
           text,
           parse_mode: 'HTML',
-          ...(link && link.startsWith('https://') ? { reply_markup: { inline_keyboard: [[{ text: 'Открыть', url: link }]] } } : {}),
+          // web_app: ссылка открывается как Mini App внутри Telegram (только https), а не во внешнем браузере.
+          ...(link && link.startsWith('https://') ? { reply_markup: { inline_keyboard: [[{ text: buttonText, web_app: { url: link } }]] } } : {}),
         }),
       });
       if (!res.ok) throw new Error(`telegram ${res.status}`);

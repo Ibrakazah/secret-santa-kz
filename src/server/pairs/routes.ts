@@ -3,8 +3,11 @@ import { Hono } from 'hono';
 import { and, eq, gt, sql, asc } from 'drizzle-orm';
 import {
   FlagInput, ChatSide, SendMessageInput, RevealOpenInput, ThanksInput,
-  type Recipient, type SantaInfo, type Progress, type Message, type ChatPage, type RevealResult,
+  type Recipient, type SantaInfo, type Progress, type Message, type ChatPage, type RevealResult, type ChatPreview, type SuggestResult,
 } from '../../shared/api.js';
+import { redactIdentity } from '../../shared/redact.js';
+import { effectiveRevealAt } from '../../shared/time.js';
+import { inArray } from 'drizzle-orm';
 import { assignments, memberships, users, messages, groups, thanks } from '../db/schema.js';
 import {
   body, requireAuth, loadMember, loadOrganizer, notFound, conflict, forbidden, HttpError,
@@ -15,6 +18,9 @@ import { onMessage, onReminder } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
 import { giftIdeas } from '../ai/ideas.js';
 import { botReceives, botReplyOnce, botSantaBuys } from './bots.js';
+import { groupNames } from './redact.js';
+import { revealIfDue, revealNow, revealStatus } from './reveal.js';
+import { suggestForRequest } from '../ideas/service.js';
 
 export const pairsRoutes = new Hono<AppEnv>();
 
@@ -108,11 +114,30 @@ async function thread(c: any) {
 }
 
 // Строго 4 поля — ни автора, ни id треда (инвариант №3).
-const toMessage = (m: typeof messages.$inferSelect, iAmGiver: boolean): Message => ({
-  seq: m.seq,
-  mine: m.fromGiver === iAmGiver,
-  text: m.body,
-  at: m.createdAt.toISOString(),
+// masked/hidden — только если что-то скрыто (иначе ровно 4 поля). Текст в базе уже очищен при отправке; на чтении чистим ещё раз
+// (старые сообщения до появления скрытия, переименование участника) — это идемпотентно: «▒▒▒» не содержит букв.
+const toMessage = (m: typeof messages.$inferSelect, iAmGiver: boolean, names: string[]): Message => {
+  const r = redactIdentity(m.body, names);
+  const hidden = m.masked + r.count;
+  return {
+    seq: m.seq,
+    mine: m.fromGiver === iAmGiver,
+    text: r.text,
+    at: m.createdAt.toISOString(),
+    ...(hidden > 0 ? { masked: true as const, hidden } : {}),
+  };
+};
+
+// Предпросмотр скрытия до отправки: ничего не сохраняется. Нужен любому участнику, у которого есть пара (как и сам чат).
+pairsRoutes.post('/groups/:id/chat/preview', requireAuth, async (c) => {
+  const { text } = await body(c, SendMessageInput);
+  const { db, now } = c.get('deps');
+  const me = c.get('user').id;
+  const { group } = await loadMember(db, c.req.param('id'), me);
+  await rateLimit(db, `chatprev:${me}`, 120, 60, now());
+  const r = redactIdentity(text, await groupNames(db, group.id));
+  const out: ChatPreview = { text: r.text, masked: r.masked, hidden: r.count };
+  return c.json(out);
 });
 
 pairsRoutes.get('/groups/:id/chat/:side', requireAuth, async (c) => {
@@ -151,7 +176,8 @@ pairsRoutes.get('/groups/:id/chat/:side', requireAuth, async (c) => {
     .from(messages)
     .where(and(eq(messages.assignmentId, a.id), gt(messages.seq, myLast), eq(messages.fromGiver, !iAmGiver)));
   if (!iAmGiver) await botSantaBuys(db, a);
-  const out: ChatPage = { messages: rows.map((m: typeof messages.$inferSelect) => toMessage(m, iAmGiver)), unread: Number(u.n), unreadOther };
+  const names = await groupNames(db, group.id);
+  const out: ChatPage = { messages: rows.map((m: typeof messages.$inferSelect) => toMessage(m, iAmGiver, names)), unread: Number(u.n), unreadOther };
   return c.json(out);
 });
 
@@ -161,6 +187,9 @@ pairsRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
   const { now } = c.get('deps');
   await rateLimit(db, `chat:${me}`, 20, 60, now());
   const receiverName = (await userCard(db, a.receiverId)).name;
+  // Имена, телефоны, @ники и ссылки скрываются ДО записи: оригинал нигде не хранится, а уведомления текст сообщения не содержат вовсе.
+  const names = await groupNames(db, group.id);
+  const clean = redactIdentity(text, names);
   const msg = await db.transaction(async (tx: any) => {
     await tx.select({ id: assignments.id }).from(assignments).where(eq(assignments.id, a.id)).for('update');
     const [{ next }] = await tx
@@ -169,7 +198,7 @@ pairsRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
       .where(eq(messages.assignmentId, a.id));
     const [row] = await tx
       .insert(messages)
-      .values({ assignmentId: a.id, seq: Number(next), fromGiver: iAmGiver, body: text })
+      .values({ assignmentId: a.id, seq: Number(next), fromGiver: iAmGiver, body: clean.text, masked: clean.count })
       .returning();
     await tx
       .update(assignments)
@@ -179,61 +208,79 @@ pairsRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
     if (iAmGiver) await botReplyOnce(tx, group, a, now()); // получатель-бот отвечает один раз
     return row;
   });
-  return c.json(toMessage(msg, iAmGiver), 201);
+  return c.json(toMessage(msg, iAmGiver, names), 201);
 });
 
 // ---------- раскрытие ----------
+// Единое для всех: в group.revealAt или по кнопке организатора. До этого пары не видит никто (см. docs/DECISIONS.md, ADR-24).
+pairsRoutes.get('/groups/:id/reveal/status', requireAuth, async (c) => {
+  const { db, now } = c.get('deps');
+  const { group } = await loadMember(db, c.req.param('id'), c.get('user').id);
+  const fresh = await revealIfDue(db, group, now());
+  return c.json(revealStatus(fresh, now()));
+});
+
+// Устарело: согласие по парам больше не влияет на раскрытие (раскрываются все сразу). Ручка оставлена, чтобы старые клиенты не падали.
 pairsRoutes.post('/groups/:id/reveal/consent', requireAuth, async (c) => {
   const { value } = await body(c, FlagInput);
-  const { db } = c.get('deps');
+  const { db, now } = c.get('deps');
   const me = c.get('user').id;
-  const { group } = await loadMember(db, c.req.param('id'), me);
+  const { group: loaded } = await loadMember(db, c.req.param('id'), me);
+  const group = await revealIfDue(db, loaded, now());
   if (group.status === 'revealed') throw conflict('Раскрытие уже открыто — решение изменить нельзя');
   await db.update(memberships).set({ revealConsent: value }).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, me)));
   return c.body(null, 204);
 });
 
+// «Раскрыть сейчас» — для всех сразу. Раньше назначенного времени — только с подтверждением.
 pairsRoutes.post('/groups/:id/reveal/open', requireAuth, async (c) => {
   const { confirmEarly } = await body(c, RevealOpenInput);
   const { db, now } = c.get('deps');
-  const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  const { group: loaded } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  const group = await revealIfDue(db, loaded, now());
   if (group.status === 'open') throw conflict('Сначала проведите жеребьёвку');
   if (group.status === 'revealed') return c.body(null, 204);
-  if (todayIn(group.tz, now()) < group.exchangeDate && !confirmEarly) {
-    throw conflict('Дата вручения ещё не наступила. Открыть раскрытие раньше?', 'conflict');
+  if (now().getTime() < effectiveRevealAt(group).getTime() && !confirmEarly) {
+    throw conflict('Время раскрытия ещё не наступило. Раскрыть всем раньше?', 'conflict');
   }
-  await db.update(groups).set({ status: 'revealed', revealedAt: now() }).where(eq(groups.id, group.id));
+  await revealNow(db, group.id, now());
   return c.body(null, 204);
 });
 
 pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
-  const { db } = c.get('deps');
-  const { group } = await loadMember(db, c.req.param('id'), c.get('user').id);
-  if (group.status !== 'revealed') throw new HttpError(409, 'not_revealed', 'Раскрытие ещё не открыто');
-  const rows = await db
-    .select({ a: assignments, consent: memberships.revealConsent })
-    .from(assignments)
-    .innerJoin(memberships, and(eq(memberships.groupId, assignments.groupId), eq(memberships.userId, assignments.giverId)))
-    .where(eq(assignments.groupId, group.id));
-  // Полный список — только если согласились все. Иначе по дополнению (кто не дарит / кому не дарят)
-  // вычислялась бы пара несогласившегося. Тогда каждый видит лишь свои пары: своего Санту (если он согласен) и кому дарил сам.
-  const meId = c.get('user').id;
-  const everyone = rows.every((r) => r.consent);
-  const visible = everyone ? rows : rows.filter((r) => r.a.giverId === meId || (r.consent && r.a.receiverId === meId));
-  const pairs: RevealResult['pairs'] = [];
-  for (const { a } of visible) {
-    const [t] = await db.select({ text: thanks.text }).from(thanks).where(eq(thanks.assignmentId, a.id));
-    const giver = await userCard(db, a.giverId);
-    const receiver = await userCard(db, a.receiverId);
-    pairs.push({
-      giver: { name: giver.name, avatar: giver.avatar as any },
-      receiver: { name: receiver.name, avatar: receiver.avatar as any },
-      thanks: t?.text ?? null,
-      toMe: a.receiverId === c.get('user').id,
-    });
+  const { db, now } = c.get('deps');
+  const { group: loaded } = await loadMember(db, c.req.param('id'), c.get('user').id);
+  const group = await revealIfDue(db, loaded, now());
+  // До раскрытия — ни одной пары, только время (даже организатору).
+  if (group.status !== 'revealed') {
+    throw new HttpError(409, 'not_revealed', 'Раскрытие ещё не открыто', { revealAt: effectiveRevealAt(group).toISOString() });
   }
+  // Раскрыто всё сразу: вся цепочка «Санта → получатель» одним списком — в этом и смысл раскрытия.
+  const rows = await db
+    .select({ a: assignments, thanks: thanks.text })
+    .from(assignments)
+    .leftJoin(thanks, eq(thanks.assignmentId, assignments.id))
+    .where(eq(assignments.groupId, group.id));
+  const ids = [...new Set(rows.flatMap((r) => [r.a.giverId, r.a.receiverId]))];
+  const cards = new Map<string, { name: string; avatar: string }>();
+  if (ids.length) {
+    for (const u of await db.select({ id: users.id, name: users.name, avatar: users.avatar, deletedAt: users.deletedAt }).from(users).where(inArray(users.id, ids))) {
+      cards.set(u.id, { name: u.deletedAt ? GONE_NAME : u.name, avatar: u.avatar });
+    }
+  }
+  const meId = c.get('user').id;
+  const card = (id: string) => {
+    const x = cards.get(id);
+    return { name: x?.name ?? GONE_NAME, avatar: (x?.avatar ?? 'gift') as any };
+  };
+  const pairs: RevealResult['pairs'] = rows.map(({ a, thanks: t }) => ({
+    giver: card(a.giverId),
+    receiver: card(a.receiverId),
+    thanks: t ?? null,
+    toMe: a.receiverId === meId,
+  }));
   pairs.sort((x, y) => x.giver.name.localeCompare(y.giver.name, 'ru'));
-  const out: RevealResult = { pairs, someHidden: !everyone };
+  const out: RevealResult = { pairs, someHidden: false, revealedAt: group.revealedAt ? group.revealedAt.toISOString() : null };
   return c.json(out);
 });
 
@@ -241,7 +288,8 @@ pairsRoutes.post('/groups/:id/thanks', requireAuth, async (c) => {
   const { text } = await body(c, ThanksInput);
   const { db } = c.get('deps');
   const me = c.get('user').id;
-  const { group } = await loadMember(db, c.req.param('id'), me);
+  const { group: loaded } = await loadMember(db, c.req.param('id'), me);
+  const group = await revealIfDue(db, loaded, c.get('deps').now());
   if (group.status !== 'revealed') throw new HttpError(409, 'not_revealed', 'Благодарность можно отправить после раскрытия');
   const a = await asReceiver(db, group.id, me);
   if (!a) throw notFound();
@@ -275,6 +323,26 @@ pairsRoutes.post('/groups/:id/recipient/ideas', requireAuth, async (c) => {
   const wl = await loadWishlist(deps.db, group.id, a.receiverId);
   // В модель — только вишлист и бюджет, без имён (инвариант приватности).
   return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT' }));
+});
+
+// ---------- идеи по ответам опросника ----------
+pairsRoutes.get('/groups/:id/recipient/suggestions', requireAuth, async (c) => {
+  const deps = c.get('deps');
+  const me = c.get('user').id;
+  const { group } = await loadMember(deps.db, c.req.param('id'), me);
+  const a = await asGiver(deps.db, group.id, me);
+  if (!a) throw notFound('Жеребьёвка ещё не проведена');
+  const wl = await loadWishlist(deps.db, group.id, a.receiverId);
+  // Только ответы и «что не дарить» получателя и бюджет группы — без имён.
+  const out: SuggestResult = await suggestForRequest(deps.db, {
+    interests: Object.keys(wl.interestDetails),
+    interestDetails: wl.interestDetails,
+    budget: group.budget,
+    dontGift: wl.dontGift,
+    kind: 'any',
+    limit: 12,
+  });
+  return c.json(out);
 });
 
 export { forbidden };

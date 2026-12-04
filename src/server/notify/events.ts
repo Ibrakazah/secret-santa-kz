@@ -115,6 +115,22 @@ export async function onReminder(
   );
 }
 
+/** Все пары раскрыты (в назначенное время или по кнопке организатора): одно уведомление каждому участнику. */
+export async function onRevealed(tx: DBorTx, g: { id: string; name: string }, memberIds: string[]) {
+  await push(
+    tx,
+    memberIds.map((userId) => ({
+      userId,
+      groupId: g.id,
+      kind: 'reveal',
+      title: 'Раскрытие! Кто чей Санта 🎅',
+      body: `Сейчас раскроются все пары в группе «${g.name}» — загляните, кто был вашим Тайным Сантой.`,
+      link: `/g/${g.id}/reveal`,
+      dedupeKey: `reveal:${g.id}:${userId}`,
+    })),
+  );
+}
+
 export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; organizerId: string }, reason: string) {
   await push(tx, [{
     userId: g.organizerId,

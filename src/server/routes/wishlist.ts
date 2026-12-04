@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { WishItemInput, WishlistMetaInput, type Wishlist, type WishItem } from '../../shared/api.js';
+import { WishItemInput, WishlistMetaInput, InterestsInput, type Wishlist, type WishItem } from '../../shared/api.js';
+import { cleanInterestDetails } from '../../shared/quiz.js';
 import type { DBorTx } from '../db/index.js';
 import { memberships, wishlistItems } from '../db/schema.js';
 import { convert } from '../../shared/stores.js';
@@ -39,10 +40,10 @@ export async function loadWishlist(db: DBorTx, groupId: string, userId: string):
     .where(and(eq(wishlistItems.groupId, groupId), eq(wishlistItems.userId, userId)))
     .orderBy(asc(wishlistItems.position), asc(wishlistItems.createdAt));
   const [m] = await db
-    .select({ dontGift: memberships.dontGift, sizes: memberships.sizes })
+    .select({ dontGift: memberships.dontGift, sizes: memberships.sizes, interestDetails: memberships.interestDetails })
     .from(memberships)
     .where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId)));
-  return { items: items.map(toItem), dontGift: m?.dontGift ?? '', sizes: m?.sizes ?? '' };
+  return { items: items.map(toItem), dontGift: m?.dontGift ?? '', sizes: m?.sizes ?? '', interestDetails: cleanInterestDetails(m?.interestDetails ?? {}) };
 }
 
 // Все маршруты вишлиста работают и для бота организатора: ?asBot=<botId> (см. routes/bots.ts, wishlistOwner).
@@ -58,7 +59,23 @@ wishlistRoutes.put('/groups/:id/wishlist/meta', requireAuth, async (c) => {
   const { group, userId } = await wishlistOwner(c, db);
   await db
     .update(memberships)
-    .set({ dontGift: input.dontGift, sizes: input.sizes })
+    .set({
+      dontGift: input.dontGift,
+      sizes: input.sizes,
+      ...(input.interestDetails !== undefined ? { interestDetails: cleanInterestDetails(input.interestDetails) } : {}),
+    })
+    .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, userId)));
+  return c.json(await loadWishlist(db, group.id, userId));
+});
+
+// Ответы умного опросника (shared/quiz.ts): заменяются целиком; видны дарителю вместе с вишлистом.
+wishlistRoutes.put('/groups/:id/wishlist/interests', requireAuth, async (c) => {
+  const input = await body(c, InterestsInput);
+  const { db } = c.get('deps');
+  const { group, userId } = await wishlistOwner(c, db);
+  await db
+    .update(memberships)
+    .set({ interestDetails: cleanInterestDetails(input.interestDetails) })
     .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, userId)));
   return c.json(await loadWishlist(db, group.id, userId));
 });

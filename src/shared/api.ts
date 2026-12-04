@@ -1,5 +1,16 @@
 // Единый контракт между фронтом и бэком. Меняется только вместе на обеих сторонах.
 import { z } from 'zod';
+import { InterestDetailsSchema } from './quiz.js';
+
+// Умный опросник (вопросы по интересам, ответы, шаблоны идей) и скрытие имён в чате живут в отдельных модулях — фронт импортирует их напрямую:
+//   shared/quiz.ts            INTEREST_QUESTIONS, interestQuestions(id), cleanInterestDetails, describeAnswers
+//   shared/ideaTemplates.ts   suggestIdeas(...) — те же идеи, что отдаёт POST /api/ideas, но офлайн (из встроенного списка)
+//   shared/gifts.ts           CATEGORIES (у каждой идеи свой emoji), recommend(...), isInappropriateIdea, kaspiSearch, wildberriesSearch
+//   shared/redact.ts          redactIdentity — на сервере; на клиенте можно для подсказки «имя будет скрыто» (или POST /chat/preview)
+//   shared/time.ts            defaultRevealAt, zonedTimeToUtc — предпросмотр времени раскрытия
+export type { InterestQuestion, QuestionOption, QuestionType, InterestAnswers, AnswerValue } from './quiz.js';
+export type { SuggestedIdea } from './ideaTemplates.js';
+
 
 // ---------- примитивы ----------
 export const httpUrl = z
@@ -75,6 +86,8 @@ export const GroupInput = z
     exchangeDate: isoDate,
     tz: z.string().min(1).max(64).default('Asia/Almaty'),
     autoDraw: z.boolean().default(false),
+    /** Когда раскрыть ВСЕ пары сразу (ISO с поясом). Не передали или null — по умолчанию 12:00 в день вручения по поясу группы. */
+    revealAt: z.string().datetime({ offset: true }).nullable().optional(),
   });
 export type GroupInput = z.infer<typeof GroupInput>;
 
@@ -84,6 +97,8 @@ export const PatchGroupInput = z.object({
   drawAt: z.string().datetime({ offset: true }).optional(),
   exchangeDate: isoDate.optional(),
   autoDraw: z.boolean().optional(),
+  /** Менять можно до раскрытия (в любом статусе open/drawn). null — вернуть значение по умолчанию (12:00 дня вручения). Не раньше «сейчас» и не раньше жеребьёвки. */
+  revealAt: z.string().datetime({ offset: true }).nullable().optional(),
 });
 
 export const Group = z.object({
@@ -95,6 +110,10 @@ export const Group = z.object({
   exchangeDate: z.string(),
   tz: z.string(),
   autoDraw: z.boolean(),
+  /** Действующее время раскрытия всех пар (ISO UTC): выбранное организатором или 12:00 дня вручения по поясу группы. */
+  revealAt: z.string(),
+  /** true — организатор выбрал время сам; false — действует значение по умолчанию (следует за датой вручения). */
+  revealAtCustom: z.boolean(),
   inviteCode: z.string(),
   status: GroupStatus,
   organizerId: z.string(),
@@ -204,15 +223,29 @@ export const WishItem = z.object({
 });
 export type WishItem = z.infer<typeof WishItem>;
 
+/**
+ * Ответы умного опросника: { music: { artist: 'Queen', genres: ['rock'], format: ['vinyl'] }, coffee: {} }.
+ * Ключ интереса есть — значит интерес выбран (может быть с пустыми ответами). Вопросы и варианты — shared/quiz.ts.
+ * Текст ≤ 120 знаков, chips — массив id вариантов, choice — один id. Неизвестные интересы/вопросы/варианты сервер молча отбрасывает.
+ */
+export const InterestDetails = InterestDetailsSchema;
+export type InterestDetails = z.infer<typeof InterestDetails>;
+
 export const WishlistMetaInput = z.object({
   dontGift: z.string().trim().max(1000).default(''),
   sizes: z.string().trim().max(300).default(''),
+  /** Не передали — ответы опросника не трогаем. */
+  interestDetails: InterestDetails.optional(),
 });
+/** PUT /groups/:id/wishlist/interests — сохранить только ответы опросника (целиком заменяет прежние). → Wishlist. Те же права и ?asBot=, что у вишлиста. */
+export const InterestsInput = z.object({ interestDetails: InterestDetails });
 
 export const Wishlist = z.object({
   items: z.array(WishItem),
   dontGift: z.string(),
   sizes: z.string(),
+  /** Ответы опросника; Санта получателя видит их вместе с вишлистом (GET /groups/:id/recipient). */
+  interestDetails: InterestDetails,
 });
 export type Wishlist = z.infer<typeof Wishlist>;
 
@@ -231,8 +264,9 @@ export const FlagInput = z.object({ value: z.boolean() });
 export const ChatSide = z.enum(['recipient', 'santa']);
 export type ChatSide = z.infer<typeof ChatSide>;
 
-// Строго 4 поля: ни автора, ни id треда (инвариант анонимности №3).
-export const Message = z.object({ seq: z.number(), mine: z.boolean(), text: z.string(), at: z.string() });
+// Строго 4 поля: ни автора, ни id треда (инвариант анонимности №3). Только если в сообщении что-то скрыто (имя, телефон, @ник…),
+// добавляются masked: true и hidden — число скрытых фрагментов; текст уже содержит «▒▒▒» вместо них. Оригинал нигде не хранится.
+export const Message = z.object({ seq: z.number(), mine: z.boolean(), text: z.string(), at: z.string(), masked: z.literal(true).optional(), hidden: z.number().optional() });
 export type Message = z.infer<typeof Message>;
 
 /** unread — непрочитанные в этом треде, unreadOther — во втором моём треде. Прочитанным тред помечается только при ?read=1. */
@@ -240,8 +274,32 @@ export const ChatPage = z.object({ messages: z.array(Message), unread: z.number(
 export type ChatPage = z.infer<typeof ChatPage>;
 
 export const SendMessageInput = z.object({ text: z.string().trim().min(1).max(1000) });
+/** POST /groups/:id/chat/preview {text} → ChatPreview: что будет скрыто ДО отправки (ничего не сохраняется). Любой участник группы. */
+export const ChatPreview = z.object({ text: z.string(), masked: z.boolean(), hidden: z.number() });
+export type ChatPreview = z.infer<typeof ChatPreview>;
 
 export const RevealOpenInput = z.object({ confirmEarly: z.boolean().optional() });
+
+/**
+ * ЕДИНОЕ раскрытие: все пары раскрываются в одно время (group.revealAt) или когда организатор жмёт «Раскрыть сейчас». До этого НИКТО
+ * (в том числе организатор) не получает ни одной пары, кроме собственной (кому он дарит). Старое согласие по парам (POST /reveal/consent)
+ * осталось для совместимости и ни на что не влияет.
+ * GET /groups/:id/reveal/status — всегда 200: { revealed, revealAt, secondsLeft, serverNow, revealedAt }; для таймера и анимации.
+ *   До раскрытия других данных нет вовсе. На переходе (secondsLeft дошёл до 0) достаточно один раз перезапросить статус — раскрытие ленивое и атомарное.
+ * GET /groups/:id/reveal — до раскрытия 409 not_revealed с error.details = { revealAt }, после — RevealResult (вся цепочка «Санта → получатель»).
+ * POST /groups/:id/reveal/open — только организатор, статус drawn: «Раскрыть сейчас» для всех сразу; до revealAt без confirmEarly → 409 conflict.
+ */
+export const RevealStatus = z.object({
+  revealed: z.boolean(),
+  revealAt: z.string(),
+  /** Секунд до раскрытия (0, если пора или уже раскрыто). Считает сервер — часы устройства не нужны. */
+  secondsLeft: z.number(),
+  serverNow: z.string(),
+  revealedAt: z.string().nullable(),
+  /** Группа ещё не прошла жеребьёвку: раскрывать нечего. */
+  drawn: z.boolean(),
+});
+export type RevealStatus = z.infer<typeof RevealStatus>;
 
 export const RevealPair = z.object({
   giver: z.object({ name: z.string(), avatar }),
@@ -250,7 +308,8 @@ export const RevealPair = z.object({
   /** true — в этой паре получатель я (кому можно написать благодарность). */
   toMe: z.boolean(),
 });
-export const RevealResult = z.object({ pairs: z.array(RevealPair), someHidden: z.boolean() });
+/** После раскрытия — вся цепочка группы одним списком (отсортирована по имени Санты). someHidden всегда false (поле оставлено для совместимости). */
+export const RevealResult = z.object({ pairs: z.array(RevealPair), someHidden: z.boolean(), revealedAt: z.string().nullable() });
 export type RevealResult = z.infer<typeof RevealResult>;
 
 export const ThanksInput = z.object({ text: z.string().trim().min(1).max(500) });
@@ -269,6 +328,56 @@ export const IdeasResult = z.object({
   source: z.enum(['ai', 'cache', 'fallback']),
 });
 export type IdeasResult = z.infer<typeof IdeasResult>;
+
+/**
+ * Идеи по интересам и ответам опросника (без ИИ: шаблоны с подстановкой + база gift_ideas, пока она пуста — встроенный список).
+ * POST /api/ideas (вошедший пользователь) → SuggestResult. Идеи «по ответам» идут первыми (specific: true): «Виниловая пластинка Queen».
+ * GET  /api/groups/:id/recipient/suggestions (даритель) → SuggestResult по вишлисту получателя и бюджету группы.
+ * У каждой идеи свой emoji (id → иконка), готовые ссылки поиска в Kaspi и Wildberries; цены в тенге.
+ */
+export const SuggestInput = z.object({
+  interests: z.array(z.string().max(40)).max(20).default([]),
+  interestDetails: InterestDetails.default({}),
+  /** Бюджет в тенге; 0 — без ограничения. */
+  budget: z.number().int().min(0).max(100_000_000).default(0),
+  dontGift: z.string().max(1000).default(''),
+  kind: z.enum(['thing', 'experience', 'any']).default('any'),
+  limit: z.number().int().min(1).max(40).default(12),
+});
+export type SuggestInput = z.infer<typeof SuggestInput>;
+export const SuggestedIdeaSchema = z.object({
+  id: z.string(),
+  interest: z.string(),
+  emoji: z.string(),
+  title: z.string(),
+  why: z.string(),
+  priceMin: z.number(),
+  priceMax: z.number(),
+  searchQuery: z.string(),
+  kind: z.enum(['thing', 'experience']),
+  specific: z.boolean(),
+  links: z.object({ kaspi: z.string(), wildberries: z.string() }),
+});
+/** source: db — идеи из таблицы gift_ideas; builtin — встроенный список. */
+export const SuggestResult = z.object({ ideas: z.array(SuggestedIdeaSchema), source: z.enum(['db', 'builtin']) });
+export type SuggestResult = z.infer<typeof SuggestResult>;
+
+/** POST /api/catalog/sync-ideas (куратор): забрать идеи из внешней базы в gift_ideas. Идемпотентно по id; идеи, исчезнувшие из источника, удаляются. */
+export const IdeasSyncResult = z.object({
+  /** Ревизия источника (rev), если есть. */
+  rev: z.number().nullable(),
+  fetched: z.number(),
+  imported: z.number(),
+  updated: z.number(),
+  removed: z.number(),
+  /** Пропущено: по статусу (remove/fix…), как неуместные для Санты, без названия. */
+  skipped: z.object({ status: z.number(), inappropriate: z.number(), invalid: z.number() }),
+  /** Строк в gift_ideas после синхронизации. */
+  total: z.number(),
+  /** Категории источника, которых нет среди интересов приложения (хранятся как есть). */
+  unknownCategories: z.array(z.string()),
+});
+export type IdeasSyncResult = z.infer<typeof IdeasSyncResult>;
 
 export const UnfurlInput = z.object({ url: httpUrl });
 export const UnfurlResult = z.object({
@@ -303,6 +412,10 @@ export type NotificationsPage = z.infer<typeof NotificationsPage>;
 
 export const TelegramLink = z.object({ url: z.string().nullable(), configured: z.boolean(), code: z.string().optional(), bot: z.string().optional() });
 export type TelegramLink = z.infer<typeof TelegramLink>;
+
+/** Вход из Telegram Mini App: сырая строка `Telegram.WebApp.initData`. */
+export const TelegramAuthInput = z.object({ initData: z.string().min(10).max(4096) });
+export type TelegramAuthInput = z.infer<typeof TelegramAuthInput>;
 
 // ---------- каталог подарков ----------
 export const CatalogStatus = z.enum(['pending', 'approved', 'rejected']);

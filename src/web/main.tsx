@@ -6,13 +6,17 @@ import './styles.css';
 import { App } from './App';
 import { queryClient } from './lib/queryClient';
 import { ToastProvider } from './components/Toast';
+import { TgAuthGate, TgBridge } from './components/TgBridge';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <BrowserRouter>
-          <App />
+          <TgBridge />
+          <TgAuthGate>
+            <App />
+          </TgAuthGate>
         </BrowserRouter>
       </ToastProvider>
     </QueryClientProvider>

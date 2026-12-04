@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { InterestDetails } from '../../shared/quiz.js';
 import {
   pgTable, uuid, text, integer, boolean, timestamp, date, bigint, jsonb,
   primaryKey, uniqueIndex, index, check, pgEnum,
@@ -49,6 +50,8 @@ export const groups = pgTable('groups', {
   status: groupStatus('status').notNull().default('open'),
   drawnAt: timestamp('drawn_at', { withTimezone: true }),
   revealedAt: timestamp('revealed_at', { withTimezone: true }),
+  /** Когда раскрыть ВСЕ пары сразу. null — по умолчанию: 12:00 в день вручения по поясу группы (shared/time.ts effectiveRevealAt). */
+  revealAt: timestamp('reveal_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -64,6 +67,8 @@ export const memberships = pgTable(
     received: boolean('received').notNull().default(false),
     revealConsent: boolean('reveal_consent').notNull().default(false),
     ghost: boolean('ghost').notNull().default(false),
+    /** Ответы умного опросника: интерес → вопрос → ответ (shared/quiz.ts). Видны дарителю вместе с вишлистом. */
+    interestDetails: jsonb('interest_details').$type<InterestDetails>().notNull().default(sql`'{}'::jsonb`),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index('memberships_user_idx').on(t.userId)],
 );
@@ -120,7 +125,10 @@ export const messages = pgTable(
     assignmentId: uuid('assignment_id').notNull().references(() => assignments.id, { onDelete: 'cascade' }),
     seq: integer('seq').notNull(),
     fromGiver: boolean('from_giver').notNull(),
+    /** Уже очищенный текст (shared/redact.ts): оригинал с именами не хранится. */
     body: text('body').notNull(),
+    /** Сколько фрагментов скрыто при отправке (0 — ничего). */
+    masked: integer('masked').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.assignmentId, t.seq] })],
@@ -251,4 +259,29 @@ export const catalogReports = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.userId] })],
+);
+
+// База идей подарков: зеркало внешней базы (IDEAS_SOURCE_URL, по умолчанию santa-ideas.vercel.app), обновляется куратором (POST /api/catalog/sync-ideas).
+// Публичные подсказки берут идеи отсюда; пока таблица пуста — из встроенного списка shared/gifts.ts.
+export const giftIdeas = pgTable(
+  'gift_ideas',
+  {
+    /** id идеи во внешней базе. */
+    id: text('id').primaryKey(),
+    /** Категория как есть во внешней базе (интерес приложения или своя: handmade, kz, office…). */
+    cat: text('cat').notNull(),
+    title: text('title').notNull(),
+    why: text('why').notNull().default(''),
+    /** Ориентир цены в тенге; null — цена не указана (в подсказки не попадает). */
+    min: integer('min'),
+    max: integer('max'),
+    q: text('q').notNull().default(''),
+    kind: text('kind').notNull().default('thing'),
+    /** new | keep (остальные статусы при импорте пропускаются). */
+    status: text('status').notNull().default('new'),
+    source: text('source').notNull().default('santa-ideas'),
+    ord: integer('ord').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('gift_ideas_cat_idx').on(t.cat), check('gift_ideas_kind_ck', sql`${t.kind} in ('thing','experience')`)],
 );

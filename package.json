@@ -10,9 +10,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/server/db/migrate.ts",
     "tg:webhook": "tsx scripts/tg-webhook.ts",
+    "tg:menu": "tsx scripts/set-tg-menu.ts",
     "relay": "tsx scripts/kz-relay.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "seed:catalog": "tsx scripts/seed-catalog.ts",
+    "sync:ideas": "tsx scripts/sync-ideas.ts",
     "eval:ideas": "tsx scripts/eval-ideas.ts"
   },
   "dependencies": {

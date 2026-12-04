@@ -6,6 +6,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { DBorTx } from '../db/index.js';
 import { assignments, memberships, messages, users } from '../db/schema.js';
 import { onMessage } from '../notify/events.js';
+import { redactForGroup } from './redact.js';
 
 const REPLIES = [
   'Ой, как приятно получить сообщение от Санты! Спасибо, что стараешься — я люблю сюрпризы, жду с нетерпением 🎁',
@@ -42,7 +43,9 @@ export async function botReplyOnce(tx: DBorTx, g: { id: string; name: string }, 
     .where(eq(messages.assignmentId, a.id));
   if (Number(r.replied) > 0) return;
   const seq = Number(r.last) + 1;
-  await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: false, body: pick(REPLIES, bot.id) });
+  // заготовка тоже идёт через скрытие имён: правило «в чате нет имён» не имеет исключений для ботов
+  const clean = await redactForGroup(tx, g.id, pick(REPLIES, bot.id));
+  await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: false, body: clean.text, masked: clean.count });
   await tx.update(assignments).set({ receiverLastReadSeq: seq }).where(eq(assignments.id, a.id));
   await onMessage(tx, g, a, false, bot.name, now);
 }

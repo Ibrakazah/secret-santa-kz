@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import { HttpError, isUuid, safeEqual, type AppEnv, type Deps, type Env } from './http.js';
 import { auth } from './routes/auth.js';
+import { tgapp } from './routes/tgapp.js';
 import { groupsRoutes } from './routes/groups.js';
 import { wishlistRoutes } from './routes/wishlist.js';
 import { botsRoutes } from './routes/bots.js';
 import { unfurlRoutes } from './routes/unfurl.js';
 import { relayRoutes } from './routes/relay.js';
 import { catalogRoutes } from './routes/catalog.js';
+import { ideasRoutes } from './routes/ideas.js';
 import { pairsRoutes } from './pairs/routes.js';
 import { notifyRoutes } from './notify/routes.js';
 import { runAllJobs, shouldRun } from './jobs.js';
@@ -23,6 +25,27 @@ export function createApp(deps: Deps) {
     if (!c.res.headers.get('Cache-Control')) c.header('Cache-Control', 'no-store');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'same-origin');
+  });
+
+  // Защита от CSRF (в т.ч. «входа в чужой аккаунт» через /auth/telegram): изменяющие запросы со страницы чужого сайта
+  // отклоняем по Origin, а «простые» типы тела (форма, text/plain), которыми это делается без CORS-предзапроса, — по Content-Type.
+  app.use('*', async (c, next) => {
+    // Серверные вызовы по секрету (relay, вебхук, cron) не используют cookie — для них CSRF неактуален.
+    const machine = /^\/api\/(relay\/|telegram\/webhook$|cron)/.test(c.req.path);
+    if (!machine && c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS') {
+      const origin = c.req.header('origin');
+      if (origin) {
+        let host = '';
+        try { host = new URL(origin).host; } catch { /* «null» и мусор — чужой */ }
+        const own = new Set([c.req.header('host'), new URL(c.req.url).host, new URL(deps.env.PUBLIC_URL).host]);
+        if (!host || !own.has(host)) throw new HttpError(403, 'forbidden', 'Запрос с чужого сайта отклонён');
+      }
+      const ct = (c.req.header('content-type') ?? '').toLowerCase();
+      if (/^(text\/plain|application\/x-www-form-urlencoded|multipart\/form-data)/.test(ct)) {
+        throw new HttpError(415, 'validation', 'Ожидается application/json');
+      }
+    }
+    await next();
   });
 
   // «Ленивый cron»: после запросов к API раз в минуту прогоняем фоновые задачи (страховка, если внешний cron молчит).
@@ -84,6 +107,7 @@ export function createApp(deps: Deps) {
   });
 
   app.route('/', auth);
+  app.route('/', tgapp);
   app.route('/', groupsRoutes);
   app.route('/', wishlistRoutes);
   app.route('/', botsRoutes);
@@ -91,6 +115,7 @@ export function createApp(deps: Deps) {
   app.route('/', unfurlRoutes);
   app.route('/', relayRoutes);
   app.route('/', catalogRoutes);
+  app.route('/', ideasRoutes);
   app.route('/', notifyRoutes);
   return app;
 }
@@ -110,6 +135,7 @@ export function envFromProcess(): Env {
       .filter(Boolean),
     CRON_SECRET: p.CRON_SECRET || undefined,
     RELAY_TOKEN: p.RELAY_TOKEN || undefined,
+    IDEAS_SOURCE_URL: p.IDEAS_SOURCE_URL || undefined,
     DEMO_RESET: p.DEMO_RESET === '1',
     CURATOR_USER_IDS: (p.CURATOR_USER_IDS ?? '')
       .split(',')

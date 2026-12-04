@@ -78,16 +78,18 @@ describe('полный цикл «Тайного Санты»', () => {
     expect((await alia.post(`/groups/${group.id}/reveal/open`, {})).status).toBe(409);
     expect((await alia.post(`/groups/${group.id}/reveal/open`, { confirmEarly: true })).status).toBe(204);
     expect((await erlan.post(`/groups/${group.id}/reveal/consent`, { value: true })).status).toBe(409);
-    // Не все согласились → каждый видит только пары со своим участием (иначе пару Ерлана вычислили бы по дополнению).
+    // Единое раскрытие (ADR-24): после «Раскрыть сейчас» ВСЕ видят всю цепочку одним списком; согласие по парам больше ни на что не влияет.
     const names: Record<string, string> = { alia: 'Алия', bek: 'Бекзат', dana: 'Дана', erlan: 'Ерлан' };
-    for (const [key, c] of Object.entries({ alia, bek, dana, erlan })) {
+    for (const c of [alia, bek, dana, erlan]) {
       const r = (await c.get(`/groups/${group.id}/reveal`)).json;
-      expect(r.someHidden).toBe(true);
-      for (const p of r.pairs) expect([p.giver.name, p.receiver.name]).toContain(names[key]);
-      expect(r.pairs.some((p: any) => p.giver.name === names[key])).toBe(true); // свою пару видит всегда
+      expect(r.someHidden).toBe(false);
+      expect(r.pairs).toHaveLength(4);
+      expect(new Set(r.pairs.map((p: any) => p.giver.name))).toEqual(new Set(Object.values(names)));
+      expect(new Set(r.pairs.map((p: any) => p.receiver.name))).toEqual(new Set(Object.values(names)));
     }
     const erlanSanta = (await erlan.get(`/groups/${group.id}/reveal`)).json.pairs.find((p: any) => p.toMe);
-    expect(erlanSanta).toBeTruthy(); // Санта Ерлана согласился (все, кроме Ерлана, согласились)
+    expect(erlanSanta).toBeTruthy(); // Санта Ерлана назван
+    expect(erlanSanta.receiver.name).toBe('Ерлан');
 
     // благодарность видна на карточке
     expect((await receiver.post(`/groups/${group.id}/thanks`, { text: 'Спасибо, Санта!' })).status).toBe(204);

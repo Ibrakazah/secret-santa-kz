@@ -24,6 +24,7 @@ import type {
   Wishlist,
 } from '../../shared/api';
 import { useToast } from '../components/Toast';
+import { haptic } from './telegram';
 
 // ---------- сессия ----------
 let bootId: string | null | undefined;
@@ -177,6 +178,7 @@ export function usePostMessage(id: string, side: ChatSide) {
         unread: 0,
         unreadOther: prev?.unreadOther ?? 0,
       }));
+      haptic('light');
     },
     onError: (e) => toast(errMsg(e), 'error'),
   });
@@ -202,10 +204,14 @@ export function useAct<TVars = void, TData = unknown>(
     mutationFn: fn,
     onSuccess: (data) => {
       opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }));
+      if (!opts.silent) haptic('success');
       opts.onSuccess?.(data);
     },
     onError: (e) => {
-      if (!opts.silent) toast(errMsg(e, opts.errors), 'error');
+      if (!opts.silent) {
+        toast(errMsg(e, opts.errors), 'error');
+        haptic('error');
+      }
       opts.onError?.(e);
     },
   });

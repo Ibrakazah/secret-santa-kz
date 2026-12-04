@@ -10,6 +10,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ConfirmSheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
+import { isMiniApp } from '../lib/telegram';
 
 export function ProfilePage() {
   useTitle('Профиль');
@@ -69,6 +70,7 @@ export function ProfilePage() {
   const remove = useAct(() => api('/me', { method: 'DELETE' }), { onSuccess: () => resetSession('/') });
 
   if (!me) return null;
+  const inTg = isMiniApp() && me.telegramLinked;
   const dirty = name.trim() !== me.name || avatar !== me.avatar;
 
   return (
@@ -100,12 +102,14 @@ export function ProfilePage() {
 
       <section className="card stack-sm">
         <h2>Telegram</h2>
-        {me.telegramLinked ? (
+        {inTg ? (
+          <p className="notice notice-ok">Telegram подключён автоматически: уведомления придут в чат с ботом.</p>
+        ) : me.telegramLinked ? (
           <p className="notice notice-ok">Telegram подключён: уведомления придут в бота.</p>
         ) : (
           <p className="muted">Подключите бота, чтобы получать «Жеребьёвка прошла» и новые сообщения от Тайного Санты прямо в Telegram.</p>
         )}
-        {link?.url ? (
+        {inTg ? null : link?.url ? (
           <div className="tg-link stack-sm">
             <a className="btn btn-primary btn-block" href={link.url} target="_blank" rel="noopener noreferrer">
               Открыть @{link.bot} и нажать «Start»
@@ -142,9 +146,11 @@ export function ProfilePage() {
 
       <section className="card stack-sm">
         <h2>Аккаунт</h2>
-        <button className="btn btn-ghost-paper btn-block" onClick={() => logout.mutate()} disabled={logout.isPending}>
-          Выйти
-        </button>
+        {!inTg && (
+          <button className="btn btn-ghost-paper btn-block" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            Выйти
+          </button>
+        )}
         <button className="btn btn-link-danger" onClick={() => setDel(true)}>
           Удалить аккаунт
         </button>

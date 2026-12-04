@@ -234,7 +234,7 @@ describe('боты после жеребьёвки', () => {
     for (const c of clients.slice(1)) expect((await c.get('/notifications')).json.items.filter((i: any) => i.kind === 'message')).toHaveLength(0);
   });
 
-  it('раскрытие: боты заранее согласны, организатор видит пары только после согласия всех живых', async () => {
+  it('раскрытие: до него организатор не видит ни одной чужой пары, после — вся цепочка (боты в ней тоже есть)', async () => {
     for (const humanConsents of [false, true]) {
       const env = await setup({ rng: seeded(2) });
       const { clients, group } = await makeGroup(env.app, ['Орг', 'Ч1']);
@@ -242,10 +242,13 @@ describe('боты после жеребьёвки', () => {
       await clients[0].post(`/groups/${group.id}/draw`);
       await clients[0].post(`/groups/${group.id}/reveal/consent`, { value: true });
       if (humanConsents) await clients[1].post(`/groups/${group.id}/reveal/consent`, { value: true });
+      const before = await clients[0].get(`/groups/${group.id}/reveal`);
+      expect(before.json.error.code).toBe('not_revealed');
+      expect(before.json.pairs).toBeUndefined();
       await clients[0].post(`/groups/${group.id}/reveal/open`, { confirmEarly: true });
       const r = await clients[0].get(`/groups/${group.id}/reveal`);
-      expect(r.json.someHidden).toBe(!humanConsents); // пока Ч1 не согласился — общий список закрыт, как бы ни «соглашались» боты
-      if (!humanConsents) expect(r.json.pairs.length).toBeLessThanOrEqual(2); // только свои пары организатора
+      expect(r.json.someHidden).toBe(false); // согласие по парам не влияет: раскрываются все сразу
+      expect(r.json.pairs).toHaveLength(4);
     }
   });
 

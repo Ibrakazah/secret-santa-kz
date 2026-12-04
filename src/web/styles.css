@@ -738,3 +738,16 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
 .bot-add .btn { grid-column: 1 / -1; justify-self: start; }
 @media (max-width: 420px) { .bot-add { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .bots-list .people-name { flex-basis: calc(100% - 60px); } .bots-list .btn-xs { margin-left: 52px; } }
+
+/* ---------- Telegram Mini App (класс .tg-app ставит TgBridge только внутри Telegram) ---------- */
+.tg-boot { min-height: var(--app-h, 100vh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; position: relative; z-index: 1; color: var(--snow); font-weight: 600; }
+.tg-boot img { animation: tgpulse 1.6s ease-in-out infinite; }
+@keyframes tgpulse { 50% { transform: scale(1.08); opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .tg-boot img { animation: none; } }
+.tg-app body, .tg-app #root { min-height: var(--app-h, 100vh); }
+/* Стрелку «Мои группы» заменяет кнопка «Назад» Telegram. */
+.tg-app .back-link { display: none; }
+/* Безопасные зоны Telegram (полноэкранный режим) поверх системных. */
+.tg-app .topbar { padding-top: max(env(safe-area-inset-top), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))); }
+.tg-app .composer { padding-bottom: max(calc(10px + env(safe-area-inset-bottom)), calc(10px + var(--tg-safe-area-inset-bottom, 0px))); }
+.tg-app .foot { display: none; }

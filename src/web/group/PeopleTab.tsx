@@ -5,6 +5,7 @@ import type { GroupDetail, Member } from '../../shared/api';
 import { api } from '../lib/api';
 import { useAct, useMe } from '../lib/hooks';
 import { copyText } from '../lib/format';
+import { shareInTelegram } from '../lib/telegram';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { ConfirmSheet } from '../components/Sheet';
@@ -23,6 +24,7 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
   });
   const link = `${location.origin}/j/${code}`;
   const share = async () => {
+    if (shareInTelegram(link, `Присоединяйтесь к группе «${name}» — тайный обмен подарками`)) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Тайный Санта', text: `Присоединяйтесь к группе «${name}» — тайный обмен подарками`, url: link });

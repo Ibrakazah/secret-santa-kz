@@ -23,9 +23,12 @@ export type Env = {
   RELAY_TOKEN?: string;
   /** id кураторов каталога подарков (uuid через запятую в env CURATOR_USER_IDS). Никого не хардкодим: без переменной кураторов нет. */
   CURATOR_USER_IDS?: string[];
+  /** Источник базы идей подарков (JSON santa-ideas); по умолчанию shared/ideaSource.ts IDEAS_SOURCE_DEFAULT. Только https и только этот хост. */
+  IDEAS_SOURCE_URL?: string;
 };
 
-export type TelegramClient = { send(chatId: number, text: string, link?: string | null): Promise<void> };
+/** link — адрес внутри приложения: уходит inline-кнопкой web_app (Mini App); buttonText — подпись кнопки (по умолчанию «Открыть»). */
+export type TelegramClient = { send(chatId: number, text: string, link?: string | null, buttonText?: string): Promise<void> };
 export type AiClient = {
   complete(input: { system: string; user: string; models: string[]; maxTokens?: number; timeoutMs?: number }): Promise<string>;
 };
@@ -41,6 +44,8 @@ export type Deps = {
   defer: (p: Promise<unknown>) => void;
   /** Получение HTML по ссылке (для unfurl), подменяется в тестах. */
   fetchPage?: (url: string) => Promise<string>;
+  /** Получение JSON базы идей (синхронизация gift_ideas), подменяется в тестах. */
+  fetchIdeasSource?: (url: string) => Promise<string>;
 };
 
 export type SessionUser = { id: string; name: string; avatar: string; isDemo: boolean; tgChatId: number | null };

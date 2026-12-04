@@ -12,11 +12,13 @@
 | GET `/api/auth/mock-users` | все (AUTH_MODE=mock) | — | `MockUser[]` |
 | POST `/api/auth/mock-login` | все (mock) | `MockLoginInput` | `Me` |
 | POST `/api/auth/mock-register` | все (mock) | `MockRegisterInput` | `Me` |
+| POST `/api/auth/telegram` | все (нужен `TELEGRAM_BOT_TOKEN`, иначе 404) | `{initData: string}` (`TelegramAuthInput`) | `Me` + cookie `sid`; 401 при неверной подписи, `auth_date` старше часа (или позже чем на минуту вперёд), нет `user.id`, `user.is_bot`; 409 если этот Telegram привязан к демо-аккаунту; 429: 60 попыток за 10 мин на IP, 20 на tg id |
 | POST `/api/auth/logout` | авториз. | — | 204 |
 | GET `/api/me` | авториз. | — | `Me` (401 без сессии) |
 | PATCH `/api/me` | авториз. | `PatchMeInput` | `Me` |
 | DELETE `/api/me` | авториз. | — | 204 |
 | POST `/api/me/telegram` | авториз. | — | `TelegramLink` |
+| GET `/api/me/telegram` | авториз. | — | `{linked, configured}`; после входа через Mini App `linked: true` без кода |
 | GET `/api/groups` | авториз. | — | `GroupSummary[]` |
 | POST `/api/groups` | авториз. | `GroupInput` | `GroupDetail` |
 | GET `/api/groups/:id` | участник | — | `GroupDetail` |
@@ -46,6 +48,12 @@
 | POST `/api/groups/:id/reveal/consent` | участник, до revealed | `FlagInput` | 204 |
 | POST `/api/groups/:id/reveal/open` | организатор, drawn | `RevealOpenInput` | 204; раньше даты вручения без `confirmEarly` → 409 `conflict` |
 | GET `/api/groups/:id/reveal` | участник, revealed | — | `RevealResult` |
+| GET `/api/groups/:id/reveal/status` | участник | — | `RevealStatus` `{revealed, revealAt, secondsLeft, serverNow, revealedAt, drawn}`; для таймера обратного отсчёта |
+| PUT `/api/groups/:id/wishlist/interests` | участник (`?asBot=`) | `InterestsInput` `{interestDetails}` | `Wishlist`; ответы опросника по интересам |
+| GET `/api/groups/:id/chat/preview` | участник | — | `ChatPreview`; последние сообщения обеих сторон, уже с маскированием |
+| GET `/api/groups/:id/recipient/suggestions` | даритель | — | `SuggestResult`; идеи по ответам получателя и бюджету группы, без ИИ |
+| POST `/api/ideas` | авториз. | `SuggestInput` | `SuggestResult` `{ideas: SuggestedIdea[], source: 'db'|'builtin'}` |
+| POST `/api/catalog/sync-ideas` | куратор | — | `IdeasSyncResult`; 401/403; 502 при пустом или сломанном источнике |
 | POST `/api/groups/:id/thanks` | получатель, revealed | `ThanksInput` | 204 |
 | POST `/api/groups/:id/remind` | организатор, drawn | — | 204 (не чаще раза в 10 мин, иначе 429) |
 | POST `/api/groups/:id/recipient/ideas` | даритель | — | `IdeasResult` |
@@ -63,7 +71,7 @@
 | GET `/api/notifications` | авториз. | — | `NotificationsPage` |
 | POST `/api/notifications/read` | авториз. | `{ids?: string[]}` | 204 |
 | POST `/api/cron` | `Authorization: Bearer CRON_SECRET` | — | `{ran: string[]}` |
-| POST `/api/telegram/webhook` | Telegram | update | 200 |
+| POST `/api/telegram/webhook` | Telegram | update | 200. `/start join_КОД` → сообщение с кнопкой web_app на `/j/КОД`; `/start` → кнопка на главную; `/start ТОКЕН` и голый токен привязывают чат, как раньше |
 
 ## Только тенге
 
@@ -84,3 +92,23 @@
 Переменные окружения: `CURATOR_USER_IDS` (кураторы), `OPENROUTER_API_KEY` / `AI_MODELS` (необязательно: ИИ-автотеги; без ключа или при ошибке — словарь `keywordTags`).
 
 Начальная заливка: `DATABASE_URL=<прод> npm run seed:catalog` (читает `scripts/demo-urls.json`, идемпотентно).
+
+## Telegram Mini App
+
+Тот же адаптивный фронтенд, открытый внутри Telegram (кнопка меню бота и web_app-кнопки). Фронтенд берёт `Telegram.WebApp.initData` и шлёт `POST /api/auth/telegram`; дальше всё идёт по обычной cookie-сессии и тем же маршрутам. Сервер ищет пользователя по `users.tgChatId = user.id` (в личном чате chat id совпадает с user id) или создаёт нового: имя из `first_name` (до 40 знаков, без `@`), случайный аватар, без почты и пароля. Username и фото Telegram не сохраняются и не отдаются. Настройка бота после деплоя: `npm run tg:menu` (кнопка меню и команда `/start`).
+
+## Единое раскрытие пар (revealAt)
+
+`GroupInput`/`PatchGroupInput.revealAt` — ISO-время (nullable). `null` — по умолчанию 12:00 в часовом поясе группы в день `exchangeDate`. `Group.revealAt` — действующее время, `revealAtCustom` — задано ли вручную. Все пары раскрываются одновременно: лениво при любом запросе после времени и по `/api/cron`; переход `drawn -> revealed` атомарный и один раз, уведомления (лента и Telegram) создаются в той же транзакции с `dedupeKey reveal:<group>:<user>`. `POST /reveal/open` («Раскрыть сейчас») раскрывает немедленно. До раскрытия `GET /reveal` — 409 `not_revealed` с `details: {revealAt}` (без `secondsLeft`, чтобы ответ не зависел от пары); таймер — по `GET /reveal/status`. После раскрытия все участники видят всю цепочку, `someHidden` всегда false; `POST /reveal/consent` оставлен для совместимости и ничего не меняет.
+
+## Анонимный чат
+
+Сервер заменяет в сообщениях имена, ники, телефоны, почту, ссылки на мессенджеры и самопредставления на `▒▒▒`. Оригинал не хранится; сообщения пересчитываются при чтении (переименования, старые записи). `Message.masked: true` и `hidden` присутствуют только если что-то скрыто, иначе у сообщения ровно четыре поля. То же применяется к ответам ботов и превью уведомлений.
+
+## Опросник и идеи
+
+`interestDetails` — `{ [interestId]: { [questionId]: string | string[] } }`, ответы по вопросам из `src/shared/quiz.ts` (2-4 вопроса на интерес), текст до 120 символов, до 20 интересов; неизвестные интересы, вопросы и варианты молча отбрасываются. Хранятся в `memberships.interest_details`, видны Санте в `Recipient.wishlist.interestDetails`. Идеи: шаблоны по ответам (например, «Виниловая пластинка Queen») идут первыми со ссылками на Kaspi и Wildberries, затем общие идеи; учитываются бюджет и «что не дарить».
+
+## База идей gift_ideas
+
+`POST /api/catalog/sync-ideas` (куратор, до 12 в час) читает `IDEAS_SOURCE_URL` (по умолчанию `https://santa-ideas.vercel.app/api/data`; только https, запрос через `safeFetch`, 5 с, только этот хост). Импортируются статусы `new` и `keep`; `remove`/`fix`, неуместные и некорректные пропускаются; идемпотентно по `id`; исчезнувшие из источника строки удаляются; пустой источник — 502, таблица не меняется. Пока таблица пуста, подсказки используют встроенный список. Из консоли: `npm run sync:ideas`.

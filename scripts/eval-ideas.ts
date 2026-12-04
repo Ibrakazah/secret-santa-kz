@@ -57,6 +57,7 @@ const wl = (c: Case): Wishlist => ({
   items: c.items.map((title, k) => ({ id: String(k), title, comment: null, url: null, imageUrl: null, price: null, currency: null })),
   dontGift: c.dontGift,
   sizes: c.sizes ?? '',
+  interestDetails: {},
 });
 
 // «Дежурные» подарки, которые подходят всем и никому: плед, термокружка, свеча, настольная игра, сертификат в кофейню.

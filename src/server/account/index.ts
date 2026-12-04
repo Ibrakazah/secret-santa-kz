@@ -41,7 +41,7 @@ export async function deleteAccount(db: DB, userId: string) {
       } else {
         await tx
           .update(memberships)
-          .set({ ghost: true, sizes: '', dontGift: '', revealConsent: false })
+          .set({ ghost: true, sizes: '', dontGift: '', interestDetails: {}, revealConsent: false })
           .where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
         await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, g.id), eq(wishlistItems.userId, userId)));
         if (g.organizerId === userId) {

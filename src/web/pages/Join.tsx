@@ -6,6 +6,7 @@ import { ErrorBox, Spinner } from '../components/Ui';
 import { ApiError } from '../lib/api';
 import { useTitle } from '../lib/title';
 import { IlluEnvelope } from '../components/Illustrations';
+import { useMainButton } from '../components/TgBridge';
 
 export function JoinPage() {
   const { code = '' } = useParams();
@@ -16,6 +17,10 @@ export function JoinPage() {
     invalidate: [['groups']],
     onSuccess: (r) => nav(`/g/${r.groupId}`),
   });
+
+  const canJoin = !!me && !!invite.data && invite.data.status === 'open' && !invite.data.isMember;
+  // В Mini App «Вступить» — главная кнопка Telegram; обычную на экране тогда не рисуем.
+  const tgMain = useMainButton({ text: 'Вступить в группу', onClick: () => join.mutate(), busy: join.isPending, show: canJoin });
 
   useTitle(invite.data ? `Приглашение в «${invite.data.name}»` : 'Приглашение');
 
@@ -74,7 +79,7 @@ export function JoinPage() {
           </>
         ) : closed ? (
           <p className="notice notice-warn">Жеребьёвка уже прошла — вступить нельзя.</p>
-        ) : me ? (
+        ) : tgMain ? null : me ? (
           <button className="btn btn-primary btn-block" onClick={() => join.mutate()} disabled={join.isPending}>
             {join.isPending ? 'Вступаем…' : 'Вступить в группу'}
           </button>

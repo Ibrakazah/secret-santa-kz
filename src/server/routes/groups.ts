@@ -13,6 +13,8 @@ import {
 } from '../http.js';
 import { purgeBots } from '../bots/store.js';
 import { cancelDraw, checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
+import { revealDue, revealIfDue } from '../pairs/reveal.js';
+import { effectiveRevealAt } from '../../shared/time.js';
 
 export const groupsRoutes = new Hono<AppEnv>();
 
@@ -23,6 +25,12 @@ function assertTz(tz: string) {
   } catch {
     throw new HttpError(400, 'validation', 'Неизвестный часовой пояс');
   }
+}
+
+/** Время раскрытия: не в прошлом (для немедленного — кнопка «Раскрыть сейчас») и не раньше жеребьёвки. */
+function assertRevealAt(revealAt: Date, drawAt: Date, now: Date) {
+  if (revealAt.getTime() < now.getTime() - 60_000) throw new HttpError(400, 'validation', 'Время раскрытия уже прошло. Чтобы раскрыть сейчас, нажмите «Раскрыть сейчас».');
+  if (revealAt.getTime() < drawAt.getTime()) throw new HttpError(400, 'validation', 'Раскрытие не может быть раньше жеребьёвки');
 }
 
 function inviteCode(rng: () => number) {
@@ -39,6 +47,8 @@ export function serializeGroup(g: GroupRow) {
     exchangeDate: g.exchangeDate,
     tz: g.tz,
     autoDraw: g.autoDraw,
+    revealAt: effectiveRevealAt(g).toISOString(),
+    revealAtCustom: g.revealAt !== null,
     inviteCode: g.inviteCode,
     status: g.status,
     organizerId: g.organizerId,
@@ -90,6 +100,9 @@ groupsRoutes.get('/groups', requireAuth, async (c) => {
     .innerJoin(groups, eq(groups.id, memberships.groupId))
     .where(and(eq(memberships.userId, userId), eq(memberships.ghost, false)))
     .orderBy(sql`${groups.createdAt} desc`);
+  // раскрытие по времени: если у группы пора — раскрываем прямо сейчас, не дожидаясь cron
+  const { now } = c.get('deps');
+  for (const r of rows) if (revealDue(r.g, now())) r.g = await revealIfDue(db, r.g, now());
   const out: GroupSummary[] = rows.map(({ g, memberCount }) => ({
     id: g.id,
     name: g.name,
@@ -114,6 +127,8 @@ groupsRoutes.post('/groups', requireAuth, async (c) => {
   if (input.exchangeDate < todayIn(input.tz, new Date(input.drawAt))) {
     throw new HttpError(400, 'validation', 'Дата вручения не может быть раньше жеребьёвки');
   }
+  const revealAt = input.revealAt ? new Date(input.revealAt) : null;
+  if (revealAt) assertRevealAt(revealAt, new Date(input.drawAt), now());
   const id = await db.transaction(async (tx) => {
     let code = inviteCode(rng);
     for (let i = 0; i < 5; i++) {
@@ -123,7 +138,7 @@ groupsRoutes.post('/groups', requireAuth, async (c) => {
     }
     const [g] = await tx
       .insert(groups)
-      .values({ ...input, drawAt: new Date(input.drawAt), inviteCode: code, organizerId: userId })
+      .values({ ...input, drawAt: new Date(input.drawAt), revealAt, inviteCode: code, organizerId: userId })
       .returning();
     await tx.insert(memberships).values({ groupId: g.id, userId });
     return g.id;
@@ -138,19 +153,21 @@ groupsRoutes.get('/groups/:id', requireAuth, async (c) => {
   if (group.status === 'open' && group.autoDraw && group.drawAt.getTime() <= now().getTime()) {
     await runDueAutoDraws(db, rng, now());
   }
+  // «Ленивое» раскрытие: пришло revealAt — раскрываем все пары разом (атомарно, один раз), уведомления уходят в той же транзакции.
+  await revealIfDue(db, group, now());
   return c.json(await groupDetail(db, group.id, c.get('user').id));
 });
 
 groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   const input = await body(c, PatchGroupInput);
-  const { db } = c.get('deps');
+  const { db, now } = c.get('deps');
   if (!Object.values(input).some((v) => v !== undefined)) throw new HttpError(400, 'validation', 'Нечего менять');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
   const openOnly = ['name', 'budget', 'drawAt', 'autoDraw'] as const;
   if (group.status !== 'open' && openOnly.some((k) => input[k] !== undefined)) {
     throw conflict('После жеребьёвки можно менять только дату вручения', 'already_drawn');
   }
-  if (group.status === 'revealed' && input.exchangeDate) throw conflict('Раскрытие уже прошло');
+  if (group.status === 'revealed' && (input.exchangeDate || input.revealAt !== undefined)) throw conflict('Раскрытие уже прошло');
   const drawAt = input.drawAt ? new Date(input.drawAt) : group.drawAt;
   const exchangeDate = input.exchangeDate ?? group.exchangeDate;
   if (input.drawAt && drawAt.getTime() < c.get('deps').now().getTime() - 10 * 60_000) {
@@ -159,9 +176,16 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   if (group.status === 'open' && exchangeDate < todayIn(group.tz, drawAt)) {
     throw new HttpError(400, 'validation', 'Дата вручения не может быть раньше жеребьёвки');
   }
+  const { revealAt: revealInput, ...rest } = input;
+  let revealAt: Date | null | undefined;
+  if (revealInput === null) revealAt = null; // вернуть значение по умолчанию (12:00 дня вручения)
+  else if (revealInput) {
+    revealAt = new Date(revealInput);
+    assertRevealAt(revealAt, drawAt, now());
+  }
   await db
     .update(groups)
-    .set({ ...input, drawAt: input.drawAt ? drawAt : undefined })
+    .set({ ...rest, drawAt: input.drawAt ? drawAt : undefined, ...(revealAt !== undefined ? { revealAt } : {}) })
     .where(eq(groups.id, group.id));
   return c.json(await groupDetail(db, group.id, c.get('user').id));
 });

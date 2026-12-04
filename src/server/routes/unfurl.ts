@@ -91,9 +91,11 @@ function request(url: URL, accept: string, signal: AbortSignal): Promise<Incomin
 }
 
 /** Безопасный GET: только публичные адреса (проверка при соединении и на каждом редиректе, ≤ 3), таймаут 5 с, лимит размера. */
-export async function safeFetch(raw: string, opts: { accept: string; maxBytes: number; truncate?: boolean }) {
+export async function safeFetch(raw: string, opts: { accept: string; maxBytes: number; truncate?: boolean; onlyHost?: string }) {
   let url = new URL(raw);
   for (let hop = 0; hop <= 3; hop++) {
+    // onlyHost: сервис ходит только на один заданный хост — редирект на другой хост считается ошибкой
+    if (opts.onlyHost && url.hostname.toLowerCase() !== opts.onlyHost.toLowerCase()) throw new Error('host');
     await assertPublic(url);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);

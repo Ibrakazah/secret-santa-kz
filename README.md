@@ -45,6 +45,7 @@
 | Анонимный чат | Сообщение наружу — ровно `{seq, mine, text, at}`, без автора | `src/server/pairs/routes.ts` | `tests/anonymity.test.ts` |
 | Статусы и общий прогресс | Прогресс — только числа «купили X из N», «получили Y из N» | `src/server/pairs/routes.ts` | `tests/flow.test.ts` |
 | Уведомления: жеребьёвка, сообщение, приближение даты | Telegram-бот + лента в приложении; напоминания за 3 дня, за 1 день и в день вручения; кнопка «Напомнить всем» | `src/server/notify/`, `src/server/jobs.ts` | профиль → «Подключить Telegram» → [@santakachbot](https://t.me/santakachbot) |
+| Telegram Mini App (бонус ТЗ): весь сценарий без установки приложения | Тот же адаптивный фронтенд открывается внутри Telegram; вход по подписи `initData` без пароля и кода, уведомления приходят сразу | `src/server/routes/tgapp.ts`, `src/server/telegram/`, `src/web/components/TgBridge.tsx` | `tests/tgapp.test.ts`; в боте кнопка меню или `/start`; ADR-30 |
 | Новогодний дизайн, адаптив под телефон | Mobile-first, свои SVG-аватары и иллюстрации, снег (выключается при `prefers-reduced-motion`) | `src/web/` | открыть на телефоне |
 | Деплой работает 7 дней после дедлайна | Vercel Hobby + Neon Free (не засыпают), фоновые задачи через `/api/cron` | `api/index.ts`, `vercel.json` | ссылка выше |
 | Пароли хешируются, ключи не в репозитории | scrypt с солью; `.env` в `.gitignore`, gitleaks в CI, тест на секреты в коде | `src/server/routes/auth.ts`, `.github/workflows/ci.yml` | `tests/auth.test.ts`, `tests/features.test.ts` |
@@ -108,7 +109,7 @@ npm test                # 152 теста
    - `RELAY_TOKEN` (необязательно; включает казахстанский ретранслятор парсера, см. раздел ниже);
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`.
    Миграции применяются при сборке.
-3. **Telegram:** `npm run tg:webhook` с теми же переменными.
+3. **Telegram:** `npm run tg:webhook` с теми же переменными, затем `npm run tg:menu` (кнопка меню бота открывает Mini App). Прямая ссылка `t.me/бот/app` требует, чтобы владелец бота создал приложение в BotFather (`/newapp`) с адресом `PUBLIC_URL`; без неё работают кнопка меню и web_app-кнопки в сообщениях бота. Вход проверен тестом `tests/tgapp.test.ts`, в Telegram Web (iframe) открытие разрешено заголовком `frame-ancestors` в `vercel.json`, но в живом клиенте не проверялось.
 4. **Фоновые задачи:** Vercel Cron: `/api/cron` в 05:00 UTC (10:00 Алматы — автожеребьёвки и напоминания, которые шлются не раньше 08:00 по поясу группы) и `/api/cron/demo` в 21:00 UTC (02:00 Алматы — сброс демо) плюс «ленивый» запуск после любых запросов к API. Для частых проверок автожеребьёвки можно добавить внешний пингер (cron-job.org): `POST /api/cron` с `Authorization: Bearer <CRON_SECRET>`.
 
 ## Парсер маркетплейсов и казахстанский ретранслятор

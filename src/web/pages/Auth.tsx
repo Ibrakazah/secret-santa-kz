@@ -12,6 +12,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ErrorBox, Spinner } from '../components/Ui';
 import { IlluTree } from '../components/Illustrations';
 import { AVATAR_IDS } from '../lib/avatars';
+import { useTgAuthError } from '../components/TgBridge';
 
 export function AuthPage() {
   const [params] = useSearchParams();
@@ -19,6 +20,7 @@ export function AuthPage() {
   const inviteCode = /^\/j\/([^/?#]+)/.exec(next)?.[1];
   const invitePreview = useInvite(inviteCode ? decodeURIComponent(inviteCode) : '', !!inviteCode);
   useTitle('Вход');
+  const tgError = useTgAuthError();
   const { data: me, isPending } = useMe();
   const config = useQuery({ queryKey: ['auth-config'], queryFn: () => api<AuthConfig>('/auth/config'), retry: false });
   const mockOn = config.isError ? true : !!config.data?.mock;
@@ -68,6 +70,12 @@ export function AuthPage() {
             : 'Анонимный обмен подарками: жеребьёвка, чат с неизвестным и раскрытие в день вручения.'}
         </p>
       </section>
+
+      {tgError && (
+        <p className="notice notice-warn" role="alert">
+          {tgError}
+        </p>
+      )}
 
       {invitePreview.data && (
         <section className="card postcard invite-mini" aria-label="Приглашение">
