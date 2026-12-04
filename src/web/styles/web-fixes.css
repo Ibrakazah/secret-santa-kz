@@ -59,3 +59,15 @@
 
 /* ---------- карточка группы: корона сразу после названия ---------- */
 .hm-title h3 .hm-crown { display: inline-flex; vertical-align: -2px; margin-left: 6px; }
+
+/* ---------- вкладки группы на телефоне и планшете: все видны сразу, без прокрутки за край ----------
+   Сетка с авто-колонками: на 375px — 3 в ряд (6 вкладок = 2 ряда), на планшете — все в один ряд.
+   Порядок вкладок не меняется; длинная подпись на очень узком экране переносится на вторую строку. */
+@media (max-width: 1023px) {
+  .tabs, .tabs[data-more], .tabs[data-less], .tabs[data-more][data-less] {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; overflow: visible;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .tab { min-width: 0; justify-content: center; gap: 4px; padding: 6px; font-size: .8rem; line-height: 1.15; white-space: normal; text-align: left; }
+  .tab > svg { flex: none; width: 16px; height: 16px; }
+}

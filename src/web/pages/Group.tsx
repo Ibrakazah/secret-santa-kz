@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { ChatSide } from '../../shared/api';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup } from '../lib/hooks';
 import { budgetText, dateRu, daysUntil, plural } from '../lib/format';
 import { Illu, IlluEnvelope } from '../components/Illustrations';
@@ -11,17 +10,17 @@ import { WishlistTab } from '../group/WishlistTab';
 import { ManageTab } from '../group/ManageTab';
 import { GiveTab } from '../group/GiveTab';
 import { SantaTab } from '../group/SantaTab';
-import { ChatTab, useChatUnread } from '../group/ChatTab';
+import { useChatUnread } from '../group/ChatTab';
+import { isUnwrapped } from '../lib/unwrap';
 import { RevealTab } from '../group/RevealTab';
 import { ApiError } from '../lib/api';
 import { useTitle } from '../lib/title';
 
-type TabId = 'people' | 'wishlist' | 'manage' | 'give' | 'santa' | 'chat' | 'reveal';
+type TabId = 'people' | 'wishlist' | 'manage' | 'give' | 'santa' | 'reveal';
 
 const TAB_ICON: Record<TabId, string> = {
   give: 'gift',
   santa: 'envelope',
-  chat: 'chat',
   wishlist: 'heart',
   people: 'users',
   reveal: 'sparkle',
@@ -69,18 +68,19 @@ export function GroupPage() {
   const q = useGroup(id);
   const status = q.data?.group.status;
   const drawn = status === 'drawn' || status === 'revealed';
-  const [sp, setSp] = useSearchParams();
-  const side: ChatSide = sp.get('side') === 'santa' ? 'santa' : 'recipient';
-  const unread = useChatUnread(id, drawn, tab === 'chat' ? side : null);
+  const [sp] = useSearchParams();
+  const loc = useLocation();
+  // Чат с получателем живёт во «Кому я дарю» (виден после распаковки коробки), с Сантой — в «Мой Санта».
+  // Бейдж открытого на экране треда не показываем: он уже читается.
+  const unread = useChatUnread(id, drawn, tab === 'santa' ? 'santa' : tab === 'give' && isUnwrapped(id) ? 'recipient' : null);
   const barRef = useRef<HTMLDivElement>(null);
 
   const isOrg = q.data?.me.isOrganizer ?? false;
   // Порядок вкладок фиксирован: недоступные скрываются, остальные не переставляются.
   const tabs: { id: TabId; label: string; badge?: number; fresh?: boolean }[] = [];
   if (drawn) {
-    tabs.push({ id: 'give', label: 'Кому я дарю' });
-    tabs.push({ id: 'santa', label: 'Мой Санта' });
-    tabs.push({ id: 'chat', label: 'Чаты', badge: unread.total });
+    tabs.push({ id: 'give', label: 'Кому я дарю', badge: unread.recipient });
+    tabs.push({ id: 'santa', label: 'Мой Санта', badge: unread.santa });
   }
   tabs.push({ id: 'wishlist', label: 'Вишлист' });
   tabs.push({ id: 'people', label: 'Участники' });
@@ -151,7 +151,14 @@ export function GroupPage() {
   if (!d) return <GroupSkeleton />;
   const stale = q.isError;
   const g = d.group;
+  // Старые ссылки на вкладку «Чаты» (уведомления, Telegram): /g/:id/chat?side=santa|recipient.
+  // Сторону знает только адресат ссылки; без параметра — «Кому я дарю».
+  if (tab === 'chat') {
+    const to = drawn ? (sp.get('side') === 'santa' ? 'santa' : 'give') : '';
+    return <Navigate to={`/g/${id}${to ? `/${to}#chat` : ''}`} replace />;
+  }
   if (tab && !tabs.some((t) => t.id === tab)) return <Navigate to={`/g/${id}`} replace />;
+  const jumpToChat = loc.hash === '#chat';
   const days = daysUntil(g.exchangeDate, g.tz);
   const showCount = status !== 'revealed' && days >= 0 && days < 100;
 
@@ -231,9 +238,8 @@ export function GroupPage() {
         {active === 'people' && <PeopleTab detail={d} />}
         {active === 'wishlist' && <WishlistTab groupId={id} budget={g.budget} currency={g.currency} />}
         {active === 'manage' && <ManageTab detail={d} />}
-        {active === 'give' && <GiveTab detail={d} />}
-        {active === 'santa' && <SantaTab detail={d} />}
-        {active === 'chat' && <ChatTab groupId={id} unread={unread} side={side} setSide={(x) => setSp({ side: x }, { replace: true })} />}
+        {active === 'give' && <GiveTab detail={d} jumpToChat={jumpToChat} />}
+        {active === 'santa' && <SantaTab detail={d} jumpToChat={jumpToChat} />}
         {active === 'reveal' && <RevealTab detail={d} />}
       </div>
     </div>

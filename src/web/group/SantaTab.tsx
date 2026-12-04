@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar';
 import { Switch } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
+import { ChatSection } from './ChatTab';
 
 type SantaState = 'searching' | 'bought' | 'received';
 
@@ -13,7 +14,7 @@ const COPY: Record<SantaState, { illu: 'santa-search' | 'gift-wrapped' | 'gift-o
   searching: {
     illu: 'santa-search',
     title: 'Санта ещё ищет',
-    text: 'Он выбирает подарок. Загляните в «Чаты» — он может написать вам или ответить на ваши вопросы.',
+    text: 'Он выбирает подарок. Он может написать вам в тайном чате ниже — или ответить на ваши вопросы.',
   },
   bought: {
     illu: 'gift-wrapped',
@@ -23,11 +24,11 @@ const COPY: Record<SantaState, { illu: 'santa-search' | 'gift-wrapped' | 'gift-o
   received: {
     illu: 'gift-open',
     title: 'Подарок у вас',
-    text: 'Спасибо, что отметили! Можно написать Санте в «Чатах» и сказать спасибо.',
+    text: 'Спасибо, что отметили! Можно написать Санте в тайном чате ниже и сказать спасибо.',
   },
 };
 
-export function SantaTab({ detail }: { detail: GroupDetail }) {
+export function SantaTab({ detail, jumpToChat = false }: { detail: GroupDetail; jumpToChat?: boolean }) {
   const { group, me } = detail;
   const q = useSanta(group.id, true);
   const received = useAct((value: boolean) => api(`/groups/${group.id}/received`, { body: { value } }), {
@@ -78,6 +79,7 @@ export function SantaTab({ detail }: { detail: GroupDetail }) {
           hint={me.received ? 'Спасибо, что отметили!' : 'Нажмите, когда подарок окажется у вас в руках'}
         />
       </section>
+      <ChatSection groupId={group.id} side="santa" jump={jumpToChat} />
     </div>
   );
 }

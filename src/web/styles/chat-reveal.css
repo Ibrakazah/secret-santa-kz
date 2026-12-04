@@ -162,3 +162,10 @@ body:has(.composer) .toasts { bottom: calc(150px + env(safe-area-inset-bottom));
 
 /* соседняя карточка не растягивается под высоту фото благодарности */
 .rv-grid { align-items: start; }
+
+/* Тайный чат встроен во «Кому я дарю» / «Мой Санта» отдельной секцией под основной карточкой */
+.chat-section { scroll-margin-top: 140px; }
+.chat-section-head { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.chat-section-head .section-title { margin: 0; }
+.chat-section-head p { margin: 0; }
+.chat-section .chat-log { min-height: 220px; }

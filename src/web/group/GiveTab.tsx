@@ -18,6 +18,7 @@ import type { SuggestedIdea } from '../../shared/ideaTemplates';
 import type { SuggestResult, Wishlist } from '../../shared/api';
 import { RecipientTags } from '../components/GiftQuestions';
 import { GiftUnwrap } from '../components/GiftUnwrap';
+import { ChatSection } from './ChatTab';
 
 /** Подборка под интересы получателя: ответы его опросника, угаданные по тексту категории и реальные товары из каталога. Без ИИ, имя получателя никуда не уходит. */
 function CatalogPicks({ groupId, wishlist, budget, currency }: { groupId: string; wishlist: Wishlist; budget: number; currency: string }) {
@@ -141,7 +142,7 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
   );
 }
 
-export function GiveTab({ detail }: { detail: GroupDetail }) {
+export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; jumpToChat?: boolean }) {
   const { group, me } = detail;
   const q = useRecipient(group.id, true);
   const [ideas, setIdeas] = useState(false);
@@ -205,6 +206,7 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
 
       {!r.gone && (
         <>
+      <ChatSection groupId={group.id} side="recipient" jump={jumpToChat} />
       <section className="card">
         <h2>Вишлист получателя</h2>
         <WishlistView wishlist={r.wishlist} groupCurrency={group.currency} />

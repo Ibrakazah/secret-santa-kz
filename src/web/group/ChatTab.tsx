@@ -8,7 +8,6 @@ import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
-import { onTablistKeyDown } from '../lib/tabs';
 
 /** Текст сообщения: скрытые сервером фрагменты (▒▒▒) выделены и поясняют, почему скрыты. */
 function MessageText({ m }: { m: Message }) {
@@ -50,7 +49,8 @@ const STARTERS = ['Какой у тебя любимый цвет?', 'Есть �
 
 type Unread = { total: number; recipient: number; santa: number };
 
-/** Бейджи непрочитанного по двум чатам: счётчик считает сервер, опрос идёт и когда вкладка «Чаты» закрыта. */
+/** Бейджи непрочитанного по двум чатам: счётчик считает сервер, опрос идёт и когда чат не на экране.
+ *  activeSide — тред, открытый на экране сейчас: его бейдж не показываем (он уже читается). */
 export function useChatUnread(groupId: string, enabled: boolean, activeSide: ChatSide | null): Unread {
   const r = useChat(groupId, 'recipient', false, enabled);
   const s = useChat(groupId, 'santa', false, enabled);
@@ -63,11 +63,14 @@ function Conversation({
   groupId,
   side,
   active,
+  jump,
   other,
 }: {
   groupId: string;
   side: ChatSide;
   active: boolean;
+  /** пришли по ссылке на чат (уведомление): при первой загрузке прокрутить к последнему сообщению */
+  jump: boolean;
   other: { name: string; avatar: React.ReactNode; head: React.ReactNode; note: string };
 }) {
   const q = useChat(groupId, side, active);
@@ -102,9 +105,25 @@ function Conversation({
     };
   }, [active, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Чат встроен в вкладку под основной карточкой, поэтому страницу не дёргаем без причины:
+  // при открытии — только если пришли по ссылке на чат; дальше — на своё сообщение
+  // или если низ чата и так был на экране (человек читает переписку).
+  const seenSeq = useRef<number | null>(null);
   useLayoutEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [lastSeq]);
+    if (q.isPending) return;
+    const end = endRef.current;
+    const prevSeq = seenSeq.current;
+    seenSeq.current = lastSeq;
+    if (!end) return;
+    if (prevSeq === null) {
+      if (jump) end.scrollIntoView({ block: 'end' });
+      return;
+    }
+    if (lastSeq === prevSeq) return;
+    const mine = msgs[msgs.length - 1]?.mine;
+    const nearEnd = end.getBoundingClientRect().top < window.innerHeight + 240;
+    if (mine || nearEnd) end.scrollIntoView({ block: 'end' });
+  }, [lastSeq, q.isPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = () => {
     const t = text.trim();
@@ -225,28 +244,26 @@ function Conversation({
   );
 }
 
-export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; unread: Unread; side: ChatSide; setSide: (s: ChatSide) => void }) {
-  const rec = useRecipient(groupId, true);
-
+/** Тайный чат отдельной секцией под основной карточкой «Кому я дарю» / «Мой Санта». */
+export function ChatSection({ groupId, side, jump }: { groupId: string; side: ChatSide; jump: boolean }) {
+  const rec = useRecipient(groupId, side === 'recipient');
+  const hid = `chat-title-${side}`;
   return (
-    <div className="stack-sm">
-      <div className="seg seg-wide" role="tablist" aria-label="Чаты" onKeyDown={onTablistKeyDown}>
-        <button role="tab" id="chat-tab-recipient" aria-controls="chat-panel" tabIndex={side === 'recipient' ? 0 : -1} aria-selected={side === 'recipient'} className={side === 'recipient' ? 'sel' : ''} onClick={() => setSide('recipient')}>
-          Получателю
-          {side !== 'recipient' && unread.recipient > 0 && <span className="tab-badge">{unread.recipient}</span>}
-        </button>
-        <button role="tab" id="chat-tab-santa" aria-controls="chat-panel" tabIndex={side === 'santa' ? 0 : -1} aria-selected={side === 'santa'} className={side === 'santa' ? 'sel' : ''} onClick={() => setSide('santa')}>
-          Моему Санте
-          {side !== 'santa' && unread.santa > 0 && <span className="tab-badge">{unread.santa}</span>}
-        </button>
+    <section className="chat-section stack-sm" id="chat" aria-labelledby={hid}>
+      <div className="chat-section-head">
+        <h2 id={hid} className="section-title">
+          {side === 'recipient' ? 'Тайный чат с получателем' : 'Тайный чат с Сантой'}
+        </h2>
+        <p className="on-dark small">
+          {side === 'recipient' ? 'Спросите о вкусах — получатель увидит только «Тайный Санта».' : 'Санта может задать вопрос о подарке. Кто он — узнаете при раскрытии.'}
+        </p>
       </div>
-      <div role="tabpanel" id="chat-panel" aria-labelledby={`chat-tab-${side}`}>
       {side === 'recipient' ? (
         <Conversation
-          key="recipient"
           groupId={groupId}
           side="recipient"
           active
+          jump={jump}
           other={{
             name: rec.data?.name ?? 'Получатель',
             avatar: rec.data ? <Avatar id={rec.data.avatar} size={34} /> : <SantaSilhouette size={34} />,
@@ -255,9 +272,8 @@ export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; u
           }}
         />
       ) : (
-        <Conversation key="santa" groupId={groupId} side="santa" active other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: 'Вы не знаете, кто это' }} />
+        <Conversation groupId={groupId} side="santa" active jump={jump} other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: 'Вы не знаете, кто это' }} />
       )}
-      </div>
-    </div>
+    </section>
   );
 }
