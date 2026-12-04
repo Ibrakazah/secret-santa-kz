@@ -310,7 +310,7 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
   });
   const sheet = (
     <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title="Провести жеребьёвку?" confirmLabel="Провести" busy={draw.isPending} onConfirm={() => draw.mutate()}>
-      <p>Пары определятся прямо сейчас, и это нельзя отменить. После жеребьёвки в группу уже не вступить.</p>
+      <p>Пары определятся прямо сейчас. После жеребьёвки в группу уже не вступить; отменить её можно до раскрытия во вкладке «Управление», но тогда все пары и чаты удалятся.</p>
       {n === 3 && <p className="notice notice-warn">В группе из 3 человек пары легко вычислить — лучше 4 и больше.</p>}
       {hint && n > 3 && (
         <p className="notice notice-warn">

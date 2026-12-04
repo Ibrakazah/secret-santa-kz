@@ -17,7 +17,7 @@ export function nextStep(g: GroupSummary): string {
     return g.isOrganizer ? 'Можно проводить жеребьёвку' : 'Ждём жеребьёвку от организатора';
   }
   if (g.status === 'drawn') return 'Выберите подарок и напишите в тайном чате';
-  return 'Скажите спасибо Санте';
+  return 'Пары открыты: загляните в «Раскрытие»';
 }
 
 function Countdown({ date }: { date: string }) {

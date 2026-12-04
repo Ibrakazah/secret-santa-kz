@@ -70,7 +70,7 @@ export function BotsBlock({ detail }: { detail: GroupDetail }) {
                 <small>бот</small>
               </div>
               <button className="btn btn-ghost-paper btn-xs" onClick={() => setEditing(b)}>
-                Заполнить вишлист
+                Вишлист бота
               </button>
               <button className="btn btn-link remove-member" aria-label={`Убрать бота ${b.name}`} onClick={() => setRemoving(b)}>
                 Убрать

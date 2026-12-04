@@ -159,3 +159,6 @@ body:has(.composer) .toasts { bottom: calc(150px + env(safe-area-inset-bottom));
 @media (prefers-reduced-motion: reduce) {
   .rv-photo, .rv-photo:hover { transform: none; transition: none; }
 }
+
+/* соседняя карточка не растягивается под высоту фото благодарности */
+.rv-grid { align-items: start; }
