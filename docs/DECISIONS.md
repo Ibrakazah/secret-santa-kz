@@ -278,7 +278,7 @@
 
 **Где в коде.** `src/server/routes/unfurl.ts` (`unfurlProduct`, `parseProduct`, `cleanTitle`), `src/server/market/wildberries.ts`, `src/server/market/slug.ts`, `src/shared/stores.ts`; фронт — `ProductPreview` в `src/web/group/WishlistTab.tsx`, `StoreBadge`/`PriceChip` в `src/web/components/WishlistView.tsx`.
 
-**Чем проверено.** `tests/market.test.ts` (8 тестов): определение магазина и обманные поддомены, «грязный» JSON-LD, microdata и OG, срезание SEO-хвостов, Wildberries на поддельном CDN (бренд, фото, цена из истории, угадывание корзины без перебора, кеш), недоступный WB → 422, транслит, маршрут целиком, заглушка «Just a moment». Вручную на проде (сервер в США) 4.12.2026: Wildberries, Flip, Sulpak — полная карточка; Kaspi, Ozon — название из адреса.
+**Чем проверено.** `tests/market.test.ts` (18 тестов, из них 10 — регрессии по независимому ревью: линейное время на страницах-ловушках, форматы цен, `constructor` в адресе, ложный транслит, служебные диапазоны IP, повторный перебор WB): определение магазина и обманные поддомены, «грязный» JSON-LD, microdata и OG, срезание SEO-хвостов, Wildberries на поддельном CDN (бренд, фото, цена из истории, угадывание корзины без перебора, кеш), недоступный WB → 422, транслит, маршрут целиком, заглушка «Just a moment». Вручную на проде (сервер в США) 4.12.2026: Wildberries, Flip, Sulpak — полная карточка; Kaspi, Ozon — название из адреса.
 
 ### ADR-13. Секреты не в репозитории
 

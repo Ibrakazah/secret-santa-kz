@@ -4,12 +4,12 @@
 
 const RU_WORDS = new Set(
   `smartfon smartfony noutbuk noutbuki naushniki besprovodnye besprovodnaya besprovodnoi nabor nabory kniga knigi igra igry nastolnaya nastolnye
-  kolonka portativnaya chasy umnye umnaya umnyi kofe chai pled kruzhka kruzhki sumka ryukzak termos termokruzhka lampa igrushka igrushki konstruktor
-  parfyum parfyumernaya voda krem podarochnyi podarochnye podarochnyi sertifikat televizor planshet fen utyug pylesos chainik mikser blender kreslo
-  kurtka krossovki botinki shapka sharf perchatki noski plate futbolka khudi svitshot dlya i s v na iz bez po ot chekhol steklo zaryadnoe ustroistvo
-  kabel mysh klaviatura monitor kamera fotoapparat robot ochki elektricheskaya elektricheskii zubnaya shchetka britva massazher svecha svechi aromat
-  dukhi tualetnaya kosmetika ukhod uvlazhnyayushchii shampun gel krem-gel postelnoe bele podushka odeyalo polotentse posuda skovoroda kastryulya
-  nozh nozhi tarelka bokal bokaly stakan sok shokolad konfety chernyi chernaya chernye belyi belaya belye seryi seraya serye sinii sinyaya krasnyi
+  kolonka portativnaya chasy umnye umnaya umnyi   pled kruzhka kruzhki sumka ryukzak termos termokruzhka lampa igrushka igrushki konstruktor
+  parfyum parfyumernaya voda krem podarochnyi podarochnye podarochnyi sertifikat televizor planshet  utyug pylesos chainik   kreslo
+  kurtka krossovki botinki shapka sharf perchatki noski  futbolka khudi svitshot dlya i s v na iz bez po ot chekhol steklo zaryadnoe ustroistvo
+  kabel mysh klaviatura  kamera fotoapparat  ochki elektricheskaya elektricheskii zubnaya shchetka britva massazher svecha svechi aromat
+  dukhi tualetnaya kosmetika ukhod uvlazhnyayushchii shampun  krem-gel postelnoe bele podushka odeyalo polotentse posuda skovoroda kastryulya
+  nozh nozhi tarelka bokal bokaly stakan  shokolad konfety chernyi chernaya chernye belyi belaya belye seryi seraya serye sinii sinyaya krasnyi
   krasnaya zelenyi zelenaya rozovyi rozovaya goluboi zheltyi zolotoi serebristyi bezhevyi korichnevyi fioletovyi muzhskoi muzhskaya zhenskii zhenskaya
   detskii detskaya detskie sportivnyi sportivnaya podarok podarki kalendar ezhednevnik bloknot ruchka ruchki risovaniya kraski kisti albom
   pazl pazly myagkaya figurka sbornaya avtomobil vertolet kvadrokopter samokat velosiped gantel kovrik iogi butylka
@@ -17,7 +17,7 @@ const RU_WORDS = new Set(
 );
 
 // явные признаки русского транслита, которых почти не бывает в английских словах
-const MARKERS = /(zh|kh|shch|ts[aeiouy]|yu|ya|ija$|[^aeiou]yi$|ii$|yy$|iy$|aya$|oe$|ye$|ykh$|ikh$|ogo$|nyi$|tsiya$)/;
+const MARKERS = /(zh|kh|shch|yu|ija$|[^aeiou]yi$|ii$|yy$|iy$|aya$|ykh$|ikh$|ogo$|nyi$|tsiya$)/;
 const LATIN_KEEP = new Set(['iphone', 'ipad', 'airpods', 'macbook', 'xiaomi', 'redmi', 'yandex', 'yamaha', 'toyota', 'hyundai', 'kenya', 'maya', 'zhiyun', 'lego', 'diego']);
 // мягкий знак транслит теряет — для частых слов пишем как надо
 const EXACT: Record<string, string> = {
@@ -53,7 +53,7 @@ export function toCyrillic(word: string): string {
     if (ch === 'y') {
       // после гласной — «й» (maika), иначе «ы» (umnye)
       out += i > 0 && VOWELS.includes(word[i - 1]) ? 'й' : 'ы';
-    } else out += SINGLE[ch] ?? ch;
+    } else out += Object.hasOwn(SINGLE, ch) ? SINGLE[ch] : ch;
     i++;
   }
   return out;
@@ -66,10 +66,10 @@ export function humanizeSlug(words: string[]): string {
   const lower = words.map((w) => w.toLowerCase());
   const ru = lower.map((w) => w.length > 2 && isRussian(w));
   const out = lower.map((w, i) => {
-    if (BRAND_CASE[w]) return BRAND_CASE[w];
+    if (Object.hasOwn(BRAND_CASE, w)) return BRAND_CASE[w];
     // предлоги (для, с, в) — только между русскими словами, иначе это часть модели: «Magnifica S»
     const shortRu = w.length <= 2 && RU_WORDS.has(w) && (ru[i - 1] || ru[i + 1]);
-    if (ru[i] || shortRu) return EXACT[w] ?? toCyrillic(w);
+    if (ru[i] || shortRu) return Object.hasOwn(EXACT, w) ? EXACT[w] : toCyrillic(w);
     if (/^\d+(gb|tb|mb)$/.test(w)) return w.toUpperCase(); // 128gb → 128GB
     if (/\d/.test(w) && /[a-z]/.test(w) && !/^\d+(mm|ml|sm|kg|g|l|m)$/.test(w)) return w.toUpperCase(); // 1000xm5 → 1000XM5
     if (w.length <= 2 && !UNITS.has(w)) return w.toUpperCase(); // модель «S», «WH»

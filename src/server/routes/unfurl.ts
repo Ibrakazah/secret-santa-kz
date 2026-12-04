@@ -20,6 +20,9 @@ PRIVATE_V6.addSubnet('fc00::', 7, 'ipv6'); // ULA
 PRIVATE_V6.addSubnet('fe80::', 10, 'ipv6'); // link-local
 PRIVATE_V6.addSubnet('fec0::', 10, 'ipv6'); // site-local
 PRIVATE_V6.addSubnet('ff00::', 8, 'ipv6'); // multicast
+PRIVATE_V6.addSubnet('::', 96, 'ipv6'); // IPv4-compatible (::7f00:1)
+PRIVATE_V6.addSubnet('2002::', 16, 'ipv6'); // 6to4 — внутри может быть любой IPv4
+PRIVATE_V6.addSubnet('2001::', 32, 'ipv6'); // Teredo
 
 export function isPrivateIp(ip: string): boolean {
   if (isIP(ip) === 6) {
@@ -43,6 +46,9 @@ export function isPrivateIp(ip: string): boolean {
     (a === 169 && b === 254) ||           // link-local / метаданные облака
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
+    (a === 192 && b === 0 && (p[2] === 0 || p[2] === 2)) || // служебные и документационные
+    (a === 198 && b === 51 && p[2] === 100) ||
+    (a === 203 && b === 0 && p[2] === 113) ||
     (a === 198 && (b === 18 || b === 19)) ||
     a >= 224
   );
@@ -71,6 +77,7 @@ export async function safeFetch(raw: string, opts: { accept: string; maxBytes: n
       });
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get('location');
+        await res.body?.cancel().catch(() => {});
         if (!loc) throw new Error('redirect');
         url = new URL(loc, url);
         continue;
@@ -103,23 +110,40 @@ export async function safeFetchHtml(raw: string): Promise<string> {
   return new TextDecoder().decode(body);
 }
 
+// Сущности: числовые с проверкой диапазона (иначе fromCodePoint бросает), &amp; — последним, чтобы не декодировать дважды.
+const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '');
 const decode = (s: string) =>
   s
+    .replace(/&#(\d{1,8});/g, (_, n) => codePoint(Number(n)))
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h) => codePoint(parseInt(h, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    .trim();
 
-function meta(html: string, prop: string): string | null {
-  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i');
-  const tag = html.match(re)?.[0];
-  const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
-  return content ? decode(content) : null;
-}
-
-const toPrice = (v: unknown): number | null => {
+/**
+ * Цена из строки магазина: «12 990», «1,299», «12.990», «1 299,90», «1,299.99».
+ * Последний разделитель перед ровно тремя цифрами — тысячи, иначе — дробная часть.
+ */
+export const toPrice = (v: unknown): number | null => {
   if (v == null) return null;
-  const n = Number(String(v).replace(/[^\d.,]/g, '').replace(/\s/g, '').replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+  if (typeof v === 'number') return Number.isFinite(v) && Math.round(v) > 0 ? Math.round(v) : null;
+  const raw = String(v).replace(/[\s  ]/g, '');
+  if (/[a-zа-яё]/i.test(raw.replace(/(kzt|rub|usd|eur|тг|тенге|руб)\.?$/i, ''))) return null;
+  const digits = raw.replace(/[^\d.,]/g, '');
+  if (!/\d/.test(digits)) return null;
+  const last = Math.max(digits.lastIndexOf('.'), digits.lastIndexOf(','));
+  let n: number;
+  if (last === -1) n = Number(digits);
+  else {
+    const tail = digits.slice(last + 1);
+    const head = digits.slice(0, last).replace(/[.,]/g, '');
+    n = tail.length === 3 ? Number(head + tail) : Number(`${head}.${tail}`);
+  }
+  return Number.isFinite(n) && Math.round(n) > 0 ? Math.round(n) : null;
 };
 
 /** JSON-LD у магазинов бывает «грязным»: сырые переводы строк внутри строк (Sulpak) — чиним и пробуем ещё раз. */
@@ -135,21 +159,58 @@ function parseJsonLoose(raw: string): unknown {
 export function cleanTitle(t: string): string {
   return t
     .replace(/^\s*купить\s+/i, '')
-    .replace(/\s+в\s+(Алматы|Астане|Нур-Султане|Шымкенте|Караганде|Казахстане|Москве|России)(?![а-яё]).*$/i, '')
+    // город режем, только если за ним тире с хвостом магазина или конец строки
+    .replace(/\s+в\s+(Алматы|Астане|Нур-Султане|Шымкенте|Караганде|Казахстане|Москве|России)(?![а-яё])(\s*[–—-].*)?$/i, '')
     .replace(/\s+[–—|-]\s+(купить|цен[аы]|интернет-магазин|магазин|отзывы|доставка|характеристики)(?![а-яё]).*$/i, '')
-    .replace(/\s+\|\s+[^|]{2,40}$/, '')
+    // хвост после «|» — только если он похож на имя магазина: «Alser.kz», «Магазин …», «… shop»
+    .replace(/\s+\|\s+(?=[^|]{2,40}$)(?=[^|]*(\.[a-z]{2,4}\b|магазин|shop|market|store))[^|]*$/i, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
 }
 
+type Tags = { meta: Map<string, string>; ldjson: string[]; title: string | null };
+
+/**
+ * Один линейный проход по тегам. Регулярки вида «<meta[^>]+…» по всему документу на каждом теге дают
+ * квадратичное время: страница-ловушка на 1 МБ держала бы процесс минутами. Здесь [^<>] не даёт уйти дальше
+ * следующего тега, а содержимое <script> пропускается через indexOf.
+ */
+function scanTags(html: string): Tags {
+  const out: Tags = { meta: new Map(), ldjson: [], title: null };
+  const re = /<([a-z][a-z0-9]{0,15})\b([^<>]{0,2000})>/gi;
+  for (let m: RegExpExecArray | null; (m = re.exec(html)); ) {
+    const tag = m[1].toLowerCase();
+    const attrs = new Map<string, string>();
+    for (const a of m[2].matchAll(/([a-z:_-]{1,40})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
+      attrs.set(a[1].toLowerCase(), a[2] ?? a[3] ?? a[4] ?? '');
+    }
+    if (tag === 'script' || tag === 'title') {
+      const closeRe = tag === 'script' ? /<\/script\s*>/gi : /<\/title\s*>/gi;
+      closeRe.lastIndex = re.lastIndex;
+      const cm = closeRe.exec(html);
+      if (!cm) break;
+      const close = cm.index;
+      const inner = html.slice(re.lastIndex, close);
+      if (tag === 'script' && /^application\/ld(\+|&#x2b;|&#43;)json$/i.test((attrs.get('type') ?? '').trim())) out.ldjson.push(inner);
+      if (tag === 'title' && out.title == null) out.title = inner;
+      re.lastIndex = close + cm[0].length;
+      continue;
+    }
+    const key = (attrs.get('property') ?? attrs.get('name') ?? attrs.get('itemprop'))?.toLowerCase();
+    const content = attrs.get('content');
+    if (key && content != null && !out.meta.has(key)) out.meta.set(key, decode(content));
+  }
+  return out;
+}
+
 export function parseProduct(html: string, baseUrl: string): UnfurlResult {
   const out: UnfurlResult = { title: null, imageUrl: null, price: null, currency: null, partial: false };
-  // тип скрипта иногда экранирован: ld&#x2B;json
-  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld(?:\+|&#x2B;|&#43;)json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  const tags = scanTags(html.length > 1_000_000 ? html.slice(0, 1_000_000) : html);
+  for (const raw of tags.ldjson) {
     try {
-      const data: any = parseJsonLoose(m[1]);
-      const nodes: any[] = Array.isArray(data) ? data : data['@graph'] ?? [data];
+      const data: any = parseJsonLoose(raw);
+      const nodes: any[] = Array.isArray(data) ? data : data?.['@graph'] ?? [data];
       const product = nodes.find((n) => [n?.['@type']].flat().includes('Product'));
       if (product) {
         out.title ??= product.name ? decode(String(product.name)) : null;
@@ -164,11 +225,11 @@ export function parseProduct(html: string, baseUrl: string): UnfurlResult {
       /* битый JSON-LD — пропускаем */
     }
   }
-  const titleTag = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
-  out.title ??= meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (titleTag ? decode(titleTag) : null);
-  out.imageUrl ??= meta(html, 'og:image') ?? meta(html, 'twitter:image');
-  out.price ??= toPrice(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? itemprop(html, 'price'));
-  out.currency ??= meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency') ?? itemprop(html, 'priceCurrency');
+  const m = tags.meta;
+  out.title ??= m.get('og:title') ?? m.get('twitter:title') ?? (tags.title ? decode(tags.title) : null);
+  out.imageUrl ??= m.get('og:image') ?? m.get('twitter:image') ?? null;
+  out.price ??= toPrice(m.get('product:price:amount') ?? m.get('og:price:amount') ?? m.get('price'));
+  out.currency ??= m.get('product:price:currency') ?? m.get('og:price:currency') ?? m.get('pricecurrency') ?? null;
   if (out.imageUrl) {
     try {
       const abs = new URL(out.imageUrl, baseUrl);
@@ -181,23 +242,18 @@ export function parseProduct(html: string, baseUrl: string): UnfurlResult {
   if (out.imageUrl && /logo|favicon|\.svg(\?|$)/i.test(out.imageUrl)) out.imageUrl = null;
   if (out.title) out.title = cleanTitle(out.title);
   if (out.currency) {
-    const cur = out.currency.trim().toUpperCase();
-    out.currency = ['₸', 'ТГ', 'KZ', 'TENGE'].includes(cur) ? 'KZT' : cur === '₽' || cur === 'RUR' ? 'RUB' : cur.slice(0, 8);
+    const cur = String(out.currency).trim().toUpperCase().replace(/\.$/, '');
+    out.currency = ['₸', 'ТГ', 'KZ', 'TENGE', 'ТЕНГЕ'].includes(cur) ? 'KZT' : ['₽', 'RUR', 'РУБ'].includes(cur) ? 'RUB' : cur.slice(0, 8);
   }
   return out;
-}
-
-/** microdata: <meta itemprop="price" content="…"> или <span itemprop="price" content="…"> */
-function itemprop(html: string, name: string): string | null {
-  const tag = html.match(new RegExp(`<[^>]+itemprop=["']${name}["'][^>]*>`, 'i'))?.[0];
-  const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
-  return content ? decode(content) : null;
 }
 
 unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   const { url } = await body(c, UnfurlInput);
   const { db, now, fetchPage } = c.get('deps');
   await rateLimit(db, `unfurl:${c.get('user').id}`, 30, 3600, now());
+  // ссылка WB может стоить до 40 запросов к CDN — для неё отдельный, более строгий лимит
+  if (storeOf(url)?.id === 'wildberries') await rateLimit(db, `unfurl-wb:${c.get('user').id}`, 15, 3600, now());
   return c.json(await unfurlProduct(url, fetchPage ?? safeFetchHtml));
 });
 
@@ -223,7 +279,7 @@ export async function unfurlProduct(url: string, get: (u: string) => Promise<str
     try {
       const html = await get(url);
       const p = parseProduct(html, url);
-      if (p.title && !/^(404|403|access denied|just a moment|доступ ограничен)/i.test(p.title)) {
+      if (p.title && !/^(404|403|access denied|just a moment|доступ ограничен)(\s|$|[.:!—–-])/i.test(p.title)) {
         if (p.price != null && !p.currency) p.currency = store?.currency ?? null;
         return { ...p, store: store?.id ?? null, source: 'page' };
       }

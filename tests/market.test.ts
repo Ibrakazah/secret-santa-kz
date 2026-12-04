@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { storeOf, convert } from '../src/shared/stores';
-import { parseProduct, cleanTitle, unfurlProduct, titleFromUrl } from '../src/server/routes/unfurl';
+import { parseProduct, cleanTitle, unfurlProduct, titleFromUrl, toPrice, isPrivateIp } from '../src/server/routes/unfurl';
 import { wbArticle, wbBase, guessBasket, _resetWbCache } from '../src/server/market/wildberries';
 import { setup, makeGroup } from './helpers';
 
@@ -83,5 +83,86 @@ describe('парсер маркетплейсов', () => {
   it('страница-заглушка («404», «Just a moment») не выдаётся за товар', async () => {
     const r = await unfurlProduct('https://www.ozon.ru/product/termokruzhka-stanley-classic-473-ml-zelenyi-123456789/', async () => '<title>Just a moment...</title>');
     expect(r).toMatchObject({ title: 'Термокружка Stanley Classic 473 ml зеленый', partial: true, store: 'ozon', source: 'url' });
+  });
+
+  describe('регрессии по ревью', () => {
+    it('страница-ловушка не вешает процесс: линейное время на тысячах незакрытых тегов', () => {
+      for (const trap of ['<meta '.repeat(40000), '<'.repeat(200000), '<script '.repeat(40000), '<title '.repeat(40000), '<script type="application/ld+json">'.repeat(20000)]) {
+        const t = Date.now();
+        parseProduct(trap, 'https://x.kz/');
+        expect(Date.now() - t, trap.slice(0, 20)).toBeLessThan(1500);
+      }
+    });
+
+    it('слова-свойства Object в адресе не превращаются в код функции', () => {
+      expect(titleFromUrl('https://x.kz/p/lego-technic-constructor-set-123456789/')).toBe('LEGO Technic Constructor Set');
+      expect(titleFromUrl('https://x.kz/p/tostring-valueof-hasownproperty-1234567/')).not.toMatch(/function|native/);
+    });
+
+    it('апостроф в двойных кавычках, огромная числовая сущность и двойное экранирование', () => {
+      expect(parseProduct(`<meta property="og:title" content="Levi's Men's Jacket">`, 'https://x.kz/').title).toBe("Levi's Men's Jacket");
+      expect(parseProduct('<meta property="og:title" content="A &#99999999; B">', 'https://x.kz/').title).toBe('A  B'.replace('  ', ' '));
+      expect(parseProduct('<meta property="og:title" content="&amp;lt;b&amp;gt;x">', 'https://x.kz/').title).toBe('&lt;b&gt;x');
+    });
+
+    it('форматы цен', () => {
+      expect(toPrice('12 990')).toBe(12990);
+      expect(toPrice('1,299')).toBe(1299);
+      expect(toPrice('12.990')).toBe(12990);
+      expect(toPrice('1 299,90')).toBe(1300);
+      expect(toPrice('1,299.99')).toBe(1300);
+      expect(toPrice('12.990,00')).toBe(12990);
+      expect(toPrice('499.5')).toBe(500);
+      expect(toPrice('0.4')).toBeNull();
+      expect(toPrice('1e3')).toBeNull();
+      expect(toPrice('12 990 ₸')).toBe(12990);
+      expect(toPrice(386918)).toBe(386918);
+    });
+
+    it('товар, название которого начинается с «403», не считается заглушкой', async () => {
+      const r = await unfurlProduct('https://www.sulpak.kz/g/x', async () => '<title>403XL Cartridge HP</title>');
+      expect(r).toMatchObject({ title: '403XL Cartridge HP', source: 'page' });
+    });
+
+    it('английские названия не транслитерируются', () => {
+      expect(titleFromUrl('https://x.com/p/nike-air-max-shoe-12345678')).toBe('Nike Air Max Shoe');
+      expect(titleFromUrl('https://x.com/p/royal-canin-adult-dog-food-12345678')).toBe('Royal Canin Adult Dog Food');
+      expect(titleFromUrl('https://x.com/p/dell-ultrasharp-27-monitor-12345678')).toBe('Dell Ultrasharp 27 Monitor');
+      expect(titleFromUrl('https://x.com/p/whatsapp-watson-tablet-12345678')).toBe('Whatsapp Watson Tablet');
+    });
+
+    it('cleanTitle не режет обычные названия', () => {
+      expect(cleanTitle('Samsung Galaxy | 128GB | Black')).toBe('Samsung Galaxy | 128GB | Black');
+      expect(cleanTitle('Жизнь в России: книга')).toBe('Жизнь в России: книга');
+      expect(cleanTitle('Пылесос Dyson V15 | Alser.kz')).toBe('Пылесос Dyson V15');
+    });
+
+    it('валюта по-русски нормализуется', () => {
+      expect(parseProduct('<meta property="og:title" content="X"><meta property="product:price:amount" content="100"><meta property="product:price:currency" content="тенге">', 'https://x.kz/').currency).toBe('KZT');
+    });
+
+    it('Wildberries: ненайденный товар не перебирается повторно, том вне раскладки — без перебора', async () => {
+      let n = 0;
+      const get = async () => {
+        n++;
+        throw new Error('404');
+      };
+      const url = 'https://www.wildberries.ru/catalog/999999999/detail.aspx';
+      await expect(unfurlProduct(url, get)).rejects.toBeTruthy();
+      expect(n).toBeLessThanOrEqual(5); // vol 9999 далеко за раскладкой — только догадка и соседи
+      n = 0;
+      await expect(unfurlProduct('https://www.wildberries.ru/catalog/300000000/detail.aspx', get)).rejects.toBeTruthy();
+      const first = n;
+      n = 0;
+      await expect(unfurlProduct('https://www.wildberries.ru/catalog/300000000/detail.aspx', get)).rejects.toBeTruthy();
+      expect(first).toBe(40);
+      expect(n).toBe(0);
+    });
+
+    it('дополнительные служебные диапазоны IP', () => {
+      for (const ip of ['::7f00:1', '2002:7f00:1::', '2001:0:4136:e378::1', '192.0.0.1', '192.0.2.5', '198.51.100.7', '203.0.113.9']) expect(isPrivateIp(ip), ip).toBe(true);
+      expect(isPrivateIp('8.8.8.8')).toBe(false);
+      expect(isPrivateIp('2a00:1450:4001::1')).toBe(false);
+    });
   });
 });

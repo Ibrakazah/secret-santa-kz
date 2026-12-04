@@ -25,6 +25,7 @@ export function guessBasket(vol: number): number {
   return i === -1 ? VOL_EDGES.length + 1 + Math.floor((vol - VOL_EDGES[VOL_EDGES.length - 1]) / 216) : i + 1;
 }
 const basketCache = new Map<number, number>(); // vol → номер корзины
+const missCache = new Map<number, number>(); // nm → когда не нашли: повторный перебор 40 корзин не раньше чем через 10 минут
 
 const two = (n: number) => String(n).padStart(2, '0');
 export const wbBase = (basket: number, nm: number) =>
@@ -45,6 +46,7 @@ async function findBasket(nm: number, get: Fetch): Promise<{ basket: number; car
       basketCache.delete(vol);
     }
   }
+  if ((missCache.get(nm) ?? 0) > Date.now()) throw new Error('not found recently');
   // сначала догадка и соседи (обычно 1 запрос), потом все корзины разом
   const g = guessBasket(vol);
   const near = [g, g + 1, g - 1, g + 2, g - 2].filter((b) => b >= 1 && b <= MAX_BASKET);
@@ -53,7 +55,15 @@ async function findBasket(nm: number, get: Fetch): Promise<{ basket: number; car
   try {
     found = await Promise.any(near.map(tryOne));
   } catch {
-    found = await Promise.any(all.map(tryOne));
+    // том далеко за известной раскладкой — такого товара почти наверняка нет, не перебираем
+    if (vol > VOL_EDGES[VOL_EDGES.length - 1] * 2) throw new Error('unknown volume');
+    try {
+      found = await Promise.any(all.map(tryOne));
+    } catch (e) {
+      if (missCache.size > 5000) missCache.clear();
+      missCache.set(nm, Date.now() + 10 * 60_000);
+      throw e;
+    }
   }
   basketCache.set(vol, found.basket);
   return found;
@@ -90,4 +100,7 @@ export async function wildberries(nm: number, get: Fetch): Promise<WbProduct> {
   };
 }
 
-export const _resetWbCache = () => basketCache.clear();
+export const _resetWbCache = () => {
+  basketCache.clear();
+  missCache.clear();
+};
