@@ -3,11 +3,28 @@
 import { waitUntil } from '@vercel/functions';
 import { bootstrap } from '../src/server/bootstrap.js';
 
-const appPromise = bootstrap((p) => waitUntil(p.catch(() => {})));
+type App = Awaited<ReturnType<typeof bootstrap>>;
+let appPromise: Promise<App> | null = null;
+
+// Если холодный старт не достучался до базы (сетевой сбой Neon), не кешируем упавший промис:
+// иначе инстанс отвечал бы ошибкой на всё до перезапуска. Следующий запрос попробует заново.
+function getApp() {
+  appPromise ??= bootstrap((p) => waitUntil(p.catch(() => {}))).catch((e) => {
+    appPromise = null;
+    throw e;
+  });
+  return appPromise;
+}
+getApp().catch(() => {});
 
 export default {
   async fetch(req: Request) {
-    const app = await appPromise;
-    return app.fetch(req);
+    try {
+      const app = await getApp();
+      return app.fetch(req);
+    } catch (e) {
+      console.error('bootstrap failed', e);
+      return Response.json({ error: { code: 'internal', message: 'Сервер просыпается, повторите через секунду' } }, { status: 503 });
+    }
   },
 };

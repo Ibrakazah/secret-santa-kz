@@ -52,9 +52,11 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   const chatId: number | undefined = msg?.chat?.id;
   const text: string = msg?.text ?? '';
   if (!chatId) return c.json({ ok: true });
-  const m = text.match(/^\/start\s+([A-Za-z0-9_-]{10,64})/);
+  // Код приходит через deep link (/start КОД) или обычным сообщением: если чат с ботом уже открыт,
+  // Telegram-клиенты не всегда передают параметр start — тогда код из профиля просто вставляют в чат.
+  const m = text.trim().match(/^(?:\/start\s+)?([A-Za-z0-9_-]{20,64})$/);
   if (!m) {
-    await telegram?.send(chatId, 'Привет! Я присылаю уведомления «Тайного Санты». Чтобы подключить их, нажмите «Подключить Telegram» в профиле приложения.').catch(() => {});
+    await telegram?.send(chatId, 'Привет! Я присылаю уведомления «Тайного Санты». Откройте профиль в приложении, нажмите «Подключить Telegram» и пришлите сюда код оттуда.').catch(() => {});
     return c.json({ ok: true });
   }
   const [tok] = await db
@@ -62,7 +64,7 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
     .from(tgLinkTokens)
     .where(and(eq(tgLinkTokens.token, m[1]), isNull(tgLinkTokens.consumedAt), gt(tgLinkTokens.expiresAt, now())));
   if (!tok) {
-    await telegram?.send(chatId, 'Ссылка устарела. Откройте профиль в приложении и нажмите «Подключить Telegram» ещё раз.').catch(() => {});
+    await telegram?.send(chatId, 'Код не подошёл или устарел (он действует 30 минут). Откройте профиль в приложении и нажмите «Подключить Telegram» ещё раз.').catch(() => {});
     return c.json({ ok: true });
   }
   await db.transaction(async (tx) => {

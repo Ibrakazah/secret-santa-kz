@@ -382,3 +382,55 @@ describe('доставка в Telegram', () => {
     expect(env.sent.length).toBe(before + 1);
   });
 });
+
+describe('привязка Telegram', () => {
+  const hook = (app: import('./helpers').App, text: string, chatId = 777) =>
+    app.request('/api/telegram/webhook', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'hook-secret' },
+      body: JSON.stringify({ message: { chat: { id: chatId }, text } }),
+    });
+
+  it('код принимается и через /start, и обычным сообщением; пробное сообщение доходит', async () => {
+    const env = await setup();
+    const a = new Client(env.app, 'A');
+    await a.register('Алия');
+    const l1 = (await a.post('/me/telegram')).json;
+    expect(l1.code).toMatch(/^[A-Za-z0-9_-]{20,64}$/);
+    expect(l1.url).toContain(`start=${l1.code}`);
+
+    // чат уже открыт: пользователь присылает код без /start
+    expect((await hook(env.app, `  ${l1.code}  `)).status).toBe(200);
+    expect((await a.get('/me')).json.telegramLinked).toBe(true);
+    expect(env.sent.at(-1)?.text).toMatch(/Готово/);
+
+    // повторно тот же код не срабатывает
+    await hook(env.app, l1.code, 778);
+    expect(env.sent.at(-1)?.text).toMatch(/не подошёл/);
+
+    // deep link тоже работает
+    const l2 = (await a.post('/me/telegram')).json;
+    await hook(env.app, `/start ${l2.code}`, 779);
+    expect(env.sent.at(-1)?.text).toMatch(/Готово/);
+
+    // просто /start — подсказка, без привязки
+    await hook(env.app, '/start', 780);
+    expect(env.sent.at(-1)?.text).toMatch(/пришлите сюда код/);
+
+    expect((await a.post('/me/telegram/test')).status).toBe(204);
+    expect(env.sent.at(-1)).toMatchObject({ chatId: 779, text: expect.stringMatching(/Проверка связи/) });
+  });
+
+  it('пробное сообщение без привязки — 409, чужой секрет вебхука — 401', async () => {
+    const env = await setup();
+    const a = new Client(env.app, 'A');
+    await a.register('Бекзат');
+    expect((await a.post('/me/telegram/test')).status).toBe(409);
+    const bad = await env.app.request('/api/telegram/webhook', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'nope' },
+      body: JSON.stringify({ message: { chat: { id: 1 }, text: '/start x' } }),
+    });
+    expect(bad.status).toBe(401);
+  });
+});

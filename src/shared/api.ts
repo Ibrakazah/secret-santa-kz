@@ -274,5 +274,5 @@ export type NotificationDTO = z.infer<typeof NotificationDTO>;
 export const NotificationsPage = z.object({ items: z.array(NotificationDTO), unread: z.number() });
 export type NotificationsPage = z.infer<typeof NotificationsPage>;
 
-export const TelegramLink = z.object({ url: z.string().nullable(), configured: z.boolean() });
+export const TelegramLink = z.object({ url: z.string().nullable(), configured: z.boolean(), code: z.string().optional(), bot: z.string().optional() });
 export type TelegramLink = z.infer<typeof TelegramLink>;

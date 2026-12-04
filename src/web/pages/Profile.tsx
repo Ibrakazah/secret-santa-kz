@@ -32,15 +32,34 @@ export function ProfilePage() {
       toast('Профиль сохранён');
     },
   });
+  const [link, setLink] = useState<TelegramLink | null>(null);
   const tg = useAct(() => api<TelegramLink>('/me/telegram', { method: 'POST' }), {
     onSuccess: (r) => {
-      if (!r.configured || !r.url) setTgMissing(true);
-      else {
-        setTgMissing(false);
-        window.open(r.url, '_blank', 'noopener');
-      }
+      setTgMissing(!r.configured || !r.url);
+      // Ссылку показываем кнопкой, а не window.open: после await браузеры (Safari) блокируют всплывающее окно.
+      setLink(r.configured && r.url ? r : null);
     },
   });
+  const tgTest = useAct(() => api('/me/telegram/test', { method: 'POST' }), { onSuccess: () => toast('Отправили — проверьте чат с ботом') });
+
+  // Пока ждём привязку — раз в 3 секунды спрашиваем статус, чтобы профиль сам показал «подключено».
+  const wasLinked = me?.telegramLinked;
+  useEffect(() => {
+    if (!link) return;
+    const t = setInterval(async () => {
+      const m = await api<Me>('/me').catch(() => null);
+      if (m?.telegramLinked && !wasLinked) {
+        qc.setQueryData(['me'], m);
+        setLink(null);
+        toast('Telegram подключён');
+      }
+    }, 3000);
+    const stop = setTimeout(() => clearInterval(t), 30 * 60_000);
+    return () => {
+      clearInterval(t);
+      clearTimeout(stop);
+    };
+  }, [link, wasLinked]); // eslint-disable-line react-hooks/exhaustive-deps
   const logout = useAct(() => api('/auth/logout', { method: 'POST' }), {
     onSuccess: () => resetSession('/'),
     onError: () => resetSession('/'),
@@ -84,9 +103,38 @@ export function ProfilePage() {
         ) : (
           <p className="muted">Подключите бота, чтобы получать «Жеребьёвка прошла» и новые сообщения от Тайного Санты прямо в Telegram.</p>
         )}
-        <button className="btn btn-ghost-paper btn-block" onClick={() => tg.mutate()} disabled={tg.isPending}>
-          {me.telegramLinked ? 'Подключить заново' : 'Подключить Telegram'}
-        </button>
+        {link?.url ? (
+          <div className="tg-link stack-sm">
+            <a className="btn btn-primary btn-block" href={link.url} target="_blank" rel="noopener noreferrer">
+              Открыть @{link.bot} и нажать «Start»
+            </a>
+            <p className="muted small">
+              Если чат с ботом уже был открыт и ничего не произошло — скопируйте код и отправьте его боту обычным сообщением. Код действует 30 минут.
+            </p>
+            <div className="tg-code">
+              <code>{link.code}</code>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost-paper"
+                onClick={() => navigator.clipboard?.writeText(link.code ?? '').then(() => toast('Код скопирован'), () => {})}
+              >
+                <Icon name="copy" size={16} /> Копировать
+              </button>
+            </div>
+            <p className="hint-wait small" aria-live="polite">
+              <span className="dot-pulse" aria-hidden="true" /> {me.telegramLinked ? 'Бот ответит «Готово», когда чат переподключится.' : 'Ждём ответа от бота…'}
+            </p>
+          </div>
+        ) : (
+          <button className="btn btn-ghost-paper btn-block" onClick={() => tg.mutate()} disabled={tg.isPending}>
+            {tg.isPending ? 'Готовим ссылку…' : me.telegramLinked ? 'Подключить заново' : 'Подключить Telegram'}
+          </button>
+        )}
+        {me.telegramLinked && !link && (
+          <button className="btn btn-link" onClick={() => tgTest.mutate()} disabled={tgTest.isPending}>
+            Прислать пробное сообщение
+          </button>
+        )}
         {tgMissing && <p className="notice notice-warn">Бот пока не настроен. Уведомления доступны в приложении — колокольчик в шапке.</p>}
       </section>
 

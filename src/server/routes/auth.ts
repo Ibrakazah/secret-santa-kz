@@ -138,5 +138,19 @@ auth.post('/me/telegram', requireAuth, async (c) => {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_BOT_USERNAME) return c.json({ url: null, configured: false });
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url');
   await db.insert(tgLinkTokens).values({ token, userId: c.get('user').id, expiresAt: new Date(now().getTime() + 30 * 60_000) });
-  return c.json({ url: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=${token}`, configured: true });
+  return c.json({ url: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=${token}`, configured: true, code: token, bot: env.TELEGRAM_BOT_USERNAME });
+});
+
+/** Пробное сообщение в привязанный чат — чтобы пользователь сам убедился, что доставка работает. */
+auth.post('/me/telegram/test', requireAuth, async (c) => {
+  const { db, telegram, now } = c.get('deps');
+  const u = c.get('user');
+  if (!telegram || u.tgChatId == null) throw new HttpError(409, 'conflict', 'Сначала подключите Telegram');
+  await rateLimit(db, `tg-test:${u.id}`, 3, 600, now());
+  try {
+    await telegram.send(u.tgChatId, '✅ Проверка связи: уведомления «Тайного Санты» доходят.');
+  } catch {
+    throw new HttpError(502, 'internal', 'Telegram не принял сообщение — возможно, бот заблокирован. Подключите заново.');
+  }
+  return c.body(null, 204);
 });
