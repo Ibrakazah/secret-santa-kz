@@ -1,0 +1,104 @@
+/* Зональный файл пакета P6: экран группы, участники, Мой Санта, управление.
+   Пишите сюда только правила своего пакета; общий styles.css не трогать. */
+
+/* ---------- шапка группы ---------- */
+.group-head { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: start; }
+.group-head-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.group-head-top { justify-content: flex-start; align-items: center; gap: 8px 12px; }
+.group-head h1 { overflow-wrap: anywhere; }
+.group-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--fs-small); color: var(--snow-2); margin: 0; }
+.group-meta > span { white-space: nowrap; }
+
+.group-count { display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1; }
+.group-count strong { font: 700 var(--fs-display)/1 var(--font-display); color: var(--gold); }
+.group-count small { margin-top: 4px; font-size: var(--fs-caption); font-weight: 700; color: var(--snow-2); max-width: 11ch; line-height: 1.25; }
+.group-count .group-count-today { font-size: var(--fs-h2); }
+.garland-rule { grid-column: 1 / -1; display: block; margin-top: 4px; height: 18px; overflow: hidden; }
+
+/* скелет и ошибка */
+.gs-line, .gs-pill, .gs-card { background: linear-gradient(90deg, var(--bg-pine-2), var(--bg-pine-3), var(--bg-pine-2)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.gs-line { width: 70%; height: 28px; border-radius: var(--r-sm); }
+.gs-tabs { display: flex; gap: 6px; }
+.gs-pill { width: 110px; height: 44px; border-radius: var(--r-pill); flex: none; }
+.gs-card { height: 240px; border-radius: var(--r-card); }
+.group-error h2 { margin-top: 8px; }
+
+/* ---------- вкладки ---------- */
+.tabs { gap: 6px; background: rgba(7, 28, 25, .94); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); scroll-snap-type: none; }
+.tab { position: relative; min-height: 44px; padding: 8px 14px; gap: 8px; border: 0; font-size: .9rem; color: var(--snow-2); background: rgba(255, 255, 255, .06); scroll-snap-align: none; }
+.tab:hover:not(.on) { background: rgba(255, 255, 255, .12); }
+.tab.on { background: var(--snow); color: var(--ink); }
+.tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.tab-new { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px #f2c14e; }
+@media (min-width: 1024px) {
+  .tabs { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; position: static; margin: 0; padding: 4px 0 8px; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* ---------- участники ---------- */
+.people-summary { display: flex; flex-direction: column; gap: 10px; }
+.people-summary-line { margin: 0; font-size: var(--fs-small); color: var(--ink-2); }
+.people-summary-line strong { color: var(--ink); }
+.btn-lg { min-height: 52px; font-size: 1.05rem; }
+.crown { display: inline-flex; vertical-align: -3px; margin-left: 6px; color: var(--gold-deep); }
+.crown .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.avatar-gone { flex: none; border-radius: 50%; }
+
+.qr { padding: 12px; border-radius: var(--r-xs); background: #fff; margin: 8px; box-shadow: 0 0 0 6px #fff; outline: 2px dashed var(--cran); outline-offset: 6px; }
+.qr-inline { display: none; }
+.qr-sheet { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 0 12px; text-align: center; }
+.invite-actions .qr-open { display: inline-flex; }
+.invite-main { justify-content: center; }
+@media (min-width: 640px) {
+  .qr-inline { display: block; }
+  .invite-actions .qr-open { display: none; }
+}
+.link-field { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 2px 0 14px; border-radius: var(--r-md); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--paper-edge); color: var(--ink-2); }
+.link-field-text { flex: 1; min-width: 0; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.member-menu { position: relative; flex: none; }
+.member-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-popover); min-width: 190px; padding: 4px; border-radius: var(--r-lg); background: var(--paper-2); box-shadow: var(--sh-pop); }
+.member-menu-pop button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: var(--r-md); text-align: left; text-decoration: none; background: transparent; border: 0; color: var(--cran-2); font-weight: 800; }
+.member-menu-pop button:hover { background: var(--danger-bg); }
+
+/* ---------- Мой Санта ---------- */
+.santa-card { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.santa-card > * + * { margin-top: 0; }
+.santa-state { color: var(--ink); font-size: var(--fs-h3); }
+.santa-text, .santa-anon { max-width: 34ch; text-wrap: pretty; margin: 0; }
+.santa-anon { font-size: var(--fs-small); }
+.chip-ok { background: var(--ok-bg); color: var(--ok-ink); gap: 4px; }
+.santa-card .switch { text-align: left; }
+
+/* ---------- управление ---------- */
+.progress-panel { background: var(--bg-pine); color: var(--snow); border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.progress-sum { margin: 0; font: 700 var(--fs-small)/1.4 var(--font-body); }
+.progress-sum b { font: 700 1.25rem var(--font-display); color: var(--gold); }
+.garland-prog { overflow-x: auto; }
+.garland-prog svg { display: block; max-width: none; height: auto; }
+.bulb { transition: fill .3s; }
+.bulb-none { fill: #3a4f49; }
+.bulb-bought { fill: #f2c14e; filter: drop-shadow(0 0 6px #f2c14e); }
+.bulb-received { fill: #e04a66; filter: drop-shadow(0 0 6px #e04a66); }
+.garland-prog:not(.seen) .bulb { opacity: .3; }
+.garland-prog.seen .bulb { animation: on 300ms var(--ease-spring) both; animation-delay: calc(var(--i) * 80ms); transform-box: fill-box; transform-origin: center; }
+.progress-legend { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0; font-size: var(--fs-caption); font-weight: 700; color: var(--snow-2); }
+.progress-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot-bought { background: #f2c14e; }
+.dot-received { background: #e04a66; }
+.progress-rings { display: none; }
+.progress-rings .prog-ring { color: var(--snow); }
+.progress-remind { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.progress-remind small { color: var(--snow-2); font-size: var(--fs-caption); flex: 1 1 200px; }
+@media (min-width: 1024px) {
+  .progress-rings { display: flex; gap: 12px; justify-content: flex-start; }
+}
+.card-alert { box-shadow: var(--sh-paper); border-left: 4px solid var(--warn-edge); }
+.danger-zone { margin-top: 32px; padding-top: 16px; border-top: 1px dashed rgba(255, 255, 255, .15); }
+.danger-zone .btn-link-danger { color: var(--cran-light); text-decoration: none; }
+.danger-zone .btn-link-danger:hover { text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-line, .gs-pill, .gs-card { animation: none; }
+  .garland-prog .bulb, .garland-prog:not(.seen) .bulb { animation: none !important; opacity: 1 !important; }
+}

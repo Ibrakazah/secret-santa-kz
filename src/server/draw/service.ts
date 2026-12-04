@@ -6,6 +6,7 @@ import { draw, validatePairs, type DrawResult } from './algorithm.js';
 import { onDrawn, onAutodrawFail, onDrawCancelled } from '../notify/events.js';
 import { botsOnDrawn } from '../pairs/bots.js';
 import { HttpError, conflict } from '../http.js';
+import { effectiveRevealAt, REVEAL_GAP_MS } from '../../shared/time.js';
 
 async function loadInput(tx: Tx | DB, groupId: string) {
   const members = await tx
@@ -55,7 +56,11 @@ export async function runDraw(db: DB, groupId: string, rng: () => number, now: D
     if (bad) throw new Error(`draw produced invalid pairs: ${bad}`);
 
     await tx.insert(assignments).values(r.pairs.map((p) => ({ groupId, giverId: p.giver, receiverId: p.receiver })));
-    await tx.update(groups).set({ status: 'drawn', drawnAt: now, autoDraw: false }).where(eq(groups.id, groupId));
+    // Пары не должны раскрыться «сразу после жеребьёвки»: если время раскрытия уже прошло или наступит в ближайшие минуты
+    // (поздняя жеребьёвка в день вручения, ленивый автозапуск), фиксируем его как «через час» — организатор видит это в «Управлении».
+    const due = effectiveRevealAt(g).getTime();
+    const pinned = due < now.getTime() + 5 * 60_000 ? new Date(now.getTime() + REVEAL_GAP_MS) : undefined;
+    await tx.update(groups).set({ status: 'drawn', drawnAt: now, autoDraw: false, ...(pinned ? { revealAt: pinned } : {}) }).where(eq(groups.id, groupId));
     await onDrawn(tx, g, input.participants);
     await botsOnDrawn(tx, g, now);
     return { warning: r.warning };

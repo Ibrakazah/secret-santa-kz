@@ -1,33 +1,44 @@
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import type { CatalogItem } from '../../shared/api';
-import { tagTitle } from '../../shared/catalog';
-import type { Recommended } from '../../shared/gifts';
-import { storeOf } from '../../shared/stores';
+import type { SuggestedIdea } from '../../shared/ideaTemplates';
 import { money } from '../lib/format';
+import { storeOf } from '../../shared/stores';
+import { GiftSkeleton } from './GiftParts';
+import { whyFits } from './GiftProductCard';
 import { Icon } from './Icon';
-import { Spinner } from './Ui';
-import { PriceChip, StoreBadge, host } from './WishlistView';
+import { PriceChip, Thumb, host } from './WishlistView';
 
-const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
+export { whyFits };
 
-function QuizPhoto({ url }: { url: string | null }) {
-  const [bad, setBad] = useState(false);
-  if (!isHttp(url) || bad) return <div className="qp-photo qp-photo-empty" aria-hidden="true">🎁</div>;
+/** Название без артикулов («… 1234567»), с заглавной буквы. */
+const cleanTitle = (t: string) => {
+  const c = t.replace(/\s[\d_]{6,}\S*/g, '').replace(/\s+/g, ' ').trim();
+  return c ? c.charAt(0).toUpperCase() + c.slice(1) : t;
+};
+
+/** Компактная карточка 3.1: фото 104px слева, отметка выбора на фото, тело справа. Вся строка — чекбокс. */
+function PickRow({ on, onToggle, label, photo, children }: {
+  on: boolean;
+  onToggle: () => void;
+  label: string;
+  photo: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className="qp-photo">
-      <img src={`/api/img?u=${encodeURIComponent(url!)}`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />
-    </div>
+    <label className={`qp-row ${on ? 'on' : ''}`}>
+      <input type="checkbox" className="qp-check" checked={on} onChange={onToggle} aria-label={`Добавить в вишлист: ${label}`} />
+      <span className="qp-row-photo">
+        {photo}
+        <span className="qp-mark" aria-hidden="true">
+          <Icon name={on ? 'check' : 'plus'} size={18} />
+        </span>
+      </span>
+      <span className="qp-row-body">{children}</span>
+    </label>
   );
 }
 
-/** «Почему подходит» одной строкой: по какому интересу нашли товар. */
-export function whyFits(item: CatalogItem, interests: string[]): string {
-  const hit = item.tags.filter((t) => interests.includes(t)).map((t) => tagTitle(t).toLowerCase());
-  if (hit.length) return `по интересу: ${hit.slice(0, 2).join(', ')}`;
-  return 'подходит под бюджет группы';
-}
-
-/** Крупная карточка реального товара из каталога: фото, название, цена, магазин, ссылка и чекбокс выбора. */
+/** Карточка реального товара из каталога с чекбоксом выбора. */
 export function QuizProduct({ item, interests, currency, on, onToggle }: {
   item: CatalogItem;
   interests: string[];
@@ -36,31 +47,40 @@ export function QuizProduct({ item, interests, currency, on, onToggle }: {
   onToggle: () => void;
 }) {
   const store = storeOf(item.url);
+  const title = cleanTitle(item.title);
   return (
-    <label className={`qp-card ${on ? 'on' : ''}`}>
-      <input type="checkbox" className="qp-check" checked={on} onChange={onToggle} aria-label={`Добавить в вишлист: ${item.title}`} />
-      <QuizPhoto url={item.imageUrl} />
-      <div className="qp-body">
-        <div className="qp-top">
-          {store ? <StoreBadge store={store} /> : <span className="chip">{item.store || host(item.url)}</span>}
-          <span className="qp-mark" aria-hidden="true">{on ? <Icon name="check" size={16} /> : null}</span>
-        </div>
-        <strong className="qp-title">{item.title}</strong>
-        <small className="qp-why">{whyFits(item, interests)}</small>
-        <div className="qp-foot">
-          {item.price != null && item.price > 0 ? <PriceChip price={item.price} currency={item.currency} groupCurrency={currency} /> : <span className="chip">цена не указана</span>}
-          <a className="qp-link" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Открыть в магазине: ${item.title}`}>
-            В магазине <span aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </div>
-    </label>
+    <PickRow on={on} onToggle={onToggle} label={title} photo={<Thumb url={item.imageUrl} title={title} className="qp-thumb" />}>
+      <strong className="qp-title">{title}</strong>
+      <span className="qp-meta">
+        {item.price != null && item.price > 0 && <PriceChip price={item.price} currency={item.currency} groupCurrency={currency} />}
+        <span className="qp-shop">{store ? store.name : item.store || host(item.url)}</span>
+      </span>
+      <small className="qp-why">{whyFits(item, interests)}</small>
+      <a className="qp-link" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Открыть в магазине: ${title}`} onClick={(e) => e.stopPropagation()}>
+        В магазине <span aria-hidden="true">↗</span>
+      </a>
+    </PickRow>
+  );
+}
+
+/** Идея без конкретного товара: значок вместо фото, цена-ориентир. */
+function QuizIdea({ idea, currency, on, onToggle }: { idea: SuggestedIdea; currency: string; on: boolean; onToggle: () => void }) {
+  const price = idea.priceMin === idea.priceMax ? money(idea.priceMax, currency) : `${money(idea.priceMin, currency).replace(/\s\S+$/, '')}–${money(idea.priceMax, currency)}`;
+  return (
+    <PickRow on={on} onToggle={onToggle} label={idea.title} photo={<Thumb url={null} title={idea.title} className="qp-thumb" />}>
+      <strong className="qp-title">{idea.title}</strong>
+      <span className="qp-meta">
+        <span className="chip chip-gold">{price}</span>
+        {idea.specific && <span className="qp-shop">по ответам</span>}
+      </span>
+      <small className="qp-why">{idea.why}</small>
+    </PickRow>
   );
 }
 
 /**
- * Последний шаг опросника: сначала реальные товары из каталога, ниже — «ещё идеи» названиями.
- * Если по интересам в каталоге пусто — понятное сообщение и общие идеи выходят на первое место.
+ * Подборка в конце опросника: сначала конкретные идеи по ответам, затем реальные товары из каталога,
+ * ниже — «ещё идеи» названиями. Если по интересам в каталоге пусто — понятное сообщение, и идеи выходят на первое место.
  */
 export function QuizPicks({ interests, currency, products, loading, failed, hasMore, loadingMore, onMore, onRetry, selected, onToggle, ideas, ideaSel, onToggleIdea }: {
   interests: string[];
@@ -74,57 +94,68 @@ export function QuizPicks({ interests, currency, products, loading, failed, hasM
   onRetry: () => void;
   selected: Map<string, CatalogItem>;
   onToggle: (it: CatalogItem) => void;
-  ideas: Recommended[];
+  ideas: SuggestedIdea[];
   ideaSel: Set<string>;
-  onToggleIdea: (id: string) => void;
+  onToggleIdea: (idea: SuggestedIdea) => void;
 }) {
   const empty = !loading && !products.length;
+  const specific = ideas.filter((i) => i.specific);
+  const general = ideas.filter((i) => !i.specific);
   return (
     <div className="stack-sm">
-      {loading && <Spinner label="Ищем товары в каталоге…" />}
+      {specific.length > 0 && (
+        <div className="qp-ideas qp-specific">
+          <h4>По вашим ответам</h4>
+          <p className="muted small">Конкретные вещи, которые вы описали, — Санта сразу поймёт, что искать.</p>
+          <ul className="qp-rows">
+            {specific.map((r) => (
+              <li key={r.id}>
+                <QuizIdea idea={r} currency={currency} on={ideaSel.has(r.id)} onToggle={() => onToggleIdea(r)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {loading && <GiftSkeleton count={2} compact />}
       {failed && !products.length && (
         <div className="notice notice-warn" role="alert">
-          Каталог не открылся — пока можно выбрать общие идеи ниже.{' '}
+          Каталог не открылся — пока можно выбрать идеи ниже.{' '}
           <button type="button" className="btn-link" onClick={onRetry}>Повторить</button>
         </div>
       )}
       {empty && !failed && (
         <div className="notice notice-info">
           <strong>В каталоге пока нет товаров под {interests.length ? 'эти интересы' : 'этот бюджет'}.</strong>{' '}
-          Выберите общие идеи ниже — их можно будет заменить ссылкой на товар.
+          Выберите идеи ниже — их можно будет заменить ссылкой на товар.
         </div>
       )}
       {products.length > 0 && (
-        <ul className="qp-list" aria-label="Товары из каталога">
-          {products.map((it) => (
-            <li key={it.id}>
-              <QuizProduct item={it} interests={interests} currency={currency} on={selected.has(it.id)} onToggle={() => onToggle(it)} />
-            </li>
-          ))}
-        </ul>
+        <div className="qp-ideas">
+          <h4>Товары из каталога</h4>
+          <ul className="qp-rows" aria-label="Товары из каталога">
+            {products.map((it) => (
+              <li key={it.id}>
+                <QuizProduct item={it} interests={interests} currency={currency} on={selected.has(it.id)} onToggle={() => onToggle(it)} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {hasMore && (
         <button type="button" className="btn btn-ghost-paper show-more" disabled={loadingMore} onClick={onMore}>
           {loadingMore ? 'Загружаем…' : 'Показать ещё товары'}
         </button>
       )}
-      {ideas.length > 0 && (
+      {general.length > 0 && (
         <div className="qp-ideas">
-          <h4>{products.length ? 'Ещё идеи' : 'Общие идеи'}</h4>
-          <p className="muted small">Без конкретного товара — просто название и ориентир по цене.</p>
-          <ul className="qp-idea-list">
-            {ideas.map((r) => {
-              const on = ideaSel.has(r.id);
-              return (
-                <li key={r.id}>
-                  <label className={`qp-idea ${on ? 'on' : ''}`}>
-                    <input type="checkbox" checked={on} onChange={() => onToggleIdea(r.id)} />
-                    <span className="qp-idea-title">{r.title}</span>
-                    <small>до {money(r.priceMax, currency)}</small>
-                  </label>
-                </li>
-              );
-            })}
+          <h4>{products.length || specific.length ? 'Ещё идеи' : 'Общие идеи'}</h4>
+          <p className="muted small">Без конкретного товара — название и ориентир по цене. Ссылку на товар можно добавить потом.</p>
+          <ul className="qp-rows">
+            {general.map((r) => (
+              <li key={r.id}>
+                <QuizIdea idea={r} currency={currency} on={ideaSel.has(r.id)} onToggle={() => onToggleIdea(r)} />
+              </li>
+            ))}
           </ul>
         </div>
       )}

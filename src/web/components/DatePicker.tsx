@@ -19,6 +19,8 @@ const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n);
   return dateInput(d);
 };
+/** Сдвиг даты 'YYYY-MM-DD' на n дней (для быстрых чипов снаружи). */
+export const shiftDate = (iso: string, n: number) => addDays(iso, n);
 const addMonths = (iso: string, n: number) => {
   const d = parse(iso);
   const day = d.getDate();
@@ -30,17 +32,20 @@ const addMonths = (iso: string, n: number) => {
 };
 const clamp = (v: string, min?: string) => (min && v < min ? min : v);
 
-type Chip = { label: string; value: string };
+export type Chip = { label: string; value: string };
+
+/** Новогодние чипы: «Канун НГ» (31.12) и «1 января» — ближайшие к дате `from`. */
+export function newYearChips(from: string): Chip[] {
+  const y = parse(from).getFullYear();
+  const ny = `${y}-12-31` >= from ? y : y + 1;
+  return [
+    { label: 'Канун НГ', value: `${ny}-12-31` },
+    { label: '1 января', value: `${ny + 1}-01-01` },
+  ];
+}
 
 function defaultChips(today: string): Chip[] {
-  const y = parse(today).getFullYear();
-  const ny = `${y}-12-31` >= today ? y : y + 1;
-  return [
-    { label: 'Завтра', value: addDays(today, 1) },
-    { label: 'Через неделю', value: addDays(today, 7) },
-    { label: '31 декабря', value: `${ny}-12-31` },
-    { label: 'Новый год', value: `${ny + 1}-01-01` },
-  ];
+  return [{ label: 'Завтра', value: addDays(today, 1) }, { label: 'Через неделю', value: addDays(today, 7) }, ...newYearChips(today)];
 }
 
 export function DatePicker({
@@ -79,7 +84,7 @@ export function DatePicker({
         aria-label={`${label}: ${value ? dateLong(value) : 'не выбрана'}. Открыть календарь`}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="gift" size={18} />
+        <Icon name="calendar" size={18} />
         <span className="dp-value">{value ? dateLong(value) : 'Выберите дату'}</span>
         <Icon name="down" size={18} />
       </button>
@@ -144,7 +149,7 @@ function Calendar({
     const a = anchor.current;
     if (narrow || !a) return;
     const r = a.getBoundingClientRect();
-    const w = 332;
+    const w = 340;
     const h = ref.current?.offsetHeight ?? 380;
     const below = window.innerHeight - r.bottom;
     const aboveRoom = r.top;
@@ -158,6 +163,20 @@ function Calendar({
   useLayoutEffect(() => {
     place();
   }, [place, focus]);
+
+  // Десктоп: если снизу не хватает места, прокручиваем страницу, чтобы календарь открылся вниз
+  // и не накрыл заголовок формы (вверх — только когда прокрутить нельзя).
+  useEffect(() => {
+    const a = anchor.current;
+    if (window.innerWidth < 640 || !a) return;
+    const r = a.getBoundingClientRect();
+    const h = ref.current?.offsetHeight ?? 380;
+    const need = r.bottom + 6 + h + 8 - window.innerHeight;
+    if (need > 0 && r.top - need >= 96) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollBy({ top: need, behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }, [anchor]);
   useEffect(() => {
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
@@ -282,6 +301,9 @@ function Calendar({
           const out = dd.getMonth() !== m;
           const off = d < min;
           const sel = d === value;
+          const wd = dd.getDay();
+          const md = d.slice(5);
+          const ny = md === '12-31' ? 'канун Нового года' : md === '01-01' ? 'Новый год' : '';
           return (
             <button
               key={d}
@@ -292,8 +314,8 @@ function Calendar({
               disabled={off}
               aria-selected={sel}
               aria-current={d === today ? 'date' : undefined}
-              aria-label={`${dd.getDate()} ${MONTHS_GEN[dd.getMonth()]} ${dd.getFullYear()}${d === today ? ', сегодня' : ''}`}
-              className={`dp-day ${out ? 'out' : ''} ${sel ? 'sel' : ''} ${d === today ? 'today' : ''}`}
+              aria-label={`${dd.getDate()} ${MONTHS_GEN[dd.getMonth()]} ${dd.getFullYear()}${d === today ? ', сегодня' : ''}${ny ? `, ${ny}` : ''}`}
+              className={`dp-day ${out ? 'out' : ''} ${sel ? 'sel' : ''} ${d === today ? 'today' : ''} ${wd === 0 || wd === 6 ? 'we' : ''} ${ny ? 'ny' : ''}`}
               onClick={() => onPick(d)}
             >
               {dd.getDate()}
@@ -319,11 +341,9 @@ function Calendar({
   return createPortal(body, document.body);
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
 const PRESETS = ['09:00', '12:00', '18:00', '20:00'];
-const SLOTS = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
 
-/** Время чипами + селектом для остальных значений. Значение 'HH:mm'. */
+/** Время чипами; «Другое…» открывает поле времени. Значение 'HH:mm'. */
 export function TimePicker({
   value,
   onChange,
@@ -337,23 +357,44 @@ export function TimePicker({
   label: string;
 }) {
   const ok = (t: string) => !minTime || t >= minTime;
-  const slots = SLOTS.includes(value) || !value ? SLOTS : [...SLOTS, value].sort();
+  const [other, setOther] = useState(false);
+  const custom = other || (!!value && !PRESETS.includes(value));
   return (
     <div className="dp-time" role="group" aria-label={label}>
       <div className="dp-chips">
         {PRESETS.map((t) => (
-          <button key={t} type="button" disabled={!ok(t)} className={`dp-chip ${value === t ? 'sel' : ''}`} aria-pressed={value === t} onClick={() => onChange(t)}>
+          <button
+            key={t}
+            type="button"
+            disabled={!ok(t)}
+            className={`dp-chip ${!custom && value === t ? 'sel' : ''}`}
+            aria-pressed={!custom && value === t}
+            onClick={() => {
+              setOther(false);
+              onChange(t);
+            }}
+          >
             {t}
           </button>
         ))}
-        <select className="input dp-select" aria-label={`${label}: другое время`} value={value} onChange={(e) => onChange(e.target.value)}>
-          {slots.map((t) => (
-            <option key={t} value={t} disabled={!ok(t)}>
-              {t}
-            </option>
-          ))}
-        </select>
+        <button type="button" className={`dp-chip ${custom ? 'sel' : ''}`} aria-pressed={custom} aria-expanded={custom} onClick={() => setOther(true)}>
+          Другое…
+        </button>
       </div>
+      {custom && (
+        <input
+          type="time"
+          className="input dp-time-input"
+          aria-label={`${label}: своё время`}
+          value={value}
+          min={minTime}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) return;
+            onChange(minTime && v < minTime ? minTime : v);
+          }}
+        />
+      )}
     </div>
   );
 }

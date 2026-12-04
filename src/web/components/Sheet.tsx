@@ -18,12 +18,15 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // onClose часто приходит новой стрелкой на каждый рендер: держим в ref, чтобы эффект не перезапускался
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       // Tab не уходит из диалога на страницу под ним
@@ -54,7 +57,7 @@ export function Sheet({
       document.body.classList.remove('no-scroll');
       prevFocus?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div className="sheet-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

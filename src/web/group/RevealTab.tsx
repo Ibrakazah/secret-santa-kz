@@ -1,85 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { GroupDetail, RevealResult } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
-import { useAct, useMe, useReveal } from '../lib/hooks';
-import { dateRu, todayIn } from '../lib/format';
-import { Avatar } from '../components/Avatar';
-import { Confetti } from '../components/Confetti';
-import { Empty, ErrorBox, Spinner, Switch } from '../components/Ui';
-import { IlluGiftBox } from '../components/Illustrations';
+import { useAct, useMe, useReveal, useRevealStatus } from '../lib/hooks';
+import { dateTimeRu } from '../lib/format';
+import { ErrorBox, Spinner } from '../components/Ui';
 import { ConfirmSheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
+import { RevealCountdown } from '../components/RevealEnvelope';
+import { Avatar } from '../components/Avatar';
+import { Confetti } from '../components/Confetti';
+import { Icon } from '../components/Icon';
+import { Illu } from '../components/Illustrations';
 
-function Consent({ detail }: { detail: GroupDetail }) {
-  const { group, me } = detail;
-  const toast = useToast();
-  const [early, setEarly] = useState(false);
-  const consent = useAct((value: boolean) => api(`/groups/${group.id}/reveal/consent`, { body: { value } }), {
-    invalidate: [['group', group.id]],
-  });
-  const open = useAct((confirmEarly: boolean) => api(`/groups/${group.id}/reveal/open`, { body: confirmEarly ? { confirmEarly: true } : {} }), {
-    invalidate: [['group', group.id], ['groups']],
-    silent: true,
-    onSuccess: () => setEarly(false),
-    onError: (e) => {
-      if (e instanceof ApiError && e.code === 'conflict') setEarly(true);
-      else {
-        setEarly(false);
-        toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
-      }
-    },
-  });
-  const tooEarly = todayIn(group.tz) < group.exchangeDate;
+type Pair = RevealResult['pairs'][number];
+type RevealMe = { name: string; avatar: Pair['giver']['avatar'] } | null;
 
-  return (
-    <div className="stack">
-      <section className="card postcard stack-sm">
-        <h2>Раскрытие</h2>
-        <p>
-          В день вручения ({dateRu(group.exchangeDate)}) группа может узнать, кто кому дарил. Если вы согласны раскрыться, ваша пара
-          появится на экране раскрытия. Решить можно в любой момент до его открытия.
-        </p>
-        <Switch
-          checked={me.revealConsent}
-          onChange={(v) => consent.mutate(v)}
-          disabled={consent.isPending}
-          label="Раскрыть, что я был Сантой"
-          hint={me.revealConsent ? 'Вас увидят на карточках раскрытия' : 'Останетесь тайным Сантой'}
-        />
-      </section>
+/** Пара «моя»: я получатель (toMe) или я Санта (совпали имя и аватар — других признаков в контракте нет). */
+const pairRole = (p: Pair, me: RevealMe): 'recv' | 'give' | null =>
+  p.toMe ? 'recv' : me && p.giver.name === me.name && p.giver.avatar === me.avatar ? 'give' : null;
 
-      {me.isOrganizer && (
-        <section className="card stack-sm">
-          <h3>Для организатора</h3>
-          <p className="muted">Когда все подарки вручены, откройте раскрытие — карточки перевернутся у всех участников.</p>
-          <button
-            className="btn btn-gold btn-block"
-            disabled={open.isPending}
-            onClick={() => (tooEarly ? setEarly(true) : open.mutate(false))}
-          >
-            Открыть раскрытие
-          </button>
-        </section>
-      )}
-
-      <ConfirmSheet
-        open={early}
-        onClose={() => setEarly(false)}
-        title="Дата ещё не наступила"
-        confirmLabel="Открыть сейчас"
-        busy={open.isPending}
-        onConfirm={() => open.mutate(true)}
-      >
-        <p>
-          Дата ещё не наступила, открыть сейчас? Вручение запланировано на {dateRu(group.exchangeDate)}. После открытия раскрытие нельзя отменить.
-        </p>
-      </ConfirmSheet>
-    </div>
-  );
-}
+const seenKey = (id: string) => `santa:reveal-seen:${id}`;
+const wasSeen = (id: string) => {
+  try {
+    return localStorage.getItem(seenKey(id)) === '1';
+  } catch {
+    return false;
+  }
+};
+const markSeen = (id: string) => {
+  try {
+    localStorage.setItem(seenKey(id), '1');
+  } catch {
+    /* приватный режим — не страшно */
+  }
+};
 
 function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['pairs'] }) {
-  const { data: me } = useMe();
   const toast = useToast();
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
@@ -88,17 +45,24 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
     invalidate: [['reveal', groupId]],
     onSuccess: () => {
       setSent(true);
-      toast('Спасибо отправлено 💌');
+      toast('Спасибо отправлено');
     },
   });
-  if (sent || mine?.thanks)
+  if (!mine)
     return (
-      <section className="card center-text">
-        <p>Вы поблагодарили своего Санту 💌</p>
+      <section className="card center-text" id="rv-thanks">
+        <p>Ваш Санта решил остаться тайным.</p>
+      </section>
+    );
+  if (sent || mine.thanks)
+    return (
+      <section className="card center-text" id="rv-thanks">
+        <p>Вы поблагодарили своего Санту.</p>
       </section>
     );
   return (
     <form
+      id="rv-thanks"
       className="card stack-sm"
       onSubmit={(e) => {
         e.preventDefault();
@@ -106,7 +70,7 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
       }}
     >
       <h3>Сказать спасибо Санте</h3>
-      <textarea className="input" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Спасибо за подарок, он как раз то, что нужно!" aria-label="Благодарность" />
+      <textarea id="rv-thanks-text" className="input" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Спасибо за подарок, он как раз то, что нужно!" aria-label="Благодарность" />
       <button className="btn btn-primary btn-block" disabled={!text.trim() || send.isPending}>
         Отправить
       </button>
@@ -114,80 +78,331 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
   );
 }
 
-function Cards({ groupId, data }: { groupId: string; data: RevealResult }) {
-  const [round, setRound] = useState(1);
-  const total = data.pairs.length;
-  useEffect(() => {
-    // второй залп, когда перевернулась последняя карточка
-    const t = setTimeout(() => setRound((r) => r + 1), 800 + total * 1500 + 600);
-    return () => clearTimeout(t);
-  }, [total]);
+/** 112px, 14 зубцов: край сургуча неровный (clip-path на кнопке, тень — на обёртке). */
+const SEAL_CLIP = `polygon(${Array.from({ length: 28 }, (_, i) => {
+  const a = (i / 28) * Math.PI * 2;
+  const r = i % 2 ? 46 : 50;
+  return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`;
+}).join(',')})`;
 
+const dayMonth = (iso: string, tz?: string) => {
+  try {
+    return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: tz });
+  } catch {
+    return iso;
+  }
+};
+
+/** До раскрытия: запечатанное письмо и живой отсчёт. Когда время вышло, печать дрожит, пока сервер подтверждает раскрытие. */
+function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: number; shaking: boolean }) {
+  const { group, me } = detail;
+  const toast = useToast();
+  const [ask, setAsk] = useState(false);
+  const open = useAct(() => api(`/groups/${group.id}/reveal/open`, { body: { confirmEarly: true } }), {
+    invalidate: [['revealStatus', group.id], ['group', group.id], ['groups']],
+    silent: true,
+    onSuccess: () => setAsk(false),
+    onError: (e) => {
+      setAsk(false);
+      toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
+    },
+  });
   return (
     <div className="stack">
-      <Confetti burst={round} />
-      <section className="reveal-head">
-        <h2>Вот кто кому дарил!</h2>
-        <p className="lead">Карточки переворачиваются по очереди.</p>
+      <section className="rv-wait">
+        <div className={`rv-seal-art ${shaking ? 'shaking' : ''}`}>
+          <Illu name="seal-closed" size={160} />
+        </div>
+        <h2>{shaking ? 'Печать трескается…' : 'Конверт запечатан'}</h2>
+        {shaking ? <p className="lead">Секунду, открываем конверт для всех.</p> : <RevealCountdown seconds={seconds} />}
+        <p className="rv-when">
+          <b>{dayMonth(group.revealAt, group.tz)}</b> узнаем, кто кому дарил
+          <small>{dateTimeRu(group.revealAt, group.tz)}, все пары откроются одновременно</small>
+        </p>
       </section>
-      {total === 0 ? (
-        <div className="card">
-          <Empty art={<IlluGiftBox />} title="Все остались тайными">
-            Никто не захотел раскрываться — и это тоже по-новогоднему.
-          </Empty>
-        </div>
-      ) : (
-        <div className="pair-list" key={round === 1 ? 'a' : 'a'}>
-          {data.pairs.map((p, i) => {
-            const d = 0.5 + i * 1.5;
-            return (
-              <article key={i} className="pair-card">
-                <div className="pair-row">
-                  <FlipCard who={p.giver} caption="Дарил" delay={d} />
-                  <span className="pair-arrow" aria-hidden="true">
-                    →
-                  </span>
-                  <FlipCard who={p.receiver} caption="Получил" delay={d + 0.7} />
-                </div>
-                {p.thanks && (
-                  <p className="thanks-bubble">
-                    <span>Спасибо от получателя</span>
-                    «{p.thanks}»
-                  </p>
-                )}
-              </article>
-            );
-          })}
-        </div>
+      <p className="hint-dark">До этого момента никто, даже организатор, не знает, кто кому дарит. Свою пару вы видите во вкладке «Кому я дарю».</p>
+      {me.isOrganizer && (
+        <section className="rv-organizer">
+          <span className="rv-seal-wrap">
+            <button className="rv-seal-btn" style={{ clipPath: SEAL_CLIP }} disabled={open.isPending || shaking} onClick={() => setAsk(true)} aria-label="Раскрыть сейчас">
+              Раскрыть
+              <br />
+              сейчас
+            </button>
+          </span>
+          <p className="muted">Время раскрытия можно поменять во вкладке «Управление». Раскрытие нельзя отменить.</p>
+        </section>
       )}
-      {data.someHidden && <p className="notice notice-info center-text">Не все согласились на раскрытие — поэтому вы видите только свои пары: кому дарили вы и кто дарил вам (если ваш Санта согласился).</p>}
-      <ThanksForm groupId={groupId} pairs={data.pairs} />
+      <ConfirmSheet open={ask} onClose={() => setAsk(false)} title="Раскрыть всех сейчас?" confirmLabel="Раскрыть сейчас" busy={open.isPending} onConfirm={() => open.mutate()}>
+        <p>Запланировано на {dateTimeRu(group.revealAt, group.tz)}. Если раскрыть сейчас, все участники сразу увидят, кто кому дарил.</p>
+        <p>Отменить это нельзя.</p>
+      </ConfirmSheet>
     </div>
   );
 }
 
-function FlipCard({ who, caption, delay }: { who: { name: string; avatar: GroupDetail['members'][number]['avatar'] }; caption: string; delay: number }) {
+/** Карточка пары: в покое виден оборот, по касанию — лицо. Сама не переворачивается. */
+function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' | 'give' | null; flipped: boolean; onFlip: () => void; index: number }) {
   return (
-    <div className="flip" style={{ ['--d' as string]: `${delay}s` }}>
-      <div className="flip-inner">
-        <div className="flip-face flip-front">
-          <Avatar id={who.avatar} size={64} />
-          <strong>{who.name}</strong>
-          <small>{caption}</small>
-        </div>
-        <div className="flip-face flip-back" aria-hidden="true">
-          <span>?</span>
-        </div>
+    <>
+    <button
+      type="button"
+      className={`rv-flip ${flipped ? 'rv-flipped' : ''} ${role ? 'rv-mine' : ''}`}
+      aria-label={`Пара ${index + 1}`}
+      aria-expanded={flipped}
+      onClick={onFlip}
+      style={{ ['--i' as string]: Math.min(index, 8) }}
+    >
+      <span className="rv-flip-inner">
+        <span className="rv-face rv-face-back" aria-hidden={flipped}>
+          <span className="rv-seal-44">
+            <Icon name="star" size={18} />
+          </span>
+          <span className="rv-flip-num">Пара {index + 1}</span>
+          <span className="rv-flip-hint">Нажмите, чтобы узнать</span>
+        </span>
+        <span className="rv-face rv-face-front" aria-hidden={!flipped}>
+          {role && <span className="rv-badge">{role === 'recv' ? 'Ваш Санта' : 'Вы дарили'}</span>}
+          <span className="rv-pair">
+            <span className="rv-side">
+              <Avatar id={p.giver.avatar} size={56} />
+              <strong>{p.giver.name}</strong>
+              <small>Санта</small>
+            </span>
+            <span className="rv-link" aria-label="дарит">
+              <span className="rv-ribbon" />
+              <span className="rv-gift">
+                <Icon name="gift" size={20} />
+              </span>
+              <span className="rv-ribbon" />
+            </span>
+            <span className="rv-side">
+              <Avatar id={p.receiver.avatar} size={56} />
+              <strong>{p.receiver.name}</strong>
+              <small>Получатель</small>
+            </span>
+          </span>
+          {p.thanks && (
+            <span className="rv-note">
+              <span>Спасибо от получателя</span>
+              «{p.thanks}»
+            </span>
+          )}
+        </span>
+      </span>
+    </button>
+    <span className="sr-only" aria-live="polite">
+      {flipped ? `Пара ${index + 1}: ${p.giver.name} дарит ${p.receiver.name}` : ''}
+    </span>
+    </>
+  );
+}
+
+/** Хоровод: после переворота всех карточек (≥768px, CSS) — аватары по кругу, ленты-стрелки прорисовываются по очереди. */
+function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
+  const layout = useMemo(() => {
+    const key = (x: Pair['giver']) => `${x.name}|${x.avatar}`;
+    const next = new Map(pairs.map((p) => [key(p.giver), key(p.receiver)]));
+    const info = new Map<string, Pair['giver']>();
+    for (const p of pairs) {
+      info.set(key(p.giver), p.giver);
+      info.set(key(p.receiver), p.receiver);
+    }
+    // порядок обхода по цепочкам, чтобы стрелки шли между соседями
+    const order: string[] = [];
+    const seen = new Set<string>();
+    for (const start of info.keys()) {
+      let k: string | undefined = start;
+      while (k && !seen.has(k)) {
+        seen.add(k);
+        order.push(k);
+        k = next.get(k);
+      }
+    }
+    const pos = new Map(
+      order.map((k, i) => {
+        const a = (i / order.length) * Math.PI * 2 - Math.PI / 2;
+        return [k, { x: 50 + 36 * Math.cos(a), y: 50 + 36 * Math.sin(a) }] as const;
+      }),
+    );
+    const arrows = pairs.flatMap((p) => {
+      const a = pos.get(key(p.giver));
+      const b = pos.get(key(p.receiver));
+      if (!a || !b) return [];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const gap = 9; // отступ от аватара (в % контейнера)
+      const x1 = a.x + ux * gap, y1 = a.y + uy * gap, x2 = b.x - ux * gap, y2 = b.y - uy * gap;
+      const h = 2.6;
+      const c1 = [x2 - ux * h - uy * h * 0.7, y2 - uy * h + ux * h * 0.7];
+      const c2 = [x2 - ux * h + uy * h * 0.7, y2 - uy * h - ux * h * 0.7];
+      return [`M${x1} ${y1} L${x2} ${y2} M${c1[0]} ${c1[1]} L${x2} ${y2} L${c2[0]} ${c2[1]}`];
+    });
+    return { order, info, pos, arrows };
+  }, [pairs]);
+  if (pairs.length < 2 || layout.order.length > 12) return null;
+  return (
+    <section className="rv-round" aria-label="Хоровод: кто кому дарил">
+      <div className="rv-round-box">
+        <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          {layout.arrows.map((d, i) => (
+            <path key={i} d={d} pathLength={1} style={{ ['--k' as string]: i }} />
+          ))}
+        </svg>
+        {layout.order.map((k) => {
+          const who = layout.info.get(k)!;
+          const at = layout.pos.get(k)!;
+          const mine = me && who.name === me.name && who.avatar === me.avatar;
+          return (
+            <span key={k} className={`rv-node ${mine ? 'rv-node-me' : ''}`} style={{ left: `${at.x}%`, top: `${at.y}%` }}>
+              <Avatar id={who.avatar} size={44} />
+              <small>{who.name}</small>
+            </span>
+          );
+        })}
       </div>
+    </section>
+  );
+}
+
+function Revealed({ groupId, startClosed }: { groupId: string; startClosed: boolean }) {
+  const q = useReveal(groupId, true);
+  const { data: user } = useMe();
+  const me: RevealMe = user ? { name: user.name, avatar: user.avatar } : null;
+  const [opened, setOpened] = useState<Set<number> | null>(null);
+  const [burst, setBurst] = useState(0);
+  const total = q.data?.pairs.length ?? 0;
+
+  // первый показ данных: открыто всё, если церемонию уже видели; иначе все карточки лежат оборотом
+  useEffect(() => {
+    if (q.data && opened === null) setOpened(startClosed ? new Set() : new Set(q.data.pairs.map((_, i) => i)));
+  }, [q.data, opened, startClosed]);
+
+  const change = (next: Set<number>) => {
+    if (next.size > 0) markSeen(groupId);
+    if (total > 0 && next.size === total && (opened?.size ?? 0) < total) setBurst((b) => b + 1);
+    setOpened(next);
+  };
+
+  if (q.isPending || (q.data && opened === null))
+    return (
+      <div className="rv-wait">
+        <div className="rv-seal-art shaking">
+          <Illu name="seal-closed" size={160} />
+        </div>
+        <h2>Открываем конверт…</h2>
+      </div>
+    );
+  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  const pairs = q.data.pairs;
+  const open = opened ?? new Set<number>();
+  const allOpen = total > 0 && open.size === total;
+  const mineIdx = pairs.findIndex((p) => p.toMe);
+  const showThanks = allOpen || (mineIdx >= 0 && open.has(mineIdx));
+
+  return (
+    <div className="stack">
+      <Confetti burst={burst} />
+      <section className="reveal-head rv-head">
+        <h2>Вот кто кому дарил</h2>
+        {total > 0 && (
+          <p className="rv-progress" aria-live="polite">
+            {allOpen ? 'Все пары открыты' : `Нажмите на карточку, чтобы узнать. Открыто ${open.size} из ${total}`}
+          </p>
+        )}
+        <div className="rv-actions">
+          {total > 0 && !allOpen && (
+            <button className="btn btn-ghost btn-sm" onClick={() => change(new Set(pairs.map((_, i) => i)))}>
+              Открыть все
+            </button>
+          )}
+          {open.size > 0 && (
+            <button className="rv-replay" onClick={() => setOpened(new Set())}>
+              Показать раскрытие ещё раз
+            </button>
+          )}
+        </div>
+      </section>
+      {total === 0 ? (
+        <div className="card center-text">
+          <p>В этой группе нет пар для показа.</p>
+        </div>
+      ) : (
+        <div className="rv-grid">
+          {pairs.map((p, i) => (
+            <FlipCard
+              key={i}
+              index={i}
+              p={p}
+              role={pairRole(p, me)}
+              flipped={open.has(i)}
+              onFlip={() => {
+                const n = new Set(open);
+                if (n.has(i)) n.delete(i);
+                else n.add(i);
+                change(n);
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {allOpen && <Round pairs={pairs} me={me} />}
+      {showThanks && <ThanksForm groupId={groupId} pairs={pairs} />}
     </div>
   );
 }
 
 export function RevealTab({ detail }: { detail: GroupDetail }) {
-  const revealed = detail.group.status === 'revealed';
-  const q = useReveal(detail.group.id, revealed);
-  if (!revealed) return <Consent detail={detail} />;
-  if (q.isPending) return <Spinner label="Раскрываем…" />;
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
-  return <Cards groupId={detail.group.id} data={q.data} />;
+  const id = detail.group.id;
+  const qc = useQueryClient();
+  const [fast, setFast] = useState(false);
+  const st = useRevealStatus(id, true, fast);
+  const { refetch } = st;
+
+  // Серверные часы: смещение берём в момент ответа, дальше тикаем таймером клиента.
+  const offset = useRef(0);
+  useEffect(() => {
+    if (st.data) offset.current = Date.parse(st.data.serverNow) - st.dataUpdatedAt;
+  }, [st.data, st.dataUpdatedAt]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  const target = st.data ? Date.parse(st.data.revealAt) : 0;
+  const seconds = st.data ? Math.max(0, Math.ceil((target - (now + offset.current)) / 1000)) : 0;
+  const revealed = !!st.data?.revealed;
+  const due = !!st.data && !revealed && seconds <= 0;
+
+  // время вышло, а сервер ещё не подтвердил — спрашиваем чаще
+  useEffect(() => setFast(due), [due]);
+  // за 2 секунды до срока поправить дрейф часов
+  useEffect(() => {
+    if (st.data && !revealed && seconds === 2) void refetch();
+  }, [seconds, st.data, revealed, refetch]);
+
+  // раскрытие подтвердилось — обновить группу: статус, вкладки, списки
+  useEffect(() => {
+    if (revealed && detail.group.status !== 'revealed') {
+      void qc.invalidateQueries({ queryKey: ['group', id] });
+      void qc.invalidateQueries({ queryKey: ['groups'] });
+    }
+  }, [revealed, detail.group.status, id, qc]);
+
+  // церемонию играем, если видели отсчёт в этой вкладке или ещё ни разу не показывали; иначе — готовая цепочка
+  const sawWaiting = useRef(false);
+  if (st.data && !revealed) sawWaiting.current = true;
+  const decided = useRef<boolean | null>(null);
+  if (revealed && decided.current === null) decided.current = sawWaiting.current || !wasSeen(id);
+
+  if (!revealed) {
+    if (st.isPending) return <Spinner label="Считаем время…" />;
+    if (st.isError && !st.data) return <ErrorBox error={st.error} onRetry={() => void refetch()} />;
+    return <Waiting detail={detail} seconds={seconds} shaking={due} />;
+  }
+  return <Revealed groupId={id} startClosed={!!decided.current} />;
 }

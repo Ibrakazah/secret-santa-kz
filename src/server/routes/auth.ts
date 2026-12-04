@@ -6,6 +6,7 @@ import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginIn
 import { users, tgLinkTokens } from '../db/schema.js';
 import { body, createSession, destroySession, requireAuth, notFound, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
+import { forbidDemoAccountDeletion } from '../bots/demoGuard.js';
 
 export const DEMO_USERS = [
   { name: 'Алия', avatar: 'snowman' },
@@ -129,6 +130,7 @@ auth.patch('/me', requireAuth, async (c) => {
 
 auth.delete('/me', requireAuth, async (c) => {
   const { db } = c.get('deps');
+  forbidDemoAccountDeletion(c.get('user'));
   await deleteAccount(db, c.get('user').id);
   await destroySession(c);
   return c.body(null, 204);

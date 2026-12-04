@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 const COLORS = ['#f2c14e', '#e04a66', '#ffffff', '#4fb286', '#7fb4ff'];
 
-/** Разовый залп конфетти; при prefers-reduced-motion не показывается. */
+/** Разовый залп конфетти (≤120 частиц, 1,2 с; слой z-confetti ниже вкладок); при prefers-reduced-motion не показывается. */
 export function Confetti({ burst }: { burst: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -13,7 +13,7 @@ export function Confetti({ burst }: { burst: number }) {
     if (!ctx) return;
     const w = (canvas.width = window.innerWidth);
     const h = (canvas.height = window.innerHeight);
-    const pieces = Array.from({ length: 110 }, () => ({
+    const pieces = Array.from({ length: 120 }, () => ({
       x: w / 2 + (Math.random() - 0.5) * w * 0.4,
       y: h * 0.35,
       vx: (Math.random() - 0.5) * 11,
@@ -38,11 +38,11 @@ export function Confetti({ burst }: { burst: number }) {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.c;
-        ctx.globalAlpha = Math.max(0, 1 - el / 3600);
+        ctx.globalAlpha = Math.max(0, 1 - (el / 1200) ** 2);
         ctx.fillRect(-p.r / 2, -p.r / 3, p.r, p.r * 0.6);
         ctx.restore();
       }
-      if (el < 3600) raf = requestAnimationFrame(tick);
+      if (el < 1200) raf = requestAnimationFrame(tick);
       else ctx.clearRect(0, 0, w, h);
     };
     raf = requestAnimationFrame(tick);

@@ -28,9 +28,19 @@ export function defaultRevealAt(exchangeDate: string, tz: string): Date {
   }
 }
 
-/** Действующее время раскрытия: выбранное организатором или по умолчанию. */
-export function effectiveRevealAt(g: { revealAt: Date | null; exchangeDate: string; tz: string }): Date {
-  return g.revealAt ?? defaultRevealAt(g.exchangeDate, g.tz);
+/** Запас между жеребьёвкой и раскрытием по умолчанию: пары не должны раскрыться раньше, чем их успели «отправить» участникам. */
+export const REVEAL_GAP_MS = 60 * 60_000;
+
+/**
+ * Действующее время раскрытия: выбранное организатором или по умолчанию (12:00 дня вручения).
+ * Если передан drawAt, значение по умолчанию не может оказаться раньше жеребьёвки + 1 час
+ * (жеребьёвка вечером в день вручения → раскрытие через час, а не «в 12:00 до жеребьёвки»).
+ */
+export function effectiveRevealAt(g: { revealAt: Date | null; exchangeDate: string; tz: string; drawAt?: Date | null }): Date {
+  if (g.revealAt) return g.revealAt;
+  const def = defaultRevealAt(g.exchangeDate, g.tz);
+  if (g.drawAt && def.getTime() < g.drawAt.getTime() + REVEAL_GAP_MS) return new Date(g.drawAt.getTime() + REVEAL_GAP_MS);
+  return def;
 }
 
 /** Сколько секунд осталось (≥ 0). */

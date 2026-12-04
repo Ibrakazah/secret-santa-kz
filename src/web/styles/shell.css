@@ -1,0 +1,73 @@
+/* Зональный файл пакета P3: шапка, снег, тосты, уведомления.
+   Пишите сюда только правила своего пакета; общий styles.css не трогать. */
+
+/* ---------- каркас ---------- */
+.skip-link { position: fixed; left: 12px; top: -64px; z-index: calc(var(--z-toast) + 1); padding: 12px 18px; min-height: 44px; border-radius: var(--r-pill); background: var(--gold); color: #3a2600; font-weight: 800; text-decoration: none; transition: top var(--d-base) var(--ease-out); }
+.skip-link:focus-visible { top: 12px; outline: 3px solid #fff; outline-offset: 2px; }
+main.page:focus { outline: none; }
+.shell-state p { margin-inline: auto; max-width: 28ch; text-wrap: pretty; }
+.shell-state h2 { text-wrap: balance; }
+.shell-state .illu-slot { margin-bottom: 8px; }
+
+/* ---------- шапка ---------- */
+.topbar { background: rgba(7, 28, 25, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.topbar-in { max-width: 688px; min-height: 56px; padding: 6px 16px; }
+@media (min-width: 1024px) { .topbar-in { max-width: 960px; } }
+.topbar .brand { gap: 8px; font-size: .82rem; line-height: 1; }
+.topbar .brand img { flex: none; }
+.topbar .brand-name { white-space: nowrap; font-size: .82rem; }
+@media (max-width: 359px) { .topbar .brand-name { display: none; } }
+.topbar-right { position: relative; gap: 4px; }
+.me-chip { position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; background: transparent; flex: none; }
+.me-chip > :first-child { border-radius: 50%; transition: box-shadow var(--d-base) var(--ease-out); }
+.me-chip.active > :first-child { box-shadow: var(--ring-gold); }
+.demo-dot { position: absolute; right: 5px; bottom: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--bg-night); }
+.topbar .dot-badge { top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font: 800 .75rem/1 var(--font-body); border: 2px solid var(--bg-night); }
+
+/* гирлянда: сам провод и лампы рисует SVG (Header.tsx) */
+.topbar .garland { height: 18px; margin-top: -2px; background: none; animation: none; opacity: 1; overflow: visible; pointer-events: none; }
+.garland-svg { display: block; width: 100%; height: 20px; overflow: visible; }
+.bulb-lamp { filter: drop-shadow(0 0 4px currentColor); animation: hdr-bulb 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.3s); }
+@keyframes hdr-bulb { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .bulb-lamp { animation: none !important; opacity: 1 !important; } }
+
+/* ---------- снег ---------- */
+.snow { z-index: var(--z-snow); }
+.snowdrift { position: fixed; left: 0; right: 0; bottom: 0; height: 32px; z-index: var(--z-snow); pointer-events: none; background: linear-gradient(to top, rgba(255, 255, 255, .08), transparent); }
+
+/* ---------- уведомления ---------- */
+.ntf-empty { margin: 8px auto; max-width: 28ch; text-align: center; color: var(--ink-2); text-wrap: pretty; }
+.ntf-group { margin: 14px 0 6px; font: 800 var(--fs-eyebrow)/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+section:first-child > .ntf-group { margin-top: 4px; }
+.ntf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ntf-item { position: relative; width: 100%; min-height: 56px; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid var(--paper-edge); border-radius: var(--r-lg); background: var(--paper-2); color: var(--ink); cursor: pointer; transition: transform var(--d-base) var(--ease-out); }
+.ntf-item:hover { transform: translateY(-1px); }
+.ntf-item:active { transform: scale(.99); }
+.ntf-item.unread { background: var(--unread-bg); box-shadow: inset 4px 0 0 var(--cran); }
+.ntf-item:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 2px; }
+.ntf-ico { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
+.ntf-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ntf-text strong { font-size: var(--fs-small); line-height: 1.3; }
+.ntf-body { color: var(--ink-2); font-size: var(--fs-small); line-height: 1.4; overflow-wrap: anywhere; }
+.ntf-text small { color: var(--ink-2); font-size: var(--fs-caption); }
+.ntf-item .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.ntf-pop { position: absolute; z-index: var(--z-popover); top: calc(100% + 8px); right: 0; width: min(380px, calc(100vw - 24px)); max-height: 70vh; display: flex; flex-direction: column; color: var(--ink); background-color: var(--paper); background-image: var(--noise); background-blend-mode: multiply; border-radius: var(--r-lg); box-shadow: var(--sh-pop); outline: none; animation: ntf-in var(--d-mid) var(--ease-out) both; }
+.ntf-pop::before { content: ""; position: absolute; top: -5px; right: 62px; width: 10px; height: 10px; background: var(--paper); transform: rotate(45deg); border-radius: 2px 0 0 0; }
+.ntf-pop-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px 16px; border-bottom: 1px dashed var(--paper-edge); }
+.ntf-pop-head h2 { font-size: var(--fs-h3); color: #17302a; }
+.ntf-pop-body { overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 14px; }
+@keyframes ntf-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .ntf-pop { animation: none; } .ntf-item { transition: none; } }
+
+/* ---------- тосты ---------- */
+.toasts { z-index: var(--z-toast); }
+.toasts .toast { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 16px 10px 12px; border-radius: var(--r-lg); font-size: var(--fs-small); line-height: 1.35; box-shadow: var(--sh-pop); animation: toast-in var(--d-mid) var(--ease-out) both; }
+.toast-ico { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.toasts .toast-ok, .toasts .toast-info { background: var(--snow); color: var(--ink); }
+.toasts .toast-ok .toast-ico { background: var(--ok-bg); color: var(--ok-ink); }
+.toasts .toast-info .toast-ico { background: var(--paper-3); color: var(--ink); }
+.toasts .toast-error { background: var(--danger-bg); color: var(--danger-ink); box-shadow: inset 4px 0 0 var(--cran), var(--sh-pop); }
+.toasts .toast-error .toast-ico { background: var(--cran); color: #fff; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .toasts .toast { animation: none; } .skip-link { transition: none; } }

@@ -12,17 +12,29 @@ import { WishlistView } from '../components/WishlistView';
 import { GiftCard } from '../components/GiftCard';
 import { CatalogFeed } from '../components/CatalogCards';
 import { Link } from 'react-router-dom';
-import { matchCategories, recommend } from '../../shared/gifts';
-import type { Wishlist } from '../../shared/api';
+import { useQuery } from '@tanstack/react-query';
+import { matchCategories, recommend, type Recommended } from '../../shared/gifts';
+import type { SuggestedIdea } from '../../shared/ideaTemplates';
+import type { SuggestResult, Wishlist } from '../../shared/api';
+import { RecipientTags } from '../components/GiftQuestions';
 
-/** Подборка из каталога под интересы получателя: категории угадываются по тексту его вишлиста. Без ИИ и без запросов. */
-function CatalogPicks({ wishlist, budget, currency }: { wishlist: Wishlist; budget: number; currency: string }) {
+/** Подборка под интересы получателя: ответы его опросника, угаданные по тексту категории и реальные товары из каталога. Без ИИ, имя получателя никуда не уходит. */
+function CatalogPicks({ groupId, wishlist, budget, currency }: { groupId: string; wishlist: Wishlist; budget: number; currency: string }) {
   const text = wishlist.items.map((i) => `${i.title} ${i.comment ?? ''}`).join(' ');
-  const cats = matchCategories(text);
-  const picks = recommend({ interests: cats, budget, currency, dontGift: wishlist.dontGift, limit: 3 });
+  const details = wishlist.interestDetails ?? {};
+  const cats = [...new Set([...Object.keys(details), ...matchCategories(text)])];
+  const sugg = useQuery({
+    queryKey: ['suggestions', groupId],
+    queryFn: () => api<SuggestResult>(`/groups/${groupId}/recipient/suggestions`),
+    retry: 0,
+    staleTime: 30_000,
+  });
+  const fromServer = sugg.data?.ideas ?? [];
+  const picks = fromServer.length ? fromServer.slice(0, 6) : recommend({ interests: cats, budget, currency, dontGift: wishlist.dontGift, limit: 3, details });
+  const hasDetails = fromServer.some((i) => i.specific);
   return (
     <>
-      {picks.length > 0 && <HandPicks cats={cats} picks={picks} budget={budget} currency={currency} />}
+      {picks.length > 0 && <HandPicks cats={cats} picks={picks} budget={budget} currency={currency} specific={hasDetails} />}
       <section className="card stack-sm" aria-labelledby="give-catalog">
         <div className="card-head">
           <h2 id="give-catalog">Из каталога</h2>
@@ -31,27 +43,39 @@ function CatalogPicks({ wishlist, budget, currency }: { wishlist: Wishlist; budg
           {cats.length ? 'Реальные товары по интересам получателя' : 'Интересы получателя пока не видны по вишлисту — показываем свежие карточки'}
           {budget ? ' в рамках бюджета' : ''}, с учётом «что не дарить». Имя получателя в каталог не передаётся.
         </p>
-        <CatalogFeed tags={cats} budget={budget} currency={currency} dontGift={wishlist.dontGift} limit={6} compact hideWhenEmpty={false} emptyHint="Под интересы получателя карточек пока нет — загляните в «Идеи подарка» выше." />
+        <CatalogFeed tags={cats} budget={budget} currency={currency} dontGift={wishlist.dontGift} limit={6} hideWhenEmpty={false} emptyHint="Под интересы получателя карточек пока нет — загляните в «Идеи подарка» выше." />
       </section>
     </>
   );
 }
 
-function HandPicks({ cats, picks, budget, currency }: { cats: string[]; picks: ReturnType<typeof recommend>; budget: number; currency: string }) {
+function HandPicks({ cats, picks, budget, currency, specific }: { cats: string[]; picks: (Recommended | SuggestedIdea)[]; budget: number; currency: string; specific: boolean }) {
+  const grid = (
+    <div className="gift-grid gift-grid-give">
+      {picks.map((r) => (
+        <GiftCard key={r.id} r={r} currency={currency} />
+      ))}
+    </div>
+  );
   return (
     <section className="card stack-sm">
       <div className="card-head">
-        <h2>{cats.length ? 'Подойдёт по интересам' : 'Идеи под бюджет'}</h2>
+        <h2>{specific ? 'Идеи по ответам получателя' : cats.length ? 'Подойдёт по интересам' : 'Идеи под бюджет'}</h2>
         <Link className="btn-link" to={`/ideas?budget=${budget}&cur=${currency}&for=${cats.join(',')}`}>
           Все подборки →
         </Link>
       </div>
-      {cats.length > 0 && <p className="muted small">Угадали по вишлисту получателя и учли «что не дарить».</p>}
-      <div className="stack-sm">
-        {picks.map((r) => (
-          <GiftCard key={r.id} r={r} currency={currency} />
-        ))}
-      </div>
+      <p className="muted small">
+        {specific ? 'Получатель рассказал о вкусах в опроснике — идеи построены по его ответам и учитывают «что не дарить».' : cats.length ? 'Угадали по вишлисту получателя и учли «что не дарить».' : 'Подборка по бюджету группы.'}
+      </p>
+      {specific ? (
+        grid
+      ) : (
+        <details className="more-ideas">
+          <summary>Ещё идеи без ссылки ({picks.length})</summary>
+          {grid}
+        </details>
+      )}
     </section>
   );
 }
@@ -148,24 +172,45 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
             <p className="muted">Никому не говорите — это тайна!</p>
           </div>
         </div>
-        <Switch
-          checked={me.bought}
-          onChange={(v) => bought.mutate(v)}
-          disabled={bought.isPending}
-          label="Подарок куплен"
-          hint={me.bought ? 'Получатель увидит, что Санта уже всё купил' : 'Отметьте, когда купите — организатор увидит общий прогресс'}
-        />
-        <button className="btn btn-gold btn-block" onClick={() => setIdeas(true)}>
-          <Icon name="sparkle" size={18} /> Идеи подарка
-        </button>
+        {r.gone ? (
+          <p className="notice notice-warn" role="status">
+            <strong>Получатель вышел из группы.</strong> Попросите организатора перезапустить жеребьёвку — тогда у вас появится новая пара.
+          </p>
+        ) : (
+          <>
+            <Switch
+              checked={me.bought}
+              onChange={(v) => bought.mutate(v)}
+              disabled={bought.isPending}
+              label="Подарок куплен"
+              hint={me.bought ? 'Получатель увидит, что Санта уже всё купил' : 'Отметьте, когда купите — организатор увидит общий прогресс'}
+            />
+            <button className="btn btn-gold btn-block" onClick={() => setIdeas(true)}>
+              <Icon name="sparkle" size={18} /> Идеи подарка
+            </button>
+          </>
+        )}
       </section>
 
+      {!r.gone && (
+        <>
       <section className="card">
         <h2>Вишлист получателя</h2>
         <WishlistView wishlist={r.wishlist} groupCurrency={group.currency} />
       </section>
-      <CatalogPicks wishlist={r.wishlist} budget={group.budget} currency={group.currency} />
-      <IdeasSheet groupId={group.id} currency={group.currency} open={ideas} onClose={() => setIdeas(false)} />
+      {Object.keys(r.wishlist.interestDetails ?? {}).length > 0 && (
+        <section className="card stack-sm" aria-labelledby="give-tastes">
+          <div className="card-head">
+            <h2 id="give-tastes">Что ещё известно о вкусах</h2>
+          </div>
+          <p className="muted small">Получатель сам ответил на вопросы опросника — это помогает не промахнуться.</p>
+          <RecipientTags details={r.wishlist.interestDetails} />
+        </section>
+      )}
+          <CatalogPicks groupId={group.id} wishlist={r.wishlist} budget={group.budget} currency={group.currency} />
+          <IdeasSheet groupId={group.id} currency={group.currency} open={ideas} onClose={() => setIdeas(false)} />
+        </>
+      )}
     </div>
   );
 }

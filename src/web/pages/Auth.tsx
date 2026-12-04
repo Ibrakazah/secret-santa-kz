@@ -5,14 +5,16 @@ import type { AuthConfig, Avatar as AvatarId, Me, MockUser } from '../../shared/
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { useTitle } from '../lib/title';
-import { budgetText, dateRu } from '../lib/format';
 import { resetSession, safeNext } from '../lib/queryClient';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ErrorBox, Spinner } from '../components/Ui';
-import { IlluTree } from '../components/Illustrations';
+import { Illu } from '../components/Illustrations';
+import { Icon } from '../components/Icon';
+import { InviteEnvelope } from '../components/home/InviteEnvelope';
 import { AVATAR_IDS } from '../lib/avatars';
 import { useTgAuthError } from '../components/TgBridge';
+import { onTablistKeyDown } from '../lib/tabs';
 
 export function AuthPage() {
   const [params] = useSearchParams();
@@ -58,157 +60,175 @@ export function AuthPage() {
   if (!isPending && me) return <Navigate to={next} replace />;
 
   const invite = next.startsWith('/j/');
+  const showInvite = !!invitePreview.data;
 
   return (
-    <div className="stack">
-      <section className="hero">
-        {!inviteCode && <IlluTree />}
-        <h1>Тайный Санта</h1>
-        <p className="lead">
-          {invite
-            ? 'Вас пригласили в группу обмена подарками. Войдите, чтобы вступить.'
-            : 'Анонимный обмен подарками: жеребьёвка, чат с неизвестным и раскрытие в день вручения.'}
-        </p>
+    <div className="auth-grid entry-wide">
+      <section className="auth-intro">
+        {showInvite ? (
+          <InviteEnvelope invite={invitePreview.data!} as="h2" compact />
+        ) : (
+          <>
+            <Illu name="pair" size={{ width: 280, height: 160 }} />
+            <h1>Кто-то уже думает, что вам подарить</h1>
+            <p className="lead">
+              {invite
+                ? 'Вас пригласили в группу обмена подарками. Войдите, чтобы вступить.'
+                : 'Анонимный обмен подарками: жеребьёвка, чат с неизвестным и раскрытие в день вручения.'}
+            </p>
+          </>
+        )}
+        {showInvite && <h1 className="sr-only">Вход в Тайного Санту</h1>}
+        {!showInvite && (
+          <ol className="auth-steps">
+            <li>
+              <span className="auth-step-ico">
+                <Icon name="dice" size={22} />
+              </span>
+              Жеребьёвка
+            </li>
+            <li>
+              <span className="auth-step-ico">
+                <Icon name="chat" size={22} />
+              </span>
+              Тайный чат
+            </li>
+            <li>
+              <span className="auth-step-ico">
+                <Icon name="gift" size={22} />
+              </span>
+              Раскрытие
+            </li>
+          </ol>
+        )}
+        <p className="auth-note">Бюджет в ₸, товары из Kaspi, Flip и Sulpak</p>
       </section>
 
-      {tgError && (
-        <p className="notice notice-warn" role="alert">
-          {tgError}
-        </p>
-      )}
-
-      {invitePreview.data && (
-        <section className="card postcard invite-mini" aria-label="Приглашение">
-          <p className="eyebrow">Вас приглашает {invitePreview.data.organizerName}</p>
-          <h2>{invitePreview.data.name}</h2>
-          <p className="muted">
-            Вручение {dateRu(invitePreview.data.exchangeDate)} · бюджет {budgetText(invitePreview.data.budget, invitePreview.data.currency)}
+      <div className="auth-panel stack">
+        {tgError && (
+          <p className="notice notice-warn" role="alert">
+            {tgError}
           </p>
-        </section>
-      )}
+        )}
 
-      {mockOn && (
-        <div className="seg seg-wide" role="tablist" aria-label="Способ входа">
-          <button role="tab" aria-selected={tab === 'demo'} className={tab === 'demo' ? 'sel' : ''} onClick={() => setTabSel('demo')}>
-            Демо-вход
-          </button>
-          <button role="tab" aria-selected={tab === 'email'} className={tab === 'email' ? 'sel' : ''} onClick={() => setTabSel('email')}>
-            По почте
-          </button>
-        </div>
-      )}
-      {tab === 'demo' && (
-        <>
-      <section className="card postcard">
-        <h2>Войти как…</h2>
-        <p className="muted">Демо-режим: выберите любого героя, пароль не нужен.</p>
-        {users.isPending && <Spinner />}
-        {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
-        {users.data && (
-          <div className="user-grid">
-            {users.data.map((u) => (
-              <button
-                key={u.id}
-                className="user-tile"
-                disabled={login.isPending}
-                onClick={() => {
-                  setBusyId(u.id);
-                  login.mutate(u.id);
-                }}
-              >
-                <Avatar id={u.avatar} size={64} />
-                <span>{busyId === u.id ? 'Входим…' : u.name}</span>
-              </button>
-            ))}
+        {mockOn && (
+          <div className="seg seg-wide" role="tablist" aria-label="Способ входа" onKeyDown={onTablistKeyDown}>
+            <button role="tab" tabIndex={tab === 'demo' ? 0 : -1} aria-selected={tab === 'demo'} className={tab === 'demo' ? 'sel' : ''} onClick={() => setTabSel('demo')}>
+              Выбрать героя
+            </button>
+            <button role="tab" tabIndex={tab === 'email' ? 0 : -1} aria-selected={tab === 'email'} className={tab === 'email' ? 'sel' : ''} onClick={() => setTabSel('email')}>
+              По почте
+            </button>
           </div>
         )}
-      </section>
-
-      <section className="card">
-        <h2>Новый тестовый пользователь</h2>
-        <form
-          className="stack-sm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) register.mutate();
-          }}
-        >
-          <label className="field">
-            <span>Как вас зовут</span>
-            <input
-              className="input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={40}
-              placeholder="Например, Айгерим"
-              autoComplete="given-name"
-              required
-            />
-          </label>
-          <div className="field">
-            <span>Аватар</span>
-            <AvatarPicker value={avatar} onChange={setAvatar} />
-          </div>
-          <button className="btn btn-primary btn-block" disabled={!name.trim() || register.isPending}>
-            {register.isPending ? 'Создаём…' : 'Войти новым пользователем'}
-          </button>
-        </form>
-      </section>
-        </>
-      )}
-      {tab === 'email' && (
-        <form
-          className="card postcard stack-sm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            emailAuth.mutate();
-          }}
-        >
-          <div className="seg" role="radiogroup" aria-label="Вход или регистрация">
-            <button type="button" role="radio" aria-checked={mode === 'login'} className={mode === 'login' ? 'sel' : ''} onClick={() => setMode('login')}>
-              Вход
-            </button>
-            <button type="button" role="radio" aria-checked={mode === 'register'} className={mode === 'register' ? 'sel' : ''} onClick={() => setMode('register')}>
-              Регистрация
-            </button>
-          </div>
-          {mode === 'register' && (
-            <>
-              <label className="field">
-                <span>Как вас зовут</span>
-                <input className="input" value={regName} onChange={(e) => setRegName(e.target.value)} maxLength={40} autoComplete="given-name" required />
-              </label>
-              <div className="field">
-                <span>Аватар</span>
-                <AvatarPicker value={regAvatar} onChange={setRegAvatar} />
+        {tab === 'demo' && (
+          <section className="card postcard">
+            <h2>Войти как…</h2>
+            <p className="muted">Выберите любого героя — пароль не нужен.</p>
+            {users.isPending && <Spinner />}
+            {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
+            {users.data && (
+              <div className="user-grid">
+                {users.data.map((u) => (
+                  <button
+                    key={u.id}
+                    className="user-tile"
+                    disabled={login.isPending}
+                    onClick={() => {
+                      setBusyId(u.id);
+                      login.mutate(u.id);
+                    }}
+                  >
+                    <Avatar id={u.avatar} size={64} />
+                    <span>{busyId === u.id ? 'Входим…' : u.name}</span>
+                  </button>
+                ))}
               </div>
-            </>
-          )}
-          <label className="field">
-            <span>Почта</span>
-            <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
-          </label>
-          <label className="field">
-            <span>Пароль</span>
-            <input
-              className="input"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={mode === 'register' ? 8 : 1}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              required
-            />
-            {mode === 'register' && <small className="muted">Минимум 8 символов</small>}
-          </label>
-          <button className="btn btn-primary btn-block" disabled={emailAuth.isPending || !email.trim() || !password || (mode === 'register' && !regName.trim())}>
-            {emailAuth.isPending ? 'Секунду…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
-          </button>
-        </form>
-      )}
-      <p className="hint-dark">
-        Чтобы проверить несколько аккаунтов одновременно, откройте приложение в разных браузерах или в режиме инкогнито.
-      </p>
+            )}
+            <details className="auth-own">
+              <summary>Войти под своим именем</summary>
+              <form
+                className="stack-sm"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (name.trim()) register.mutate();
+                }}
+              >
+                <label className="field">
+                  <span>Как вас зовут</span>
+                  <input
+                    className="input"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={40}
+                    placeholder="Например, Айгерим"
+                    autoComplete="given-name"
+                    required
+                  />
+                </label>
+                <div className="field">
+                  <span>Аватар</span>
+                  <AvatarPicker value={avatar} onChange={setAvatar} limit={6} />
+                </div>
+                <button className="btn btn-primary btn-block" disabled={!name.trim() || register.isPending}>
+                  {register.isPending ? 'Входим…' : 'Войти'}
+                </button>
+                {!name.trim() && <small className="muted">Осталось: имя</small>}
+              </form>
+            </details>
+          </section>
+        )}
+        {tab === 'email' && (
+          <form
+            className="card postcard stack-sm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              emailAuth.mutate();
+            }}
+          >
+            <div className="seg" role="radiogroup" aria-label="Вход или регистрация">
+              <button type="button" role="radio" aria-checked={mode === 'login'} className={mode === 'login' ? 'sel' : ''} onClick={() => setMode('login')}>
+                Вход
+              </button>
+              <button type="button" role="radio" aria-checked={mode === 'register'} className={mode === 'register' ? 'sel' : ''} onClick={() => setMode('register')}>
+                Регистрация
+              </button>
+            </div>
+            {mode === 'register' && (
+              <>
+                <label className="field">
+                  <span>Как вас зовут</span>
+                  <input className="input" value={regName} onChange={(e) => setRegName(e.target.value)} maxLength={40} autoComplete="given-name" required />
+                </label>
+                <div className="field">
+                  <span>Аватар</span>
+                  <AvatarPicker value={regAvatar} onChange={setRegAvatar} limit={6} />
+                </div>
+              </>
+            )}
+            <label className="field">
+              <span>Почта</span>
+              <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+            </label>
+            <label className="field">
+              <span>Пароль</span>
+              <input
+                className="input"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={mode === 'register' ? 8 : 1}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                required
+              />
+              {mode === 'register' && <small className="muted">Минимум 8 символов</small>}
+            </label>
+            <button className="btn btn-primary btn-block" disabled={emailAuth.isPending || !email.trim() || !password || (mode === 'register' && !regName.trim())}>
+              {emailAuth.isPending ? 'Секунду…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

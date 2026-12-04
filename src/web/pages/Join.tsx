@@ -1,11 +1,11 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
-import { budgetText, dateRu, plural } from '../lib/format';
 import { ErrorBox, Spinner } from '../components/Ui';
 import { ApiError } from '../lib/api';
 import { useTitle } from '../lib/title';
-import { IlluEnvelope } from '../components/Illustrations';
+import { Illu } from '../components/Illustrations';
+import { InviteEnvelope } from '../components/home/InviteEnvelope';
 import { useMainButton } from '../components/TgBridge';
 
 export function JoinPage() {
@@ -35,8 +35,8 @@ export function JoinPage() {
   }
   if (invite.isError || !invite.data) {
     return (
-      <div className="card center-text">
-        <IlluEnvelope />
+      <div className="card center-text invite-card invite-missing">
+        <Illu name="return-to-sender" size={140} />
         <h2>Приглашение не найдено</h2>
         <p className="muted">Проверьте код: возможно, в нём опечатка, или организатор удалил группу.</p>
         <Link to="/" className="btn btn-primary">
@@ -49,27 +49,7 @@ export function JoinPage() {
   const closed = g.status !== 'open';
   return (
     <div className="stack">
-      <section className="card postcard invite-card">
-        <IlluEnvelope />
-        <p className="eyebrow">Вас приглашает {g.organizerName}</p>
-        <h1>{g.name}</h1>
-        <ul className="facts">
-          <li>
-            <span>Бюджет</span>
-            <strong>{budgetText(g.budget, g.currency)}</strong>
-          </li>
-          <li>
-            <span>Вручение</span>
-            <strong>{dateRu(g.exchangeDate)}</strong>
-          </li>
-          <li>
-            <span>В группе</span>
-            <strong>
-              {g.memberCount} {plural(g.memberCount, 'участник', 'участника', 'участников')}
-            </strong>
-          </li>
-        </ul>
-
+      <InviteEnvelope invite={g}>
         {g.isMember ? (
           <>
             <p className="muted">Вы уже в этой группе.</p>
@@ -88,10 +68,10 @@ export function JoinPage() {
             <Link to={`/auth?next=${encodeURIComponent(`/j/${code}`)}`} className="btn btn-primary btn-block">
               Войти и вступить
             </Link>
-            <p className="muted small">Войдите демо-пользователем или зарегистрируйтесь — и вернётесь сюда, останется нажать «Вступить».</p>
+            <p className="muted small">Войдите или зарегистрируйтесь — и вернётесь сюда, останется нажать «Вступить».</p>
           </>
         )}
-      </section>
+      </InviteEnvelope>
     </div>
   );
 }

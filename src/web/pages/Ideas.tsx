@@ -5,12 +5,20 @@ import { CATEGORIES, recommend, type GiftKind } from '../../shared/gifts';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { money, plural } from '../lib/format';
-import { GiftCard } from '../components/GiftCard';
+import { CategoryGlyph, GiftCard, WantButton } from '../components/GiftCard';
 import { CatalogFeed } from '../components/CatalogCards';
+import { InterestDetailsForm, answeredCount, interestsWithQuestions } from '../components/GiftQuestions';
+import { useIdeaSuggestions } from '../components/GiftSuggest';
 import type { CatalogItem } from '../../shared/api';
+import type { InterestAnswers, InterestDetails } from '../../shared/quiz';
 import { Icon } from '../components/Icon';
+import { Illu } from '../components/Illustrations';
 
 const BUDGETS_KZT = [5000, 10000, 20000, 50000, 0];
+
+/** Сколько идей в витрине без фильтров (по 4 из каждой категории): цифра в заголовке считается и совпадает со счётчиком под фильтрами. */
+const SHOWCASE_PER_CATEGORY = 4;
+const TOTAL_IDEAS = recommend({ interests: [], budget: 0, currency: 'KZT', limit: 1000, perCategory: SHOWCASE_PER_CATEGORY }).length;
 
 /**
  * «Что подарить?» — каталог идей с фильтрами по интересам, бюджету и типу подарка.
@@ -27,15 +35,23 @@ export function IdeasPage() {
   const [kind, setKind] = useState<GiftKind | 'any'>('any');
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState(12);
+  // уточнения по интересам: чем больше ответов, тем конкретнее идеи («Виниловая пластинка Queen» вместо «подарок меломану»)
+  const [details, setDetails] = useState<InterestDetails>({});
+  const [openId, setOpenId] = useState<string | null>(null);
+  const refineIds = interestsWithQuestions(picked);
+  const answeredTotal = refineIds.reduce((n, id) => n + answeredCount(details[id]), 0);
+  const cleanDetails = useMemo(() => Object.fromEntries(picked.map((id) => [id, details[id] ?? {}])), [picked, details]);
+  const specific = useIdeaSuggestions({ interests: picked, details: cleanDetails, budget, currency, kind, limit: 24, enabled: answeredTotal > 0 });
+  const specificIdeas = answeredTotal > 0 ? specific.ideas.filter((i) => i.specific) : [];
 
   const list = useMemo(() => {
-    const base = recommend({ interests: picked, budget, currency, kind, limit: 100, perCategory: picked.length ? 99 : 4 });
+    const base = recommend({ interests: picked, budget, currency, kind, limit: 100, perCategory: picked.length ? 99 : SHOWCASE_PER_CATEGORY });
     return picked.length ? base.filter((r) => r.match) : base;
   }, [picked, budget, currency, kind]);
 
   const add = useAct(
-    (r: (typeof list)[number]) =>
-      api(`/groups/${groupId}/wishlist/items`, { body: { title: r.title, comment: r.why, price: r.priceMax, currency } }).then(() => r.id),
+    (r: { id: string; title: string; why: string; priceMax: number; cur?: string }) =>
+      api(`/groups/${groupId}/wishlist/items`, { body: { title: r.title.slice(0, 120), comment: r.why, price: r.priceMax, currency: r.cur ?? currency } }).then(() => r.id),
     { invalidate: groupId ? [['wishlist', groupId]] : [], onSuccess: (id) => setAdded((s) => new Set(s).add(id)) },
   );
 
@@ -53,7 +69,7 @@ export function IdeasPage() {
   const budgets = currency === 'KZT' ? BUDGETS_KZT : initialBudget ? [initialBudget, 0] : [0];
 
   return (
-    <div className="stack">
+    <div className="stack ideas-page">
       {groupId ? (
         <Link to={`/g/${groupId}`} className="back-link">
           <Icon name="back" size={18} /> К группе
@@ -64,9 +80,14 @@ export function IdeasPage() {
         </Link>
       )}
       <section className="ideas-hero">
-        <p className="eyebrow">Подборки</p>
-        <h1>Что подарить?</h1>
-        <p className="lead">Около 70 идей, собранных вручную. Отметьте интересы и бюджет — подборка перестроится сразу.</p>
+        <div className="ideas-hero-text">
+          <p className="eyebrow">Подборки</p>
+          <h1>Что подарить?</h1>
+          <p className="lead">{TOTAL_IDEAS} {plural(TOTAL_IDEAS, 'идея', 'идеи', 'идей')} — и реальные товары ниже. Отметьте интересы и бюджет, подборка перестроится сразу.</p>
+        </div>
+        <span className="ideas-hero-art">
+          <Illu name="santa-bag" size={96} />
+        </span>
       </section>
 
       <section className="stack-sm">
@@ -81,12 +102,43 @@ export function IdeasPage() {
               aria-pressed={picked.includes(c.id)}
               onClick={() => toggle(c.id)}
             >
-              <span className="cat-emoji" aria-hidden="true">{c.emoji}</span>
+              <span className="cat-emoji" aria-hidden="true"><CategoryGlyph id={c.id} title={c.title} size={28} /></span>
               <span>{c.title}</span>
+              {picked.includes(c.id) && <span className="cat-check" aria-hidden="true"><Icon name="check" size={14} /></span>}
             </button>
           ))}
         </div>
       </section>
+
+      {refineIds.length > 0 && (
+        <section className="stack-sm" aria-labelledby="ideas-refine">
+          <h2 className="section-title" id="ideas-refine">Уточните — идеи станут конкретнее</h2>
+          <p className="hint-dark cat-lead">Пара ответов по выбранным интересам: любимая группа, жанр, платформа. Это необязательно.</p>
+          <InterestDetailsForm
+            interests={refineIds}
+            details={details}
+            openId={openId}
+            onOpen={setOpenId}
+            onChange={(id, next: InterestAnswers) => setDetails((d) => ({ ...d, [id]: next }))}
+          />
+        </section>
+      )}
+
+      {specificIdeas.length > 0 && (
+        <section className="stack-sm" aria-labelledby="ideas-specific">
+          <h2 className="section-title" id="ideas-specific">По вашим ответам</h2>
+          <div className="gc-grid">
+            {specificIdeas.map((r) => (
+              <GiftCard
+                key={r.id}
+                r={r}
+                currency={currency}
+                action={groupId ? <WantButton title={r.title} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate({ ...r, cur: 'KZT' })} /> : undefined}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="filters">
         <div className="seg seg-dark" role="group" aria-label="Бюджет">
@@ -105,27 +157,31 @@ export function IdeasPage() {
         </div>
       </section>
 
-      <p className="hint-dark" aria-live="polite">
-        {list.length ? `${list.length} ${plural(list.length, 'идея', 'идеи', 'идей')}` : 'Под эти фильтры ничего не нашлось — попробуйте бюджет побольше или другие интересы.'}
+      <p className="hint-dark ideas-count" aria-live="polite">
+        {list.length
+          ? list.length > shown
+            ? `Показано ${shown} из ${list.length} ${plural(list.length, 'идеи', 'идей', 'идей')}`
+            : `${list.length} ${plural(list.length, 'идея', 'идеи', 'идей')}`
+          : ''}
       </p>
-      <div className="gift-grid">
+      {!list.length && (
+        <div className="ideas-empty" role="status">
+          <Illu name="empty-sleigh" size={120} />
+          <strong>Под эти фильтры ничего не нашлось</strong>
+          <p>Попробуйте бюджет побольше или другие интересы.</p>
+          <div className="ideas-empty-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setBudget(10000)}>Бюджет до {money(10000, currency)}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { setPicked([]); setShown(12); }}>Сбросить интересы</button>
+          </div>
+        </div>
+      )}
+      <div className="gc-grid">
         {list.slice(0, shown).map((r) => (
           <GiftCard
             key={r.id}
             r={r}
             currency={currency}
-            action={
-              groupId ? (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary gift-add"
-                  disabled={added.has(r.id) || add.isPending}
-                  onClick={() => add.mutate(r)}
-                >
-                  {added.has(r.id) ? <><Icon name="check" size={16} /> В вишлисте</> : <><Icon name="plus" size={16} /> Хочу</>}
-                </button>
-              ) : undefined
-            }
+            action={groupId ? <WantButton title={r.title} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate(r)} /> : undefined}
           />
         ))}
       </div>
@@ -134,6 +190,8 @@ export function IdeasPage() {
           Показать ещё {Math.min(12, list.length - shown)} из {list.length - shown}
         </button>
       )}
+      {list.length > 0 && <p className="hint-dark ideas-note">Цены — ориентир по Казахстану. «Найти в Kaspi» ведёт на поиск: конкретный товар и продавца выбираете вы.</p>}
+      {kind !== 'experience' && (
       <section className="stack-sm" aria-labelledby="from-catalog">
         <h2 className="section-title" id="from-catalog">Из каталога</h2>
         <p className="hint-dark cat-lead">Реальные товары с ценой и ссылкой — их проверили кураторы{picked.length ? ' под выбранные интересы' : ''}.</p>
@@ -145,17 +203,13 @@ export function IdeasPage() {
             groupId
               ? (it) => {
                   const done = added.has(`cat:${it.id}`);
-                  return (
-                    <button type="button" className="btn btn-sm btn-primary" disabled={done || addCat.isPending} onClick={() => addCat.mutate(it)} aria-label={done ? `В вишлисте: ${it.title}` : `Добавить в вишлист: ${it.title}`}>
-                      {done ? <><Icon name="check" size={16} /> В вишлисте</> : <><Icon name="plus" size={16} /> В вишлист</>}
-                    </button>
-                  );
+                  return <WantButton title={it.title} added={done} pending={addCat.isPending} onClick={() => addCat.mutate(it)} />;
                 }
               : undefined
           }
         />
       </section>
-      <p className="hint-dark">Цены — ориентир по Казахстану. Ссылка ведёт на поиск в Kaspi: конкретный товар и продавца выбираете вы.</p>
+      )}
     </div>
   );
 }

@@ -34,7 +34,14 @@ export const avatar = z.enum(AVATARS);
 export type Avatar = z.infer<typeof avatar>;
 
 export const name = z.string().trim().min(1, 'Введите имя').max(40);
-export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Дата в формате ГГГГ-ММ-ДД');
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Дата в формате ГГГГ-ММ-ДД')
+  .refine((v) => {
+    const [y, m, d] = v.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return y >= 1900 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }, 'Такой даты не существует');
 
 export const ErrorCode = z.enum([
   'unauthorized', 'not_found', 'forbidden', 'validation', 'draw_impossible',

@@ -2,9 +2,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { CatalogItem, CatalogPage, CatalogQueuePage, CuratorItem } from '../../shared/api';
 import { BUDGET_BANDS, type BudgetBandId } from '../../shared/catalog';
-import { isBanned } from '../../shared/gifts';
+import { CATEGORIES, isBanned } from '../../shared/gifts';
 import { convert } from '../../shared/stores';
 import { api } from './api';
+
+const INTERESTS_FOR_MIX = CATEGORIES.map((c) => c.id);
 
 /** Корзины, которые покрывают бюджет группы: все, что целиком укладываются, плюс та, в которую бюджет попал. Точный отсев по цене — на клиенте (fitsBudget). */
 export function bandsFor(budget: number, currency: string): BudgetBandId[] {
@@ -44,6 +46,90 @@ export function useCatalogFeed(opts: { tags: string[]; budget?: number; currency
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+}
+
+// ---------- показ товаров: названия и разнообразие первой выдачи ----------
+
+/** Название для карточки: без артикулов («… 12345678_abc»), без двойных пробелов, с заглавной буквы. */
+export function cleanTitle(title: string): string {
+  const t = title.replace(/\s[\d_]{6,}\S*/g, '').replace(/\s+/g, ' ').trim();
+  return t ? t.charAt(0).toLocaleUpperCase('ru-RU') + t.slice(1) : title;
+}
+
+/** Типы товаров: два френч-пресса или две кружки подряд — это «одно и то же» для витрины. Порядок важен: конкретное выше общего. */
+const KIND_RULES: [RegExp, string][] = [
+  [/френч|french|пресс/i, 'press'],
+  [/кофемолк/i, 'grinder'],
+  [/кофемашин|кофеварк|гейзер|турк|джезв/i, 'brewer'],
+  [/термокружк|термос|бутылк/i, 'thermos'],
+  [/кружк|чашк|стакан/i, 'mug'],
+  [/чайник|заварник|чайн\S* (набор|пара)/i, 'teapot'],
+  [/наушник|airpods|buds/i, 'headphones'],
+  [/колонк|саундбар/i, 'speaker'],
+  [/пауэрбанк|powerbank|power bank/i, 'powerbank'],
+  [/часы|браслет/i, 'watch'],
+  [/книг|роман|сборник/i, 'book'],
+  [/блокнот|ежедневник|скетчбук/i, 'notebook'],
+  [/плед|одеял/i, 'blanket'],
+  [/свеч/i, 'candle'],
+  [/ламп|светильник|ночник/i, 'lamp'],
+  [/пазл/i, 'puzzle'],
+  [/настольн\S* игр|настолк/i, 'boardgame'],
+  [/рюкзак|сумк/i, 'bag'],
+  [/шоколад|конфет/i, 'chocolate'],
+  [/носк/i, 'socks'],
+  [/шарф/i, 'scarf'],
+  [/рамк|фотоальбом/i, 'frame'],
+];
+
+/** Подкатегория товара по названию; без совпадения — первое слово (основа до 6 букв). */
+export function kindKey(title: string): string {
+  for (const [re, key] of KIND_RULES) if (re.test(title)) return key;
+  const w = title.toLowerCase().replace(/[^\p{L}\d\s-]/gu, ' ').split(/\s+/).find((x) => x.length > 2);
+  return `w:${(w ?? title).slice(0, 6)}`;
+}
+
+const KIDS_RE = /детск|для детей|малыш|ребён|ребен|дошкольн|школьник/i;
+
+/** Детский товар: по тегу «child» или по названию. Взрослому профилю такое не показываем. */
+export function isKidsItem(it: Pick<CatalogItem, 'title' | 'tags'>): boolean {
+  return it.tags.includes('child') || KIDS_RE.test(it.title);
+}
+
+const INTEREST_IDS = new Set<string>(INTERESTS_FOR_MIX);
+
+/**
+ * Первые `n` карточек выбираем так, чтобы не было двух товаров одной подкатегории и соседние шли из разных интересов;
+ * остальные — в исходном порядке (сервер уже отсортировал по числу совпавших тегов и свежести).
+ */
+export function diversify<T extends Pick<CatalogItem, 'title' | 'tags'>>(items: T[], n = 6): T[] {
+  const rest = items.slice();
+  const picked: T[] = [];
+  const seenKinds = new Set<string>();
+  const primary = (it: T) => it.tags.find((t) => INTEREST_IDS.has(t)) ?? '';
+  while (picked.length < n && rest.length) {
+    const last = picked.length ? primary(picked[picked.length - 1]) : null;
+    const fresh = rest.filter((it) => !seenKinds.has(kindKey(it.title)));
+    if (!fresh.length) break;
+    const next = fresh.find((it) => last === null || !last || primary(it) !== last) ?? fresh[0];
+    picked.push(next);
+    seenKinds.add(kindKey(next.title));
+    rest.splice(rest.indexOf(next), 1);
+  }
+  return [...picked, ...rest];
+}
+
+/**
+ * Список карточек для показа: без жалоб, не детское (если не просили ребёнка), по бюджету и «не дарить».
+ * Разнообразие применяем только к первой странице: подгрузка следующих не перетасовывает уже показанное.
+ */
+export function buildFeed(pages: CatalogPage[] | undefined, o: { tags: string[]; budget: number; currency: string; dontGift?: string; gone?: Set<string> }): CatalogItem[] {
+  const kids = o.tags.includes('child');
+  const ok = (i: CatalogItem) => !o.gone?.has(i.id) && fitsBudget(i, o.budget, o.currency) && notBanned(i, o.dontGift) && (kids || !isKidsItem(i));
+  const seen = new Set<string>();
+  const list = (items: CatalogItem[]) => items.filter((i) => ok(i) && !seen.has(i.id) && !!seen.add(i.id));
+  const first = pages?.[0] ? diversify(list(pages[0].items)) : [];
+  return [...first, ...(pages ?? []).slice(1).flatMap((p) => list(p.items))];
 }
 
 export const QUEUE_KEY = ['catalog', 'queue'] as const;

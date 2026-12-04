@@ -3,7 +3,7 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router
 import { Header } from './components/Header';
 import { Snow } from './components/Snow';
 import { Spinner } from './components/Ui';
-import { IlluHouse } from './components/Illustrations';
+import { Illu } from './components/Illustrations';
 import { useMe } from './lib/hooks';
 import { useTitle } from './lib/title';
 import { AuthPage } from './pages/Auth';
@@ -23,7 +23,8 @@ class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
   render() {
     if (!this.state.err) return this.props.children;
     return (
-      <div className="card center-text">
+      <div className="card center-text shell-state">
+        <Illu name="garland-broken" size={140} />
         <h2>Что-то пошло не так</h2>
         <p className="muted">Обновите страницу — все данные на месте.</p>
         <button className="btn btn-primary" onClick={() => location.reload()}>
@@ -47,9 +48,12 @@ function Shell() {
   return (
     <>
       <ScrollToTop />
+      <a className="skip-link" href="#main">
+        К содержимому
+      </a>
       <Snow />
       <Header />
-      <main className="page">
+      <main className="page" id="main" tabIndex={-1}>
         <Boundary>
           <Outlet />
         </Boundary>
@@ -65,8 +69,10 @@ function RequireAuth() {
   if (isPending) return <Spinner label="Заходим…" />;
   if (isError)
     return (
-      <div className="card center-text">
-        <p>Нет связи с сервером. Проверьте интернет.</p>
+      <div className="card center-text shell-state">
+        <Illu name="garland-broken" size={140} />
+        <h2>Не достучались до Северного полюса</h2>
+        <p className="muted">Проверьте интернет и попробуйте ещё раз.</p>
         <button className="btn btn-primary" onClick={() => refetch()}>
           Повторить
         </button>
@@ -79,8 +85,8 @@ function RequireAuth() {
 function NotFound() {
   useTitle('Страница не найдена');
   return (
-    <div className="card center-text">
-      <IlluHouse />
+    <div className="card center-text shell-state">
+      <Illu name="lost-reindeer" size={160} />
       <h2>Тут никого нет</h2>
       <p className="muted">Такой страницы не существует.</p>
       <Link className="btn btn-primary" to="/">

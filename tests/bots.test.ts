@@ -323,6 +323,28 @@ async function botScenario(seed: number) {
   return { orgTrace, pairs, plain, withBot, env, group, org, bots };
 }
 
+describe('бот-Санта не выдаётся перескоком «куплено»', () => {
+  it('получатель бота-Санты (не организатор) не видит перескока santaBought между запросами', async () => {
+    let leaks = 0;
+    let botSantaSeen = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const { app } = await setup({ rng: seeded(seed) });
+      const { clients, group } = await makeGroup(app, ['Орг', 'Бекзат', 'Дана']);
+      await addBots(clients[0], group.id, 1);
+      expect((await clients[0].post(`/groups/${group.id}/draw`)).status).toBe(200);
+      for (const c of clients.slice(1)) {
+        const first = (await c.get(`/groups/${group.id}/santa`)).json.santaBought;
+        await c.get(`/groups/${group.id}/chat/santa`);
+        const second = (await c.get(`/groups/${group.id}/santa`)).json.santaBought;
+        if (first !== second) leaks++;
+        if (first || second) botSantaSeen++;
+      }
+    }
+    expect(leaks).toBe(0);
+    expect(botSantaSeen).toBe(0); // бот сам «не покупает» для чужих получателей
+  });
+});
+
 describe('анонимность при ботах', () => {
   it('дифференциально: всё, что организатор видит вне своих пар, не зависит от жеребьёвки', async () => {
     const a = await botScenario(21);

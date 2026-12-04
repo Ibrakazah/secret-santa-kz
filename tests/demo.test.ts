@@ -1,0 +1,141 @@
+// Демо-данные: три группы по 6 человек, переписка с обеих сторон, благодарности, только позитивные уведомления,
+// идемпотентность и защита демо-аккаунтов/ботов от удаления. Всё на PGlite, прод не затрагивается.
+import { describe, it, expect } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { setup, Client } from './helpers';
+import { seedDemo, resetDemo } from '../src/server/demo';
+import { assignments, memberships, messages, users } from '../src/server/db/schema';
+
+const fetcher = (app: { request: (p: string, i?: RequestInit) => Response | Promise<Response> }) => (path: string, init: RequestInit) =>
+  Promise.resolve(app.request(path, init));
+
+async function login(app: any, name: string) {
+  const list = (await new Client(app).get('/auth/mock-users')).json as { id: string; name: string }[];
+  const c = new Client(app);
+  const r = await c.post('/auth/mock-login', { userId: list.find((u) => u.name === name)!.id });
+  expect(r.status).toBe(200);
+  return c;
+}
+
+describe('демо-данные', () => {
+  it('три группы по 6 человек, живые чаты, раскрытие с благодарностями, чистые уведомления, идемпотентность', async () => {
+    const { app, db } = await setup();
+    const f = fetcher(app);
+    expect(await seedDemo(f, db)).not.toBeNull();
+    expect(await seedDemo(f, db)).toBeNull(); // повтор ничего не меняет
+
+    const alia = await login(app, 'Алия');
+    const gs = (await alia.get('/groups')).json as { id: string; name: string; status: string }[];
+    expect(gs.map((g) => g.status).sort()).toEqual(['drawn', 'open', 'revealed']);
+    const open = gs.find((g) => g.status === 'open')!, drawn = gs.find((g) => g.status === 'drawn')!, rev = gs.find((g) => g.status === 'revealed')!;
+
+    for (const g of gs) {
+      const d = (await alia.get(`/groups/${g.id}`)).json;
+      expect(d.members.filter((m: any) => !m.gone && !m.isBot)).toHaveLength(6);
+      expect(d.members.some((m: any) => m.gone || m.name === 'Удалённый пользователь')).toBe(false);
+    }
+
+    // вишлисты: 3–5 позиций, минимум 2 со ссылкой и фото
+    const rows = await db.select().from(memberships).where(eq(memberships.groupId, open.id));
+    expect(rows).toHaveLength(6);
+    const items: any = await db.execute(sql`select user_id, url, image_url from wishlist_items where group_id = ${open.id}`);
+    const per = new Map<string, { n: number; rich: number }>();
+    for (const r of items.rows) {
+      const p = per.get(r.user_id) ?? { n: 0, rich: 0 };
+      p.n++;
+      if (r.url && r.image_url) p.rich++;
+      per.set(r.user_id, p);
+    }
+    expect(per.size).toBe(6);
+    for (const p of per.values()) {
+      expect(p.n).toBeGreaterThanOrEqual(3);
+      expect(p.n).toBeLessThanOrEqual(5);
+      expect(p.rich).toBeGreaterThanOrEqual(2);
+    }
+
+    // «после жеребьёвки»: куплено 4/6, получено 2/6, в каждой паре 4–6 сообщений с обеих сторон за два разных дня, ничего не скрыто
+    const m = await db.select().from(memberships).where(eq(memberships.groupId, drawn.id));
+    expect(m.filter((x) => x.bought)).toHaveLength(4);
+    expect(m.filter((x) => x.received)).toHaveLength(2);
+    for (const gid of [drawn.id, rev.id]) {
+      const as = await db.select().from(assignments).where(eq(assignments.groupId, gid));
+      expect(as).toHaveLength(6);
+      for (const a of as) {
+        const ms = await db.select().from(messages).where(eq(messages.assignmentId, a.id));
+        expect(ms.length).toBeGreaterThanOrEqual(4);
+        expect(ms.length).toBeLessThanOrEqual(6);
+        expect(ms.some((x) => x.fromGiver)).toBe(true);
+        expect(ms.some((x) => !x.fromGiver)).toBe(true);
+        expect(ms.every((x) => x.masked === 0 && !x.body.includes('▒'))).toBe(true);
+        expect(new Set(ms.map((x) => x.createdAt.toISOString().slice(0, 10))).size).toBeGreaterThanOrEqual(2);
+      }
+    }
+
+    // раскрытие: все согласны, 6 пар, 3–4 благодарности
+    const r = (await alia.get(`/groups/${rev.id}/reveal`)).json;
+    expect(r.pairs).toHaveLength(6);
+    const thanked = r.pairs.filter((p: any) => p.thanks).length;
+    expect(thanked).toBeGreaterThanOrEqual(3);
+    expect(thanked).toBeLessThanOrEqual(4);
+
+    // у Алии в чате видны входящие пузыри
+    for (const side of ['recipient', 'santa']) {
+      const page = (await alia.get(`/groups/${drawn.id}/chat/${side}`)).json;
+      expect(page.messages.some((x: any) => x.mine)).toBe(true);
+      expect(page.messages.some((x: any) => !x.mine)).toBe(true);
+    }
+
+    // уведомления Алии: только позитивные, три непрочитанных
+    const n = (await alia.get('/notifications')).json;
+    expect(n.items.length).toBeGreaterThan(3);
+    for (const x of n.items) expect(['drawn', 'message', 'reveal', 'reminder']).toContain(x.kind);
+    expect(n.unread).toBe(3);
+    expect(n.items.slice(0, 3).every((x: any) => !x.read)).toBe(true);
+    const kinds = new Set(n.items.map((x: any) => x.kind));
+    expect(kinds).toEqual(new Set(['drawn', 'message', 'reveal', 'reminder']));
+  }, 180_000);
+
+  it('сброс возвращает тот же состав и не оставляет мусорных групп демо-аккаунтов', async () => {
+    const { app, db } = await setup();
+    const f = fetcher(app);
+    await seedDemo(f, db);
+    const alia = await login(app, 'Алия');
+    await alia.post('/groups', { name: 'JuryTest', budget: 1000, currency: 'KZT', drawAt: new Date(Date.now() + 86400_000).toISOString(), exchangeDate: new Date(Date.now() + 5 * 86400_000).toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
+    // вернувшийся после удаления аккаунт демо-пользователь: сброс его восстанавливает
+    await db.update(users).set({ name: 'Удалённый пользователь', isDemo: false }).where(eq(users.name, 'Тимур'));
+    await resetDemo(db, f);
+    const names = ((await (await login(app, 'Алия')).get('/groups')).json as { name: string }[]).map((g) => g.name).sort();
+    expect(names).toEqual(['Демо: до жеребьёвки', 'Демо: после жеребьёвки', 'Демо: раскрытие']);
+  }, 180_000);
+
+  it('демо-аккаунты, демо-группы и их участники защищены от удаления; свои — удаляются как обычно', async () => {
+    const { app, db } = await setup();
+    await seedDemo(fetcher(app), db);
+    const alia = await login(app, 'Алия');
+    const bek = await login(app, 'Бекзат');
+    const open = ((await alia.get('/groups')).json as { id: string; status: string }[]).find((g) => g.status === 'open')!;
+    const members = (await alia.get(`/groups/${open.id}`)).json.members as { userId: string; name: string }[];
+    const bekId = members.find((m) => m.name === 'Бекзат')!.userId;
+
+    const bot = await alia.post(`/groups/${open.id}/bots`, {});
+    expect(bot.status).toBe(201);
+    const delBot = await alia.del(`/groups/${open.id}/bots/${bot.json.userId}`);
+    expect(delBot.status).toBe(403);
+    expect(delBot.json.error.message).toMatch(/Боты/);
+    expect((await alia.del(`/groups/${open.id}/members/${bekId}`)).status).toBe(403); // организатор не удаляет демо-участника
+    expect((await bek.del(`/groups/${open.id}/members/${bekId}`)).status).toBe(403); // и он не может выйти сам
+    expect((await alia.del(`/groups/${open.id}`)).status).toBe(403);
+    expect((await alia.del('/me')).status).toBe(403);
+    expect((await alia.get('/me')).status).toBe(200);
+    expect((await alia.get(`/groups/${open.id}`)).json.members).toHaveLength(7);
+
+    // свой аккаунт и своя группа удаляются как раньше
+    const real = new Client(app);
+    await real.register('Свой человек');
+    const g = await real.post('/groups', { name: 'Моя группа', budget: 1000, currency: 'KZT', drawAt: new Date(Date.now() + 86400_000).toISOString(), exchangeDate: new Date(Date.now() + 5 * 86400_000).toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
+    const mine = await real.post(`/groups/${g.json.group.id}/bots`, {});
+    expect((await real.del(`/groups/${g.json.group.id}/bots/${mine.json.userId}`)).status).toBe(204);
+    expect((await real.del(`/groups/${g.json.group.id}`)).status).toBe(204);
+    expect((await real.del('/me')).status).toBe(204);
+  }, 180_000);
+});

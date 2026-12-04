@@ -281,11 +281,12 @@ describe('ежедневный сброс демо', () => {
     const alia = new Client(env.app);
     await alia.post('/auth/mock-login', { userId: users.find((u) => u.name === 'Алия')!.id });
     const day = new Date(Date.now() + 2 * 86400_000);
-    const junk = await alia.post('/groups', { name: 'JudgeTest', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: day.toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
+    const exchange = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Almaty' }).format(new Date(day.getTime() + 86400_000)); // дата по поясу группы, а не по UTC
+    const junk = await alia.post('/groups', { name: 'JudgeTest', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: exchange, tz: 'Asia/Almaty', autoDraw: false });
     expect(junk.status).toBe(201);
     const real = new Client(env.app);
     await real.register('Живой человек');
-    const mine = await real.post('/groups', { name: 'Офис', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: day.toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
+    const mine = await real.post('/groups', { name: 'Офис', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: exchange, tz: 'Asia/Almaty', autoDraw: false });
     expect(mine.status).toBe(201);
 
     const cron = () => env.app.request('/api/cron/demo', { method: 'POST', headers: { authorization: 'Bearer cron-secret' } });

@@ -4,10 +4,13 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Avatar as AvatarId, Me, TelegramLink } from '../../shared/api';
 import { api } from '../lib/api';
-import { useAct, useMe } from '../lib/hooks';
+import { useAct, useGroups, useMe } from '../lib/hooks';
 import { resetSession } from '../lib/queryClient';
 import { AvatarPicker } from '../components/AvatarPicker';
-import { ConfirmSheet } from '../components/Sheet';
+import { Avatar } from '../components/Avatar';
+import { AVATAR_LABELS } from '../lib/avatars';
+import { plural } from '../lib/format';
+import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { isMiniApp } from '../lib/telegram';
@@ -21,6 +24,8 @@ export function ProfilePage() {
   const [avatar, setAvatar] = useState<AvatarId>('santa');
   const [tgMissing, setTgMissing] = useState(false);
   const [del, setDel] = useState(false);
+  const [pick, setPick] = useState(false);
+  const groups = useGroups();
 
   useEffect(() => {
     if (me) {
@@ -72,6 +77,14 @@ export function ProfilePage() {
   if (!me) return null;
   const inTg = isMiniApp() && me.telegramLinked;
   const dirty = name.trim() !== me.name || avatar !== me.avatar;
+  const list = groups.data;
+  const stats = list
+    ? [
+        { label: plural(list.length, 'группа', 'группы', 'групп'), value: list.length },
+        { label: 'вы организатор', value: list.filter((g) => g.isOrganizer).length },
+        { label: 'раскрыто', value: list.filter((g) => g.status === 'revealed').length },
+      ]
+    : null;
 
   return (
     <div className="stack">
@@ -81,27 +94,68 @@ export function ProfilePage() {
       <h1>Профиль</h1>
 
       <form
-        className="card stack-sm"
+        className="card pf-card"
         onSubmit={(e) => {
           e.preventDefault();
           if (dirty && name.trim()) save.mutate();
         }}
       >
+        <div className="pf-head">
+          <button type="button" className="pf-ava" onClick={() => setPick(true)} aria-label={`Сменить аватар. Сейчас: ${AVATAR_LABELS[avatar]}`}>
+            <Avatar id={avatar} size={96} />
+            <span className="pf-ava-edit" aria-hidden="true">
+              <Icon name="edit" size={16} />
+            </span>
+          </button>
+          <div className="pf-who">
+            <strong className="pf-name">{name.trim() || me.name}</strong>
+            <button type="button" className="btn-link pf-change" onClick={() => setPick(true)}>
+              Сменить аватар
+            </button>
+          </div>
+        </div>
+
+        {stats && (
+          <dl className="pf-stats">
+            {stats.map((st) => (
+              <div key={st.label}>
+                <dt>{st.label}</dt>
+                <dd>{st.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
         <label className="field">
           <span>Имя</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="off" />
         </label>
-        <div className="field">
-          <span>Аватар</span>
-          <AvatarPicker value={avatar} onChange={setAvatar} />
-        </div>
-        <button className="btn btn-primary btn-block" disabled={!dirty || !name.trim() || save.isPending}>
-          {save.isPending ? 'Сохраняем…' : 'Сохранить'}
-        </button>
+        {dirty && (
+          <button className="btn btn-primary btn-block" disabled={!name.trim() || save.isPending}>
+            {save.isPending ? 'Сохраняем…' : 'Сохранить'}
+          </button>
+        )}
       </form>
 
-      <section className="card stack-sm">
-        <h2>Telegram</h2>
+      <Sheet open={pick} onClose={() => setPick(false)} title="Выберите аватар">
+        <div className="pf-pick">
+          <AvatarPicker
+            value={avatar}
+            onChange={(a) => {
+              setAvatar(a);
+              setPick(false);
+            }}
+          />
+        </div>
+      </Sheet>
+
+      <section className="card stack-sm pf-tg">
+        <div className="pf-tg-head">
+          <span className="pf-tg-ico" aria-hidden="true">
+            <Icon name="telegram" size={24} />
+          </span>
+          <h2>Telegram</h2>
+        </div>
         {inTg ? (
           <p className="notice notice-ok">Telegram подключён автоматически: уведомления придут в чат с ботом.</p>
         ) : me.telegramLinked ? (
@@ -141,10 +195,19 @@ export function ProfilePage() {
             Прислать пробное сообщение
           </button>
         )}
+        {!me.telegramLinked && !link && (
+          <figure className="pf-sample">
+            <figcaption>Пример уведомления</figcaption>
+            <div className="pf-sample-msg">
+              <strong>Тайный Санта</strong>
+              <span>Жеребьёвка прошла. Откройте «Кому я дарю» и узнайте, кому готовить подарок.</span>
+            </div>
+          </figure>
+        )}
         {tgMissing && <p className="notice notice-warn">Бот пока не настроен. Уведомления доступны в приложении — колокольчик в шапке.</p>}
       </section>
 
-      <section className="card stack-sm">
+      <section className="card stack-sm pf-account">
         <h2>Аккаунт</h2>
         {!inTg && (
           <button className="btn btn-ghost-paper btn-block" onClick={() => logout.mutate()} disabled={logout.isPending}>

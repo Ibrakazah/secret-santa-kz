@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { CatalogBatchRecheckResult, CatalogImportResult, CatalogRecheckResult, CuratorItem } from '../../shared/api';
 import { CATALOG_MAX_IMPORT } from '../../shared/api';
 import { BUDGET_BANDS, budgetBand, INTEREST_TAGS, OCCASION_TAGS, RECIPIENT_TAGS, tagsReadyToPublish, tagTitle, type TagInfo } from '../../shared/catalog';
-import { CATEGORIES } from '../../shared/gifts';
 import { storeOf } from '../../shared/stores';
 import { api, errMsg } from '../lib/api';
 import { itemsOf, mapQueue, QUEUE_KEY, queueKey, useCuratorQueue, type QueueData, type QueueView } from '../lib/catalog';
@@ -15,8 +14,9 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { ErrorBox, Spinner } from '../components/Ui';
 import { StoreBadge, Thumb, host } from '../components/WishlistView';
+import { Illu } from '../components/Illustrations';
+import { onTablistKeyDown } from '../lib/tabs';
 
-const EMOJI = new Map(CATEGORIES.map((c) => [c.id, c.emoji]));
 const GROUPS: { title: string; tags: TagInfo[] }[] = [
   { title: 'Интерес', tags: INTEREST_TAGS },
   { title: 'Кому', tags: RECIPIENT_TAGS },
@@ -322,7 +322,6 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
                   const on = e.tags.includes(t.id);
                   return (
                     <button key={t.id} type="button" className={`cur-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={(ev) => toggleTag(t.id, ev)}>
-                      {EMOJI.get(t.id) && <span aria-hidden="true">{EMOJI.get(t.id)} </span>}
                       {t.title}
                     </button>
                   );
@@ -333,7 +332,7 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
         ) : e.tags.length ? (
           <div className="cur-chips">
             {e.tags.map((t) => (
-              <span key={t} className="cur-chip on static">{EMOJI.get(t) ? `${EMOJI.get(t)} ` : ''}{tagTitle(t)}</span>
+              <span key={t} className="cur-chip on static">{tagTitle(t)}</span>
             ))}
           </div>
         ) : (
@@ -361,7 +360,8 @@ export function CuratePage() {
   if (!me) return <Spinner />;
   if (!me.isCurator) {
     return (
-      <div className="card center-text stack-sm" role="alert">
+      <div className="card center-text stack-sm curate-denied" role="alert">
+        <Illu name="elf-curator" size={96} />
         <h2>Нет доступа</h2>
         <p className="muted">Эта страница — для кураторов каталога подарков. Если вам нужен доступ, попросите организатора добавить вас в список кураторов.</p>
         <Link className="btn btn-primary" to="/">На главную</Link>
@@ -782,9 +782,9 @@ function CurateQueue() {
 
       <section className="stack-sm" aria-labelledby="cur-queue-h">
         <h2 className="section-title" id="cur-queue-h">{view === 'pending' ? 'Очередь на проверку' : view === 'rejected' ? 'Отклонённые' : 'Принятые'}</h2>
-        <div className="cur-tabs" role="tablist" aria-label="Какие карточки показывать">
+        <div className="cur-tabs" role="tablist" aria-label="Какие карточки показывать" onKeyDown={onTablistKeyDown}>
           {([['pending', 'Очередь', counts?.pending], ['rejected', 'Отклонённые', counts?.rejected], ['approved', 'Принятые', counts?.approved]] as const).map(([v, title, n]) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} className={`cur-tab ${view === v ? 'on' : ''}`} onClick={() => setView(v)}>
+            <button key={v} type="button" role="tab" tabIndex={view === v ? 0 : -1} aria-selected={view === v} className={`cur-tab ${view === v ? 'on' : ''}`} onClick={() => setView(v)}>
               {title}{n != null ? ` (${n})` : ''}
             </button>
           ))}

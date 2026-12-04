@@ -1,11 +1,51 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ChatSide } from '../../shared/api';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ChatSide, Message } from '../../shared/api';
 import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
 import { timeRu } from '../lib/format';
 import { Avatar, SantaSilhouette } from '../components/Avatar';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
-import { IlluEnvelope } from '../components/Illustrations';
+import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
+import { useToast } from '../components/Toast';
+import { onTablistKeyDown } from '../lib/tabs';
+
+/** Текст сообщения: скрытые сервером фрагменты (▒▒▒) выделены и поясняют, почему скрыты. */
+function MessageText({ m }: { m: Message }) {
+  if (!m.masked) return <p>{m.text}</p>;
+  return (
+    <>
+      <p>
+        {m.text.split(/(▒+)/).map((part, i) =>
+          part.startsWith('▒') ? (
+            <span key={i} className="mask" tabIndex={0} role="img" aria-label="Имя скрыто для анонимности" title="Имя скрыто для анонимности">
+              {part}
+            </span>
+          ) : (
+            part
+          ),
+        )}
+      </p>
+      <small className="bubble-masknote">Имя скрыто для анонимности</small>
+    </>
+  );
+}
+
+const dayKey = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+
+/** «Сегодня», «Вчера» или «3 декабря» (локальное время устройства). */
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (dayKey(iso) === dayKey(now.toISOString())) return 'Сегодня';
+  if (dayKey(iso) === dayKey(yest.toISOString())) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }).replace(/\s?г\.$/, '');
+}
+
+const STARTERS = ['Какой у тебя любимый цвет?', 'Есть ли аллергия?', 'Что ты давно хочешь?'];
 
 type Unread = { total: number; recipient: number; santa: number };
 
@@ -27,12 +67,15 @@ function Conversation({
   groupId: string;
   side: ChatSide;
   active: boolean;
-  other: { name: string; avatar: React.ReactNode };
+  other: { name: string; avatar: React.ReactNode; head: React.ReactNode; note: string };
 }) {
   const q = useChat(groupId, side, active);
   const post = usePostMessage(groupId, side);
+  const toast = useToast();
   const [text, setText] = useState('');
+  const [hit, setHit] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const msgs = q.data?.messages ?? [];
   const lastSeq = msgs.length ? msgs[msgs.length - 1].seq : 0;
   const key = `${groupId}:${side}`;
@@ -57,29 +100,67 @@ function Conversation({
   const send = () => {
     const t = text.trim();
     if (!t || post.isPending) return;
-    post.mutate(t, { onSuccess: () => setText('') });
+    post.mutate(t, {
+      onSuccess: (sent) => {
+        setText('');
+        if (sent.masked) {
+          // сервер скрыл имя или контакт: мягко объясняем, что так и задумано
+          toast('Мы скрыли имя, чтобы вы остались анонимными', 'info');
+          setHit(true);
+          setTimeout(() => setHit(false), 6000);
+        }
+      },
+    });
   };
 
   return (
     <div className="chat">
-      <div className="chat-log" aria-live="polite">
+      <div className="chat-head">
+        {other.head}
+        <div className="chat-head-text">
+          <strong>{other.name}</strong>
+          <span>{other.note}</span>
+        </div>
+      </div>
+      <div className="chat-log" role="log" aria-live="polite" aria-relevant="additions">
         {q.isPending ? <Spinner label="Открываем чат…" /> : q.isError && msgs.length === 0 ? (
           <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
         ) : msgs.length === 0 ? (
-          <Empty art={<IlluEnvelope />} title="Пока ни слова">
-            {side === 'recipient' ? 'Напишите первым — получатель не узнает, кто вы.' : 'Тайный Санта ещё не писал. Можно написать первым.'}
-          </Empty>
-        ) : (
-          msgs.map((m) => (
-            <div key={m.seq} className={`bubble-row ${m.mine ? 'mine' : 'theirs'}`}>
-              {!m.mine && <div className="bubble-av">{other.avatar}</div>}
-              <div className="bubble">
-                {!m.mine && <span className="bubble-name">{other.name}</span>}
-                <p>{m.text}</p>
-                <small>{timeRu(m.at)}</small>
+          <div className="chat-empty">
+            <Empty art={<Illu name="chat-empty" size={120} />} title="Пока ни слова">
+              {side === 'recipient' ? 'Напишите первым — получатель не узнает, кто вы.' : 'Тайный Санта ещё не писал. Можно написать первым.'}
+            </Empty>
+            {side === 'recipient' && (
+              <div className="chat-starters" role="group" aria-label="Заготовки вопросов">
+                {STARTERS.map((t) => (
+                  <button key={t} type="button" className="chat-pick" onClick={() => { setText(t); inputRef.current?.focus(); }}>
+                    {t}
+                  </button>
+                ))}
               </div>
-            </div>
-          ))
+            )}
+          </div>
+        ) : (
+          msgs.map((m, i) => {
+            const prev = msgs[i - 1];
+            const next = msgs[i + 1];
+            const newDay = !prev || dayKey(prev.at) !== dayKey(m.at);
+            const first = newDay || prev.mine !== m.mine;
+            const last = !next || next.mine !== m.mine || dayKey(next.at) !== dayKey(m.at);
+            return (
+              <Fragment key={m.seq}>
+                {newDay && <div className="chat-day">{dayLabel(m.at)}</div>}
+                <div className={`bubble-row ${m.mine ? 'mine' : 'theirs'} ${first ? 'g-first' : ''} ${last ? 'g-last' : ''}`}>
+                  {!m.mine && <div className="bubble-av">{last ? other.avatar : null}</div>}
+                  <div className="bubble">
+                    {!m.mine && first && <span className="bubble-name">{other.name}</span>}
+                    <MessageText m={m} />
+                    <small>{timeRu(m.at)}</small>
+                  </div>
+                </div>
+              </Fragment>
+            );
+          })
         )}
         <div ref={endRef} />
       </div>
@@ -91,7 +172,8 @@ function Conversation({
         }}
       >
         <textarea
-          className="input"
+          ref={inputRef}
+          className="input chat-input"
           rows={1}
           value={text}
           maxLength={1000}
@@ -105,9 +187,12 @@ function Conversation({
             }
           }}
         />
-        <button className="btn btn-primary send-btn" disabled={!text.trim() || post.isPending} aria-label="Отправить">
+        <button className="send-btn" disabled={!text.trim() || post.isPending} aria-label="Отправить">
           <Icon name="send" size={20} />
         </button>
+        <p className={`composer-note ${hit ? 'hit' : ''}`}>
+          {hit ? 'Мы скрыли имя, чтобы вы остались анонимными.' : 'Не называйте имён и контактов: они скрываются автоматически.'}
+        </p>
       </form>
     </div>
   );
@@ -118,21 +203,17 @@ export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; u
 
   return (
     <div className="stack-sm">
-      <div className="seg seg-wide" role="tablist" aria-label="Чаты">
-        <button role="tab" aria-selected={side === 'recipient'} className={side === 'recipient' ? 'sel' : ''} onClick={() => setSide('recipient')}>
+      <div className="seg seg-wide" role="tablist" aria-label="Чаты" onKeyDown={onTablistKeyDown}>
+        <button role="tab" id="chat-tab-recipient" aria-controls="chat-panel" tabIndex={side === 'recipient' ? 0 : -1} aria-selected={side === 'recipient'} className={side === 'recipient' ? 'sel' : ''} onClick={() => setSide('recipient')}>
           Получателю
           {side !== 'recipient' && unread.recipient > 0 && <span className="tab-badge">{unread.recipient}</span>}
         </button>
-        <button role="tab" aria-selected={side === 'santa'} className={side === 'santa' ? 'sel' : ''} onClick={() => setSide('santa')}>
+        <button role="tab" id="chat-tab-santa" aria-controls="chat-panel" tabIndex={side === 'santa' ? 0 : -1} aria-selected={side === 'santa'} className={side === 'santa' ? 'sel' : ''} onClick={() => setSide('santa')}>
           Моему Санте
           {side !== 'santa' && unread.santa > 0 && <span className="tab-badge">{unread.santa}</span>}
         </button>
       </div>
-      <p className="hint-dark">
-        {side === 'recipient'
-          ? 'Вы пишете получателю как «Тайный Санта» — он не узнает, кто вы.'
-          : 'Тайный Санта пишет вам. Вы можете ответить — он тоже не раскроет себя.'}
-      </p>
+      <div role="tabpanel" id="chat-panel" aria-labelledby={`chat-tab-${side}`}>
       {side === 'recipient' ? (
         <Conversation
           groupId={groupId}
@@ -141,11 +222,14 @@ export function ChatTab({ groupId, unread, side, setSide }: { groupId: string; u
           other={{
             name: rec.data?.name ?? 'Получатель',
             avatar: rec.data ? <Avatar id={rec.data.avatar} size={34} /> : <SantaSilhouette size={34} />,
+            head: rec.data ? <Avatar id={rec.data.avatar} size={36} /> : <SantaSilhouette size={36} />,
+            note: 'Он(а) не знает, кто вы',
           }}
         />
       ) : (
-        <Conversation groupId={groupId} side="santa" active other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} /> }} />
+        <Conversation groupId={groupId} side="santa" active other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: 'Вы не знаете, кто это' }} />
       )}
+      </div>
     </div>
   );
 }

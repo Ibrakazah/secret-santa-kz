@@ -1,16 +1,22 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTitle } from '../lib/title';
 import { Link, useNavigate } from 'react-router-dom';
 import type { GroupDetail } from '../../shared/api';
 import { api } from '../lib/api';
-import { useAct } from '../lib/hooks';
-import { dateInput, localInputToIso } from '../lib/format';
+import { useAct, useMe } from '../lib/hooks';
+import { dateInput, dateRu, localInputToIso, plural } from '../lib/format';
 import { Switch } from '../components/Ui';
-import { DatePicker, TimePicker } from '../components/DatePicker';
+import { DatePicker, TimePicker, newYearChips, shiftDate } from '../components/DatePicker';
+import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
+import { RevealTimeField, defaultRevealState, revealIso } from '../components/RevealTimeField';
 
 const BUDGETS = [5000, 10000, 15000, 20000];
 const nf = new Intl.NumberFormat('ru-RU');
+const nbsp = (n: number) => `${nf.format(n).replace(/\s/g, '\u00a0')}\u00a0₸`;
+type BudgetMode = 'preset' | 'custom' | 'none';
+
+const dayDiff = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000);
 
 export function NewGroupPage() {
   useTitle('Новая группа');
@@ -21,13 +27,18 @@ export function NewGroupPage() {
   const inWeek = dateInput(new Date(now.getTime() + 7 * 24 * 3600 * 1000));
 
   const [name, setName] = useState('');
+  const { data: me } = useMe();
   const [budget, setBudget] = useState('10000');
+  const [mode, setMode] = useState<BudgetMode>('preset');
   const [drawDate, setDrawDate] = useState(tomorrow);
   const [drawTime, setDrawTime] = useState('20:00');
   const [exchangeDate, setExchangeDate] = useState(inWeek);
   const [autoDraw, setAutoDraw] = useState(false);
+  const [reveal, setReveal] = useState(defaultRevealState);
   const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const drawAt = `${drawDate}T${drawTime}`;
+
+  const revealBad = reveal.custom && `${reveal.date}T${reveal.time}` < drawAt;
 
   // дата вручения — не раньше жеребьёвки
   const pickDrawDate = (v: string) => {
@@ -40,81 +51,147 @@ export function NewGroupPage() {
       api<GroupDetail>('/groups', {
         body: {
           name: name.trim(),
-          budget: Math.max(0, Math.round(Number(budget.replace(/\s/g, '')) || 0)),
+          budget: Math.max(0, Math.round(Number(mode === 'none' ? 0 : budget) || 0)),
           currency: 'KZT',
           drawAt: localInputToIso(drawAt),
           exchangeDate,
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Almaty',
           autoDraw,
+          revealAt: revealIso(reveal),
         },
       }),
     { invalidate: [['groups']], onSuccess: (g) => nav(`/g/${g.group.id}`) },
   );
 
+  const budgetNum = mode === 'none' ? 0 : Math.max(0, Math.round(Number(budget) || 0));
+  const exchangeNote = useMemo(() => {
+    const n = dayDiff(drawDate, exchangeDate);
+    if (n <= 0) return 'в день жеребьёвки';
+    return `через ${n} ${plural(n, 'день', 'дня', 'дней')} после жеребьёвки`;
+  }, [drawDate, exchangeDate]);
+  const exchangeChips = useMemo(
+    () => [{ label: 'Через 3 дня', value: shiftDate(drawDate, 3) }, { label: 'Через неделю', value: shiftDate(drawDate, 7) }, ...newYearChips(drawDate)],
+    [drawDate],
+  );
+  const missing = [!name.trim() && 'название', revealBad && 'время раскрытия'].filter(Boolean) as string[];
+  const drawLabel = `${dateRu(drawDate, false)}, ${drawTime}`;
+
   return (
-    <div className="stack">
+    <div className="stack np">
       <Link to="/" className="back-link">
         <Icon name="back" size={18} /> Мои группы
       </Link>
       <h1>Новая группа</h1>
       <form
-        className="card stack-sm postcard"
+        className="card postcard np-form"
         onSubmit={(e) => {
           e.preventDefault();
-          create.mutate();
+          if (!missing.length) create.mutate();
         }}
       >
-        <label className="field">
-          <span>Название</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Офис 2026" required />
-        </label>
+        <section className="np-sec" aria-labelledby="np-s-group">
+          <h2 className="np-sec-title" id="np-s-group">Группа</h2>
+          <label className="field">
+            <span>Название</span>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Офис 2026" required autoComplete="off" />
+          </label>
+        </section>
 
-        <div className="field">
-          <span id="budget-label">Бюджет подарка</span>
-          <div className="dp-chips" role="group" aria-labelledby="budget-label">
-            {BUDGETS.map((b) => (
-              <button key={b} type="button" className={`dp-chip ${budget === String(b) ? 'sel' : ''}`} aria-pressed={budget === String(b)} onClick={() => setBudget(String(b))}>
-                {nf.format(b)} ₸
+        <section className="np-sec" aria-labelledby="np-s-budget">
+          <h2 className="np-sec-title" id="np-s-budget">Бюджет</h2>
+          <div className="field">
+            <span id="budget-label">Бюджет подарка</span>
+            <div className="np-budget" role="group" aria-labelledby="budget-label">
+              {BUDGETS.map((b) => {
+                const sel = mode === 'preset' && budget === String(b);
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    className={`dp-chip ${sel ? 'sel' : ''}`}
+                    aria-pressed={sel}
+                    onClick={() => {
+                      setMode('preset');
+                      setBudget(String(b));
+                    }}
+                  >
+                    {nbsp(b)}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="np-budget-more">
+              <button type="button" className={`dp-chip ${mode === 'custom' ? 'sel' : ''}`} aria-pressed={mode === 'custom'} onClick={() => setMode('custom')}>
+                Другая
               </button>
-            ))}
+              <button type="button" className={`dp-chip ${mode === 'none' ? 'sel' : ''}`} aria-pressed={mode === 'none'} onClick={() => setMode('none')}>
+                Без лимита
+              </button>
+            </div>
+            {mode === 'custom' && (
+              <div className="budget-input">
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  value={budget ? nf.format(Number(budget)) : ''}
+                  onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+                  aria-label="Своя сумма бюджета в тенге"
+                  placeholder="Своя сумма"
+                  autoFocus
+                />
+                <span className="budget-cur" aria-hidden="true">₸</span>
+              </div>
+            )}
           </div>
-          <div className="budget-input">
-            <input
-              className="input"
-              inputMode="numeric"
-              value={budget ? nf.format(Number(budget)) : ''}
-              onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
-              aria-label="Своя сумма бюджета в тенге"
-              placeholder="Своя сумма"
-            />
-            <span className="budget-cur" aria-hidden="true">₸</span>
+        </section>
+
+        <section className="np-sec" aria-labelledby="np-s-dates">
+          <h2 className="np-sec-title" id="np-s-dates">Сроки</h2>
+          <div className="field">
+            <span>Жеребьёвка</span>
+            <DatePicker value={drawDate} onChange={pickDrawDate} label="Дата жеребьёвки" />
+            <TimePicker value={drawTime} onChange={setDrawTime} label="Время жеребьёвки" minTime={drawDate === todayStr ? nowTime : undefined} />
           </div>
-          <small className="muted">0 или пусто — без ограничения</small>
-        </div>
+          <div className="field">
+            <span>Вручение подарков</span>
+            <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawDate} label="Дата вручения подарков" chips={exchangeChips} />
+            <small className="np-note">{exchangeNote}</small>
+          </div>
 
-        <div className="field">
-          <span>Дата жеребьёвки</span>
-          <DatePicker value={drawDate} onChange={pickDrawDate} label="Дата жеребьёвки" />
-        </div>
-        <div className="field">
-          <span>Время жеребьёвки</span>
-          <TimePicker value={drawTime} onChange={setDrawTime} label="Время жеребьёвки" minTime={drawDate === todayStr ? nowTime : undefined} />
-        </div>
-        <div className="field">
-          <span>Дата вручения подарков</span>
-          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawDate} label="Дата вручения подарков" />
-        </div>
+          <RevealTimeField value={reveal} onChange={setReveal} exchangeDate={exchangeDate} minDate={drawDate} drawLocal={drawAt} />
+          {revealBad && <p className="notice notice-warn">Раскрытие не может быть раньше жеребьёвки. Выберите время позже.</p>}
 
-        <Switch
-          checked={autoDraw}
-          onChange={setAutoDraw}
-          label="Автожеребьёвка"
-          hint={autoDraw ? 'Жеребьёвка пройдёт сама в назначенное время' : 'Выключена: вы запустите жеребьёвку вручную'}
-        />
+          <Switch
+            checked={autoDraw}
+            onChange={setAutoDraw}
+            label="Автожеребьёвка"
+            hint={autoDraw ? 'Жеребьёвка пройдёт сама в назначенное время' : 'Выключена: вы запустите жеребьёвку вручную'}
+          />
+        </section>
 
-        <button className="btn btn-primary btn-block" disabled={!name.trim() || !drawAt || !exchangeDate || create.isPending}>
-          {create.isPending ? 'Создаём…' : 'Создать группу'}
-        </button>
+        <div className="np-dock">
+          <div className="np-invite" aria-label="Предпросмотр приглашения">
+            <Avatar id={me?.avatar ?? 'santa'} size={40} className="np-invite-ava" />
+            <div className="np-invite-text">
+              <span className="np-invite-eye">Вас приглашает {me?.name ?? 'организатор'}</span>
+              <strong className={name.trim() ? '' : 'empty'}>{name.trim() || 'Название группы'}</strong>
+              <span className="np-invite-meta">
+                {budgetNum > 0 ? `до\u00a0${nbsp(budgetNum)}` : 'без лимита'} · жеребьёвка {drawLabel}
+              </span>
+            </div>
+            <span className="np-invite-stamp" aria-hidden="true">
+              <Icon name="envelope" size={20} />
+            </span>
+          </div>
+          <button className="btn btn-primary btn-block" disabled={missing.length > 0 || !drawAt || !exchangeDate || create.isPending}>
+            {create.isPending ? 'Создаём…' : 'Создать группу'}
+          </button>
+          {missing.length > 0 && (
+            <small className="np-why" aria-live="polite">
+              Осталось: {missing.join(', ')}
+            </small>
+          )}
+        </div>
       </form>
     </div>
   );

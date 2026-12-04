@@ -259,3 +259,44 @@ describe('«Раскрыть сейчас»', () => {
     expect(r.pairs.find((p: any) => p.receiver.name === 'Дана').thanks).toBe('Спасибо, Санта!');
   });
 });
+
+describe('раскрытие не наступает «само» сразу после жеребьёвки', () => {
+  it('смена даты вручения на прошедшую после жеребьёвки отклоняется, пары остаются закрытыми', async () => {
+    const { clients, group } = await drawn();
+    expect((await clients[0].patch(`/groups/${group.id}`, { exchangeDate: '2020-01-01' })).status).toBe(400);
+    expect((await clients[1].get(`/groups/${group.id}/reveal`)).status).toBe(409);
+    expect((await clients[1].get(`/groups/${group.id}`)).json.group.status).toBe('drawn');
+  });
+
+  it('жеребьёвка во второй половине дня вручения: 12:00 уже прошло — раскрытие не мгновенное', async () => {
+    const now = new Date('2026-12-10T15:00:00Z'); // 20:00 в Алматы
+    const env = await setup({ rng: seeded(5), now: () => now });
+    const g = await makeGroup(env.app, ['Алия', 'Бекзат', 'Дана'], { drawAt: now.toISOString(), exchangeDate: '2026-12-10', tz: 'Asia/Almaty' });
+    expect((await g.clients[0].post(`/groups/${g.group.id}/draw`)).status).toBe(200);
+    const d = (await g.clients[1].get(`/groups/${g.group.id}`)).json.group;
+    expect(d.status).toBe('drawn');
+    expect(new Date(d.revealAt).getTime()).toBeGreaterThan(now.getTime());
+    expect((await g.clients[1].get(`/groups/${g.group.id}/reveal`)).status).toBe(409);
+  });
+
+  it('жеребьёвка вечером в день вручения: время по умолчанию не раньше жеребьёвки', async () => {
+    const now = new Date('2026-12-30T05:00:00Z');
+    const env = await setup({ now: () => now });
+    const g = await makeGroup(env.app, ['Алия', 'Бекзат', 'Дана'], { drawAt: '2026-12-31T15:00:00Z', exchangeDate: '2026-12-31', tz: 'Asia/Almaty' });
+    const d = (await g.clients[0].get(`/groups/${g.group.id}`)).json.group;
+    expect(d.revealAtCustom).toBe(false);
+    expect(new Date(d.revealAt).getTime()).toBeGreaterThan(new Date(d.drawAt).getTime());
+  });
+
+  it('перенос жеребьёвки позже выбранного времени раскрытия — 400; несуществующая дата — 400, а не 500', async () => {
+    const now = new Date('2026-12-10T05:00:00Z');
+    const env = await setup({ now: () => now });
+    const g = await makeGroup(env.app, ['Алия', 'Бекзат', 'Дана'], { drawAt: '2026-12-11T05:00:00Z', revealAt: '2026-12-12T05:00:00Z', exchangeDate: '2026-12-20', tz: 'Asia/Almaty' });
+    expect((await g.clients[0].patch(`/groups/${g.group.id}`, { drawAt: '2026-12-15T05:00:00Z' })).status).toBe(400);
+    for (const bad of ['2027-02-31', '2027-13-01', '2027-00-10']) {
+      expect((await g.clients[0].patch(`/groups/${g.group.id}`, { exchangeDate: bad })).status).toBe(400);
+      const c = await g.clients[0].post('/groups', { name: 'X', budget: 1000, currency: 'KZT', drawAt: '2026-12-11T05:00:00Z', exchangeDate: bad, tz: 'Asia/Almaty', autoDraw: false });
+      expect(c.status).toBe(400);
+    }
+  });
+});

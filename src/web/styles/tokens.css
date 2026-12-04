@@ -1,0 +1,131 @@
+/* Токены дизайна «Почта Северного полюса» (DESIGN-BRIEF, раздел 2).
+   Единственное место, где объявляются значения. Старые имена — алиасы внизу. */
+:root {
+  /* фон (тёмный слой) */
+  --bg-night: #071c19;
+  --bg-pine: #0b2a25;
+  --bg-pine-2: #123b34;
+  --bg-pine-3: #1d5b4d;
+  --aurora: rgba(79, 178, 134, .18);
+  --glass: rgba(248, 243, 232, .06);
+  --glass-border: rgba(248, 243, 232, .14);
+
+  /* поверхности (бумага) */
+  --paper: #f8f0de;
+  --paper-2: #fffaf0;
+  --paper-3: #efe3c6;
+  --paper-edge: #dcc9a3;
+  --paper-shade: #e4d3ad;
+
+  /* текст */
+  --ink: #2a1c18;
+  --ink-2: #66554d;
+  --ink-3: #75665b;
+  --snow: #f8f3e8;
+  --snow-2: #b9cdc6;
+  --snow-3: #8aa79e;
+
+  /* акценты */
+  --cran: #b3263f;
+  --cran-2: #8f1c31;
+  --cran-3: #c33452;
+  --cran-light: #ff9bad;
+  --gold: #f2c14e;
+  --gold-deep: #c99a2a;
+  --gold-ink: #8a5a1c;
+  --pine-green: #2f8f5b;
+  --pine-green-ink: #1f6b45;
+  --sky: #7fb4ff;
+
+  /* этапы и состояния */
+  --stage-open: #2f8f5b;
+  --stage-drawn: #b3263f;
+  --stage-revealed: #c99a2a;
+  --ok-bg: #cfe8dc;
+  --ok-ink: #11402f;
+  --warn-bg: #fff3d6;
+  --warn-ink: #4a3200;
+  --warn-edge: #c99a2a;
+  --danger-bg: #f6d2d9;
+  --danger-ink: #6e1226;
+  --unread-bg: #fff3e6;
+  --disabled-opacity: .5;
+
+  /* типографика */
+  --font-display: "Unbounded", "Manrope", system-ui, sans-serif;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-display: 2.4rem;
+  --fs-h1: 1.6rem;
+  --fs-h2: 1.25rem;
+  --fs-h3: 1rem;
+  --fs-section: .85rem;
+  --fs-eyebrow: .75rem;
+  --fs-lead: 1.0625rem;
+  --fs-body: 1rem;
+  --fs-small: .875rem;
+  --fs-caption: .75rem;
+  --fs-count: 1.5rem;
+
+  /* радиусы */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-card: 18px;
+  --r-glass: 20px;
+  --r-sheet: 24px;
+  --r-pill: 999px;
+
+  /* тени */
+  --sh-paper: inset 0 1px 0 rgba(255, 255, 255, .7), 0 10px 24px -10px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .06);
+  --sh-lift: inset 0 1px 0 rgba(255, 255, 255, .7), 0 18px 30px -12px rgba(0, 0, 0, .65), 0 0 0 1px rgba(0, 0, 0, .08);
+  --sh-sheet: 0 -12px 40px -8px rgba(0, 0, 0, .6);
+  --sh-pop: 0 16px 40px -12px rgba(0, 0, 0, .7), 0 0 0 1px rgba(0, 0, 0, .08);
+  --sh-stamp: 0 2px 6px rgba(0, 0, 0, .2);
+  --sh-seal: inset 0 -6px 0 rgba(0, 0, 0, .25), 0 8px 20px -6px #8f1c31;
+  --sh-bubble: 0 6px 14px -8px rgba(143, 28, 49, .8);
+  --glow-gold: drop-shadow(0 0 6px #f2c14e);
+  --ring-gold: 0 0 0 2px #f2c14e;
+
+  /* отступы (шкала 4px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* z-слои */
+  --z-bg: -1;
+  --z-snow: 1;
+  --z-content: 2;
+  --z-confetti: 15;
+  --z-tabs: 20;
+  --z-header: 30;
+  --z-popover: 40;
+  --z-sheet: 50;
+  --z-toast: 60;
+
+  /* движение */
+  --ease-out: cubic-bezier(.2, .9, .3, 1);
+  --ease-spring: cubic-bezier(.3, 1.3, .5, 1);
+  --ease-io: cubic-bezier(.65, 0, .35, 1);
+  --d-fast: 120ms;
+  --d-base: 180ms;
+  --d-mid: 240ms;
+  --d-slow: 400ms;
+  --d-hero: 700ms;
+
+  /* алиасы старых имён: не ломают существующий код */
+  --night: var(--bg-night);
+  --pine: var(--bg-pine);
+  --pine-2: var(--bg-pine-2);
+  --green: var(--pine-green);
+  --mint: #bfe0d6;
+  --muted-dark: var(--snow-2);
+  --radius: var(--r-card);
+  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .15  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>");
+}

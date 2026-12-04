@@ -69,7 +69,7 @@ function Body({ groupId, bot, budget }: { groupId: string; bot: Member; budget: 
         <ul className="items">
           {items.map((it) => (
             <li key={it.id} className="item">
-              <Thumb url={it.imageUrl} />
+              <Thumb url={it.imageUrl} title={it.title} />
               <ItemBody item={it} groupCurrency="KZT" />
               <div className="item-actions">
                 <button className="icon-btn dark" aria-label={`Удалить «${it.title}»`} disabled={remove.isPending} onClick={() => remove.mutate(it.id)}>
@@ -113,7 +113,7 @@ function Body({ groupId, bot, budget }: { groupId: string; bot: Member; budget: 
         <input className="input" value={sizes} maxLength={300} placeholder="Одежда M, обувь 39…" onChange={(e) => setSizes(e.target.value)} />
       </label>
       <button type="button" className="btn btn-ghost-paper btn-sm" disabled={saveMeta.isPending} onClick={() => saveMeta.mutate()}>
-        {saveMeta.isPending ? 'Сохраняем…' : saveMeta.isSuccess ? 'Сохранено ✓' : 'Сохранить ответы'}
+        {saveMeta.isPending ? 'Сохраняем…' : saveMeta.isSuccess ? '✓ Сохранено' : 'Сохранить ответы'}
       </button>
     </div>
   );

@@ -5,13 +5,16 @@ import { parseShareText } from '../../shared/share';
 import { api } from '../lib/api';
 import { useAct, useWishlist } from '../lib/hooks';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
-import { IlluWishlist } from '../components/Illustrations';
+import { Illu, IlluWishlist } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { ItemBody, PriceChip, StoreBadge, Thumb } from '../components/WishlistView';
 import { FEATURED_STORES, storeById, storeOf } from '../../shared/stores';
 import { Link } from 'react-router-dom';
 import { WishQuiz } from './WishQuiz';
+import { Confetti } from '../components/Confetti';
+import { useToast } from '../components/Toast';
+import { plural } from '../lib/format';
 
 const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
 
@@ -35,8 +38,8 @@ function ProductPreview(p: {
   const f = p.found;
   const geo = f?.source === 'url';
   return (
-    <div className={`product-preview ${geo ? 'partial' : ''}`}>
-      <Thumb url={p.imageUrl} />
+    <div className={`product-preview wish-tag ${geo ? 'partial' : ''}`}>
+      <Thumb url={p.imageUrl} title={p.title || f?.title || undefined} />
       <div className="item-body">
         <div className="item-meta">
           {store && <StoreBadge store={store} />}
@@ -79,6 +82,10 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
   const [fetching, setFetching] = useState(false);
   const lastFetched = useRef('');
   const titleTouched = useRef(false);
+  // фото и цену считаем «своими», только если человек сам их правил в этом окне: иначе они принадлежат прошлой ссылке
+  const imageTouched = useRef(false);
+  const priceTouched = useRef(false);
+  const [titleOpen, setTitleOpen] = useState(false);
 
   useEffect(() => {
     if (!item) return;
@@ -90,6 +97,10 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
     setCurrency(editing?.currency ?? null);
     lastFetched.current = editing?.url ?? '';
     titleTouched.current = !!editing;
+    imageTouched.current = false;
+    priceTouched.current = false;
+    fromShare.current = false;
+    setTitleOpen(!editing);
     setFound(null);
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -99,6 +110,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
     const u = raw.trim();
     if (!isHttp(u) || u === lastFetched.current) return;
     lastFetched.current = u;
+    // ссылка сменилась: данные прошлого товара (фото, цена, пометка «нашли») больше не относятся к новому
+    setFound(null);
+    if (!imageTouched.current) setImageUrl(null);
+    if (!priceTouched.current && !fromShare.current) {
+      setPrice('');
+      setCurrency(null);
+    }
     setFetching(true);
     try {
       const r = await api<UnfurlResult>('/unfurl', { body: { url: u } });
@@ -106,8 +124,8 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
       if (r.partial && fromShare.current) return;
       setFound(r);
       if (r.title && !titleTouched.current) setTitle(r.title);
-      if (r.imageUrl) setImageUrl(r.imageUrl);
-      if (r.price != null) {
+      if (r.imageUrl && !imageTouched.current) setImageUrl(r.imageUrl);
+      if (r.price != null && !priceTouched.current) {
         setPrice(String(r.price));
         setCurrency(r.currency);
       }
@@ -117,6 +135,8 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
       setFetching(false);
     }
   };
+
+  const hasPreview = !fetching && !!(found || imageUrl);
 
   const save = useAct(
     () => {
@@ -163,7 +183,10 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
             inputMode="url"
             value={url}
             placeholder="https://…"
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              fromShare.current = false;
+              setUrl(e.target.value);
+            }}
             onPaste={(e) => {
               const t = e.clipboardData.getData('text');
               const shared = parseShareText(t);
@@ -174,19 +197,21 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
                 fromShare.current = !!shared.title;
                 if (shared.title && !titleTouched.current) setTitle(shared.title);
                 if (shared.price != null) {
+                  priceTouched.current = true;
                   setPrice(String(shared.price));
                   setCurrency(shared.currency);
                 }
                 setTimeout(() => unfurl(shared.url), 0);
                 return;
               }
+              fromShare.current = false;
               setTimeout(() => unfurl(t), 0);
             }}
             onBlur={(e) => unfurl(e.target.value)}
           />
         </label>
         {!url.trim() && !imageUrl && (
-          <div className="store-strip" aria-label="Магазины, которые понимаем">
+          <div className="store-strip mono" aria-label="Магазины, которые понимаем">
             {FEATURED_STORES.map((id) => (
               <StoreBadge key={id} store={storeById(id)} />
             ))}
@@ -203,7 +228,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
             </div>
           </div>
         )}
-        {!fetching && (found || imageUrl) && (
+        {hasPreview && (
           <ProductPreview
             found={found}
             url={url}
@@ -212,25 +237,39 @@ function ItemEditor({ groupId, item, onClose, groupCurrency }: { groupId: string
             price={price ? Number(price) : null}
             currency={currency}
             groupCurrency={groupCurrency}
-            onDropImage={() => setImageUrl(null)}
-          />
-        )}
-        <label className="field">
-          <span>Название</span>
-          <input
-            className="input"
-            value={title}
-            maxLength={120}
-            placeholder="Например, тёплый плед"
-            onChange={(e) => {
-              titleTouched.current = true;
-              setTitle(e.target.value);
+            onDropImage={() => {
+              imageTouched.current = true;
+              setImageUrl(null);
             }}
           />
-        </label>
+        )}
+        {hasPreview && title.trim() && !titleOpen ? (
+          <button type="button" className="btn-link wish-title-edit" onClick={() => setTitleOpen(true)}>
+            <Icon name="edit" size={16} /> Изменить название
+          </button>
+        ) : (
+          <label className="field">
+            <span>Название</span>
+            <input
+              className="input"
+              value={title}
+              maxLength={120}
+              placeholder="Например, тёплый плед"
+              onChange={(e) => {
+                titleTouched.current = true;
+                setTitle(e.target.value);
+              }}
+            />
+          </label>
+        )}
         <label className="field">
           <span>Цена, примерно{currency && currency !== groupCurrency ? `, ${currency}` : ''}</span>
-          <input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} placeholder="Необязательно" />
+          <input className="input" inputMode="numeric" value={price} onChange={(e) => {
+              priceTouched.current = true;
+              setPrice(e.target.value.replace(/[^\d]/g, ''));
+            }}
+            placeholder="Необязательно"
+          />
         </label>
         <label className="field">
           <span>Комментарий</span>
@@ -285,7 +324,7 @@ function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
       <div className="card-head">
         <h2>О чём важно знать</h2>
         <span className="save-state" aria-live="polite">
-          {state === 'saving' ? 'Сохраняем…' : state === 'saved' ? 'Сохранено ✓' : ''}
+          {state === 'saving' ? 'Сохраняем…' : state === 'saved' ? '✓ Сохранено' : ''}
         </span>
       </div>
       <label className="field">
@@ -305,6 +344,8 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
   const [editor, setEditor] = useState<WishItem | 'new' | null>(null);
   const [quiz, setQuiz] = useState(false);
   const [metaKey, setMetaKey] = useState(0);
+  const [burst, setBurst] = useState(0);
+  const toast = useToast();
   const [del, setDel] = useState<WishItem | null>(null);
   const remove = useAct((id: string) => api(`/groups/${groupId}/wishlist/items/${id}`, { method: 'DELETE' }), {
     invalidate: [['wishlist', groupId]],
@@ -317,7 +358,9 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
   const empty = q.data.items.length === 0;
   const cta = (
         <section className={`quiz-cta ${empty ? 'big' : ''}`}>
-          <div className="quiz-cta-art" aria-hidden="true">🎄</div>
+          <div className="quiz-cta-art" aria-hidden="true">
+            <Illu name="santa-silhouette" size={96} />
+          </div>
           <div className="quiz-cta-text">
             <strong>{empty ? 'Не знаете, что попросить?' : 'Добавить ещё идей?'}</strong>
             <small>Пять вопросов — и готовый вишлист под бюджет группы.</small>
@@ -334,6 +377,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
   );
   return (
     <div className="stack">
+      <Confetti burst={burst} />
       {empty && cta}
       <section className="card">
         <div className="card-head">
@@ -358,7 +402,7 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
           <ul className="items">
             {q.data.items.map((it) => (
               <li key={it.id} className="item">
-                <Thumb url={it.imageUrl} />
+                <Thumb url={it.imageUrl} title={it.title} />
                 <ItemBody item={it} groupCurrency={currency} />
                 <div className="item-actions">
                   <button className="icon-btn dark" aria-label={`Изменить «${it.title}»`} onClick={() => setEditor(it)}>
@@ -382,7 +426,11 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
         budget={budget}
         currency={currency}
         wishlist={q.data}
-        onDone={() => setMetaKey((k) => k + 1)}
+        onDone={(n) => {
+          setMetaKey((k) => k + 1);
+          setBurst((b) => b + 1);
+          toast(n > 0 ? `${n} ${plural(n, 'желание', 'желания', 'желаний')} положили в конверт` : 'Ответы сохранены', 'ok');
+        }}
       />
       <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} groupCurrency={currency} />
       <ConfirmSheet

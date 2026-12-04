@@ -79,7 +79,9 @@ pairsRoutes.get('/groups/:id/santa', requireAuth, async (c) => {
     .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, a.giverId)));
   // santaGone всегда false: признак «мой Санта удалился» + видимый в списке удалённый участник = личность Санты.
   const out: SantaInfo = { santaBought: !!m?.bought && !m?.ghost, santaGone: false };
-  await botSantaBuys(db, a); // Санта-бот «купит» подарок после этого первого запроса
+  // Санта-бот «купит» подарок после первого запроса ОРГАНИЗАТОРА (демо). У остальных получателей флаг от запросов не зависит:
+  // иначе перескок false → true выдал бы, что их Санта — бот.
+  if (group.organizerId === me) await botSantaBuys(db, a);
   return c.json(out);
 });
 
@@ -175,7 +177,7 @@ pairsRoutes.get('/groups/:id/chat/:side', requireAuth, async (c) => {
     .select({ n: sql<number>`count(*)::int` })
     .from(messages)
     .where(and(eq(messages.assignmentId, a.id), gt(messages.seq, myLast), eq(messages.fromGiver, !iAmGiver)));
-  if (!iAmGiver) await botSantaBuys(db, a);
+  if (!iAmGiver && group.organizerId === me) await botSantaBuys(db, a);
   const names = await groupNames(db, group.id);
   const out: ChatPage = { messages: rows.map((m: typeof messages.$inferSelect) => toMessage(m, iAmGiver, names)), unread: Number(u.n), unreadOther };
   return c.json(out);

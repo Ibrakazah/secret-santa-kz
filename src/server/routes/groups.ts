@@ -12,6 +12,7 @@ import {
   isUuid, rateLimit, clientIp, todayIn, type AppEnv, type GroupRow,
 } from '../http.js';
 import { purgeBots } from '../bots/store.js';
+import { forbidDemoGroupDeletion, forbidDemoMemberRemoval } from '../bots/demoGuard.js';
 import { cancelDraw, checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
 import { revealDue, revealIfDue } from '../pairs/reveal.js';
 import { effectiveRevealAt } from '../../shared/time.js';
@@ -182,6 +183,17 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   else if (revealInput) {
     revealAt = new Date(revealInput);
     assertRevealAt(revealAt, drawAt, now());
+  } else if (input.drawAt && group.revealAt && group.revealAt.getTime() < drawAt.getTime()) {
+    // жеребьёвку перенесли позже уже выбранного времени раскрытия — так же нельзя, как и при создании
+    throw new HttpError(400, 'validation', 'Раскрытие не может быть раньше жеребьёвки. Выберите время раскрытия позже или сбросьте его.');
+  }
+  if (group.status === 'drawn' && (input.exchangeDate || revealInput === null)) {
+    // после жеребьёвки дата вручения не может уходить в прошлое, а итоговое время раскрытия — быть уже прошедшим
+    if (exchangeDate < todayIn(group.tz, now())) throw new HttpError(400, 'validation', 'Дата вручения уже прошла');
+    const eff = effectiveRevealAt({ revealAt: revealAt === undefined ? group.revealAt : revealAt, exchangeDate, tz: group.tz, drawAt });
+    if (eff.getTime() < now().getTime() - 60_000) {
+      throw new HttpError(400, 'validation', 'Время раскрытия уже прошло. Выберите время раскрытия позже или нажмите «Раскрыть сейчас».');
+    }
   }
   await db
     .update(groups)
@@ -193,6 +205,7 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
 groupsRoutes.delete('/groups/:id', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  await forbidDemoGroupDeletion(db, group.id);
   if (group.status !== 'open') throw conflict('Нельзя удалить группу после жеребьёвки', 'already_drawn');
   await db.transaction(async (tx) => {
     await tx.delete(groups).where(eq(groups.id, group.id));
@@ -265,6 +278,7 @@ groupsRoutes.delete('/groups/:id/members/:userId', requireAuth, async (c) => {
   const { group, isOrganizer } = await loadMember(db, c.req.param('id'), me);
   if (target === me && isOrganizer) throw conflict('Организатор не может выйти из группы — удалите группу или передайте её');
   if (target !== me && !isOrganizer) throw forbidden('Удалять участников может только организатор');
+  await forbidDemoMemberRemoval(db, group.id, target);
   await db.transaction(async (tx) => {
     const [g] = await tx.select().from(groups).where(eq(groups.id, group.id)).for('share');
     if (g.status !== 'open') throw conflict('После жеребьёвки состав группы менять нельзя', 'already_drawn');

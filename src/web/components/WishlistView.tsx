@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import type { Wishlist, WishItem } from '../../shared/api';
 import { money } from '../lib/format';
 import { searchLinks, storeOf, type Store } from '../../shared/stores';
 import { Empty } from './Ui';
 import { IlluWishlist } from './Illustrations';
+import { Icon } from './Icon';
 
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
@@ -14,18 +16,29 @@ export function host(u: string) {
   }
 }
 
-export function Thumb({ url }: { url: string | null }) {
-  if (!isHttp(url)) return <div className="thumb thumb-empty" aria-hidden="true">🎁</div>;
+/**
+ * Позиция без фото: единая заглушка «подарок» на бумаге с пунктирной рамкой,
+ * чтобы не выглядело как незагрузившаяся картинка.
+ */
+function ThumbFallback({ className = '' }: { title?: string; className?: string }) {
+  return (
+    <div className={`thumb thumb-empty ${className}`} role="img" aria-label="Фото нет">
+      <Icon name="gift" size={28} />
+    </div>
+  );
+}
+
+export function Thumb({ url, title, className = '' }: { url: string | null; title?: string; className?: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!isHttp(url) || failed === url) return <ThumbFallback title={title} className={className} />;
   return (
     <img
-      className="thumb"
+      className={`thumb ${className}`}
       src={`/api/img?u=${encodeURIComponent(url!)}`}
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={(e) => {
-        (e.currentTarget as HTMLImageElement).style.visibility = 'hidden';
-      }}
+      onError={() => setFailed(url)}
     />
   );
 }
@@ -35,10 +48,11 @@ export function StoreBadge({ store, href }: { store: Store; href?: string | null
   const style = { ['--store' as string]: store.color };
   return href ? (
     <a className="store-badge" style={style} href={href} target="_blank" rel="noopener noreferrer nofollow">
+      <i className="store-dot" aria-hidden="true" />
       {store.name} ↗
     </a>
   ) : (
-    <span className="store-badge" style={style}>{store.name}</span>
+    <span className="store-badge" style={style}><i className="store-dot" aria-hidden="true" />{store.name}</span>
   );
 }
 
@@ -100,7 +114,7 @@ export function WishlistView({ wishlist, groupCurrency }: { wishlist: Wishlist; 
         <ul className="items">
           {wishlist.items.map((it) => (
             <li key={it.id} className="item">
-              <Thumb url={it.imageUrl} />
+              <Thumb url={it.imageUrl} title={it.title} />
               <ItemBody item={it} groupCurrency={groupCurrency} search />
             </li>
           ))}

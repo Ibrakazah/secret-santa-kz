@@ -20,6 +20,7 @@ import type {
   Progress,
   Recipient,
   RevealResult,
+  RevealStatus,
   SantaInfo,
   Wishlist,
 } from '../../shared/api';
@@ -119,6 +120,18 @@ export const useReveal = (id: string, enabled: boolean) =>
     enabled,
     retry: false,
     staleTime: 60_000,
+  });
+
+/** Статус единого раскрытия: опрос реже, пока ждём, и чаще (fast), когда время вышло, а раскрытие ещё не применилось. */
+export const useRevealStatus = (id: string, enabled: boolean, fast = false) =>
+  useQuery({
+    queryKey: ['revealStatus', id],
+    queryFn: () => api<RevealStatus>(`/groups/${id}/reveal/status`),
+    enabled,
+    retry: false,
+    staleTime: 0,
+    refetchInterval: (q) => (q.state.data?.revealed ? false : fast ? 1500 : 7000),
+    refetchIntervalInBackground: false,
   });
 
 export const useNotifications = (enabled: boolean) =>

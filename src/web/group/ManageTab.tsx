@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DrawCheck, ExclusionsBody, GroupDetail, Member, Progress } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
 import { useAct, useExclusions, useProgress } from '../lib/hooks';
-import { dateInput, dateRu, isoToDateTime, localInputToIso } from '../lib/format';
+import { dateInput, dateRu, dateTimeRu, isoToDateTime, localInputToIso } from '../lib/format';
 import { DatePicker, TimePicker } from '../components/DatePicker';
+import { RevealTimeField, revealIso, sameReveal, type RevealTimeState } from '../components/RevealTimeField';
 import { Avatar } from '../components/Avatar';
 import { Ring, Spinner, Switch } from '../components/Ui';
 import { Icon } from '../components/Icon';
@@ -29,19 +30,94 @@ function dedupe(pairs: [string, string][]) {
 }
 
 // ---------- прогресс ----------
-function ProgressBlock({ id }: { id: string }) {
+type Bulb = 'none' | 'bought' | 'received';
+
+/** Гирлянда-прогресс: по лампочке на участника. Состояния восстанавливаются из общих счётчиков (кто именно — не раскрывается). */
+function ProgressGarland({ total, bought, received }: { total: number; bought: number; received: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setSeen(true);
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => {
+      if (e?.isIntersecting) {
+        setSeen(true);
+        io.disconnect();
+      }
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const n = Math.max(total, 0);
+  const bulbs: Bulb[] = Array.from({ length: n }, (_, i) => (i < received ? 'received' : i < bought ? 'bought' : 'none'));
+  const perRow = 10;
+  const rows = Math.max(1, Math.ceil(n / perRow));
+  const step = 36;
+  const cols = Math.min(Math.max(n, 1), perRow);
+  const w = cols * step;
+  const rowH = 44;
+  return (
+    <div className={`garland-prog ${seen ? 'seen' : ''}`} ref={ref}>
+      <svg viewBox={`0 0 ${w} ${rows * rowH}`} width={w} role="img" aria-label={`Лампочки участников: ${received} получили, ${bought} купили из ${n}`} focusable="false">
+        {Array.from({ length: rows }, (_, r) => (
+          <path
+            key={r}
+            d={`M0 ${r * rowH + 6} ` + Array.from({ length: cols }, (_, c) => `Q${c * step + step / 2} ${r * rowH + 16} ${(c + 1) * step} ${r * rowH + 6}`).join(' ')}
+            stroke="#305a4f"
+            strokeWidth="2"
+            fill="none"
+          />
+        ))}
+        {bulbs.map((b, i) => {
+          const r = Math.floor(i / perRow);
+          const c = i % perRow;
+          return (
+            <circle
+              key={i}
+              className={`bulb bulb-${b}`}
+              cx={c * step + step / 2}
+              cy={r * rowH + 24}
+              r="7"
+              style={{ ['--i' as string]: i }}
+            />
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+function ProgressBlock({ id, remind }: { id: string; remind?: ReactNode }) {
   const q = useProgress(id, true);
   const p: Progress | undefined = q.data;
   return (
-    <section className="card">
+    <section className="card stack-sm">
       <h2>Как идут подарки</h2>
       <p className="muted">Только общие цифры — кто кому дарит, не видит никто, кроме самого Санты.</p>
       {!p ? (
         <Spinner />
       ) : (
-        <div className="rings">
-          <Ring value={p.bought} total={p.total} label="купили" color="#c8344f" />
-          <Ring value={p.received} total={p.total} label="получили" color="#2f8f5b" />
+        <div className="progress-panel">
+          <p className="progress-sum">
+            <b>{p.bought}</b> из {p.total} уже купили <span aria-hidden="true">·</span> <b>{p.received}</b> получили
+          </p>
+          <ProgressGarland total={p.total} bought={p.bought} received={p.received} />
+          <ul className="progress-legend">
+            <li>
+              <i className="dot dot-bought" /> купили
+            </li>
+            <li>
+              <i className="dot dot-received" /> получили
+            </li>
+          </ul>
+          <div className="progress-rings">
+            <Ring value={p.bought} total={p.total} label="купили" color="#b3263f" />
+            <Ring value={p.received} total={p.total} label="получили" color="#2f8f5b" />
+          </div>
+          {remind}
         </div>
       )}
     </section>
@@ -196,12 +272,39 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
 }
 
 // ---------- проверка и жеребьёвка ----------
+/** Запуск жеребьёвки с подтверждением. Используется и в «Управлении», и на вкладке «Участники». */
+export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void) {
+  const id = detail.group.id;
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const n = detail.members.filter((m) => !m.gone).length;
+  const draw = useAct(() => api<GroupDetail>(`/groups/${id}/draw`, { method: 'POST' }), {
+    invalidate: [['group', id], ['groups']],
+    silent: true,
+    errors: { already_drawn: 'Жеребьёвка уже прошла' },
+    onSuccess: () => {
+      setConfirm(false);
+      toast('Жеребьёвка прошла! Участники получили уведомления');
+    },
+    onError: (e) => {
+      setConfirm(false);
+      onFail(e);
+    },
+  });
+  const sheet = (
+    <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title="Провести жеребьёвку?" confirmLabel="Провести" busy={draw.isPending} onConfirm={() => draw.mutate()}>
+      <p>Пары определятся прямо сейчас, и это нельзя отменить. После жеребьёвки в группу уже не вступить.</p>
+      {n === 3 && <p className="notice notice-warn">В группе из 3 человек пары легко вычислить — лучше 4 и больше.</p>}
+    </ConfirmSheet>
+  );
+  return { confirm, setConfirm, draw, sheet };
+}
+
 function DrawBlock({ detail }: { detail: GroupDetail }) {
   const id = detail.group.id;
   const toast = useToast();
   const [res, setRes] = useState<DrawCheck | null>(null);
   const [failBlockers, setFailBlockers] = useState<Blockers | null>(null);
-  const [confirm, setConfirm] = useState(false);
   const n = detail.members.filter((m) => !m.gone).length;
 
   useEffect(() => {
@@ -222,26 +325,16 @@ function DrawBlock({ detail }: { detail: GroupDetail }) {
       setFailBlockers(null);
     },
   });
-  const draw = useAct(() => api<GroupDetail>(`/groups/${id}/draw`, { method: 'POST' }), {
-    invalidate: [['group', id], ['groups']],
-    silent: true,
-    errors: { already_drawn: 'Жеребьёвка уже прошла' },
-    onSuccess: () => {
-      setConfirm(false);
-      toast('Жеребьёвка прошла! Участники получили уведомления 🎁');
-    },
-    onError: (e) => {
-      setConfirm(false);
-      if (e instanceof ApiError && e.code === 'draw_impossible') {
-        const b = (e.details as { blockers?: Blockers } | undefined)?.blockers;
-        setFailBlockers(b ?? []);
-        setRes(null);
-      } else if (e instanceof ApiError && e.code === 'too_few_members') {
-        setRes({ ok: false, reason: 'too_few', blockers: [] });
-      } else {
-        toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
-      }
-    },
+  const action = useDrawAction(detail, (e) => {
+    if (e instanceof ApiError && e.code === 'draw_impossible') {
+      const b = (e.details as { blockers?: Blockers } | undefined)?.blockers;
+      setFailBlockers(b ?? []);
+      setRes(null);
+    } else if (e instanceof ApiError && e.code === 'too_few_members') {
+      setRes({ ok: false, reason: 'too_few', blockers: [] });
+    } else {
+      toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
+    }
   });
 
   return (
@@ -284,23 +377,12 @@ function DrawBlock({ detail }: { detail: GroupDetail }) {
         <button className="btn btn-ghost-paper" onClick={() => check.mutate()} disabled={check.isPending} title="Проверить, что пары с учётом исключений возможны, — без запуска жеребьёвки">
           {check.isPending ? 'Проверяем…' : 'Проверить без запуска'}
         </button>
-        <button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={n < 3}>
+        <button className="btn btn-primary" onClick={() => action.setConfirm(true)} disabled={n < 3}>
           Провести жеребьёвку
         </button>
       </div>
-      {n < 3 && <small className="muted">Пока в группе меньше 3 участников.</small>}
-
-      <ConfirmSheet
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        title="Провести жеребьёвку?"
-        confirmLabel="Провести"
-        busy={draw.isPending}
-        onConfirm={() => draw.mutate()}
-      >
-        <p>Пары определятся прямо сейчас, и это нельзя отменить. После жеребьёвки в группу уже не вступить.</p>
-        {n === 3 && <p className="notice notice-warn">В группе из 3 человек пары легко вычислить — лучше 4 и больше.</p>}
-      </ConfirmSheet>
+      {n < 3 && <small className="muted">Осталось: минимум 3 участника — позовите ещё {3 - n}.</small>}
+      {action.sheet}
     </section>
   );
 }
@@ -315,6 +397,8 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
   const [drawTime, setDrawTime] = useState(isoToDateTime(g.drawAt).time);
   const [exchangeDate, setExchangeDate] = useState(g.exchangeDate);
   const [autoDraw, setAutoDraw] = useState(g.autoDraw);
+  const initReveal = (): RevealTimeState => ({ custom: g.revealAtCustom, ...(({ date, time }) => ({ date, time }))(isoToDateTime(g.revealAt)) });
+  const [reveal, setReveal] = useState<RevealTimeState>(initReveal);
   useEffect(() => {
     if (open) {
       setName(g.name);
@@ -323,6 +407,7 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
       setDrawTime(isoToDateTime(g.drawAt).time);
       setExchangeDate(g.exchangeDate);
       setAutoDraw(g.autoDraw);
+      setReveal(initReveal());
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useAct(
@@ -330,9 +415,11 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
       api(`/groups/${g.id}`, {
         method: 'PATCH',
         // После жеребьёвки сервер разрешает менять только дату вручения.
-        body: drawn
-          ? { exchangeDate }
-          : { name: name.trim(), budget: Number(budget) || 0, exchangeDate, drawAt: localInputToIso(`${drawDate}T${drawTime}`), autoDraw },
+        body: {
+          ...(drawn ? { exchangeDate } : { name: name.trim(), budget: Number(budget) || 0, exchangeDate, drawAt: localInputToIso(`${drawDate}T${drawTime}`), autoDraw }),
+          // время раскрытия шлём, только если его меняли (null — вернуть «12:00 дня вручения»)
+          ...(sameReveal(reveal, initReveal()) ? {} : { revealAt: revealIso(reveal) }),
+        },
       }),
     { invalidate: [['group', g.id], ['groups']], onSuccess: onClose },
   );
@@ -358,8 +445,9 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
         </label>
         <div className="field">
           <span>Дата вручения</span>
-          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawn ? undefined : drawDate} label="Дата вручения" />
+          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawn ? dateInput(new Date()) : drawDate} label="Дата вручения" />
         </div>
+        {g.status !== 'revealed' && <RevealTimeField value={reveal} onChange={setReveal} exchangeDate={exchangeDate} minDate={drawn ? dateInput(new Date()) : drawDate} drawLocal={drawn ? undefined : `${drawDate}T${drawTime}`} />}
         {!drawn && (
           <>
             <div className="field">
@@ -403,7 +491,7 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
   });
 
   const remind = useAct(() => api(`/groups/${g.id}/remind`, { method: 'POST' }), {
-    onSuccess: () => toast('Напомнили всем 🔔'),
+    onSuccess: () => toast('Напомнили всем'),
     errors: { rate_limited: 'Напоминали совсем недавно — повторить можно через 10 минут' },
   });
   const remove = useAct(() => api(`/groups/${g.id}`, { method: 'DELETE' }), {
@@ -426,6 +514,10 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
             <strong>{dateRu(g.exchangeDate)}</strong>
           </li>
           <li>
+            <span>Раскрытие</span>
+            <strong>{dateTimeRu(g.revealAt, g.tz)}</strong>
+          </li>
+          <li>
             <span>Автожеребьёвка</span>
             <strong>{g.autoDraw ? 'включена' : 'выключена'}</strong>
           </li>
@@ -435,15 +527,20 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
       {open && <Exclusions detail={detail} />}
       {open && <DrawBlock detail={detail} />}
 
-      {!open && <ProgressBlock id={g.id} />}
-      {g.status === 'drawn' && (
-        <section className="card stack-sm">
-          <h2>Напомнить</h2>
-          <p className="muted">Отправим всем участникам напоминание о дате вручения и подарках.</p>
-          <button className="btn btn-gold btn-block" onClick={() => remind.mutate()} disabled={remind.isPending}>
-            <Icon name="bell" size={18} /> Напомнить всем
-          </button>
-        </section>
+      {!open && (
+        <ProgressBlock
+          id={g.id}
+          remind={
+            g.status === 'drawn' ? (
+              <div className="progress-remind">
+                <button className="btn btn-gold btn-sm" onClick={() => remind.mutate()} disabled={remind.isPending}>
+                  <Icon name="bell" size={16} /> Напомнить всем
+                </button>
+                <small>Отправим всем участникам напоминание о дате вручения и подарках.</small>
+              </div>
+            ) : null
+          }
+        />
       )}
 
       {g.status === 'drawn' && (
@@ -463,9 +560,11 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
       )}
 
       {open && (
-        <button className="btn btn-link-danger" onClick={() => setDel(true)}>
-          Удалить группу
-        </button>
+        <div className="danger-zone">
+          <button className="btn btn-link-danger" onClick={() => setDel(true)}>
+            Удалить группу
+          </button>
+        </div>
       )}
       <EditGroup detail={detail} open={edit} onClose={() => setEdit(false)} />
       <ConfirmSheet

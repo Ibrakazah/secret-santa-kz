@@ -1,34 +1,63 @@
-import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTitle } from '../lib/title';
-import { Link, useNavigate } from 'react-router-dom';
 import { useGroups, useMe } from '../lib/hooks';
-import { budgetText, dateRu, plural } from '../lib/format';
-import { Empty, ErrorBox } from '../components/Ui';
-import { IlluHouse } from '../components/Illustrations';
+import { plural } from '../lib/format';
 import { Icon } from '../components/Icon';
-import { StatusChip } from '../components/StatusChip';
+import { Illu } from '../components/Illustrations';
+import { GroupList } from '../components/home/GroupList';
+import { CodeForm } from '../components/home/CodeForm';
+import { IdeasBanner } from '../components/home/IdeasBanner';
+import { HomeSkeleton } from '../components/home/HomeSkeleton';
 
-function extractCode(raw: string) {
-  const m = raw.match(/\/j\/([A-Za-z0-9]+)/);
-  return (m ? m[1] : raw).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+/** Дней до ближайшего 1 января. */
+function daysToNewYear(now = new Date()) {
+  const ny = new Date(now.getFullYear() + 1, 0, 1);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((ny.getTime() - today.getTime()) / 86400000);
 }
 
 export function HomePage() {
   useTitle('Мои группы');
   const { data: me } = useMe();
   const groups = useGroups();
-  const nav = useNavigate();
-  const [code, setCode] = useState('');
-  const hasGroups = !!groups.data?.length;
+
+  const list = groups.data;
+  const waiting = list ? list.filter((g) => g.status !== 'revealed').length : 0;
+  const days = daysToNewYear();
+  const sub = list?.length
+    ? `До Нового года ${days} ${plural(days, 'день', 'дня', 'дней')}${
+        waiting ? ` · в ${waiting} ${plural(waiting, 'группе', 'группах', 'группах')} ждут подарка` : ''
+      }`
+    : `До Нового года ${days} ${plural(days, 'день', 'дня', 'дней')}`;
 
   return (
-    <div className="stack">
+    <div className="stack home-wide">
       <section className="greet">
-        <h1>С праздником, {me?.name}!</h1>
-        <p className="lead">Ваши группы тайного обмена подарками.</p>
+        <h1>{me?.name ? `С праздником, ${me.name}!` : 'С праздником!'}</h1>
+        <p className="lead">{sub}</p>
       </section>
 
-      {hasGroups ? (
+      {groups.isPending && (
+        <>
+          <div className="section-head">
+            <h2 className="section-title">Мои группы</h2>
+          </div>
+          <HomeSkeleton />
+        </>
+      )}
+
+      {groups.isError && (
+        <div className="card hm-state" role="alert">
+          <Illu name="garland-broken" size={140} />
+          <h3>Не достучались до Северного полюса</h3>
+          <p>Проверьте интернет и попробуйте ещё раз.</p>
+          <button className="btn btn-primary btn-sm" onClick={() => groups.refetch()}>
+            Повторить
+          </button>
+        </div>
+      )}
+
+      {list && list.length > 0 && (
         <>
           <div className="section-head">
             <h2 className="section-title">Мои группы</h2>
@@ -36,170 +65,46 @@ export function HomePage() {
               <Icon name="plus" size={18} /> Создать
             </Link>
           </div>
-          {groups.isPending && (
-        <div className="stack-sm" aria-busy="true" aria-label="Загружаем группы">
-          {[0, 1].map((i) => (
-            <div key={i} className="card group-card skeleton-card">
-              <span className="shimmer-line" />
-              <span className="shimmer-line short" />
-            </div>
-          ))}
-        </div>
-      )}
-          {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}
-          {groups.data && groups.data.length === 0 && (
-            <div className="card">
-              <Empty
-                art={<IlluHouse />}
-                title="Пока вы ни в одной группе"
-                action={
-                  <Link to="/groups/new" className="btn btn-primary btn-sm">
-                    <Icon name="plus" size={18} /> Создать группу
-                  </Link>
-                }
-              >
-                Создайте свою группу и пригласите друзей или коллег — или введите код, который вам прислали.
-              </Empty>
-            </div>
-          )}
-          <div className="stack-sm">
-            {groups.data?.map((g) => (
-              <Link key={g.id} to={`/g/${g.id}`} className="card group-card">
-                <div className="group-card-top">
-                  <h3>{g.name}</h3>
-                  <StatusChip status={g.status} />
-                </div>
-                <div className="meta-row">
-                  <span>
-                    {g.memberCount} {plural(g.memberCount, 'участник', 'участника', 'участников')}
-                  </span>
-                  <span>{budgetText(g.budget, g.currency)}</span>
-                  <span>Вручение: {dateRu(g.exchangeDate, false)}</span>
-                  {g.isOrganizer && <span className="chip chip-gold">Организатор</span>}
-                </div>
-              </Link>
-            ))}
+          <GroupList groups={list} />
+          <div className="hm-extras">
+            <CodeForm />
+            <IdeasBanner />
           </div>
-          <form
-            className="card code-card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const c = extractCode(code);
-              if (c) nav(`/j/${c}`);
-            }}
-          >
-            <label className="field">
-              <span>Есть код приглашения?</span>
-              <div className="inline-field">
-                <input
-                  className="input code-input"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="Код или ссылка"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  aria-label="Код приглашения"
-                />
-                <button className="btn btn-primary" disabled={!extractCode(code)}>
-                  Вступить
-                </button>
-              </div>
-            </label>
-          </form>
-          <Link to="/ideas" className="ideas-banner">
-            <span className="ideas-banner-emoji" aria-hidden="true">🎁</span>
-            <span className="ideas-banner-text">
-              <strong>Что подарить?</strong>
-              <small>Подборки идей по интересам и бюджету</small>
-            </span>
-            <span className="ideas-banner-arrow" aria-hidden="true">→</span>
-          </Link>
         </>
-      ) : (
+      )}
+
+      {list && list.length === 0 && (
         <>
-          <div className="row-btns">
-            <Link to="/groups/new" className="btn btn-gold btn-block">
+          <section className="card hm-state hm-empty">
+            <Illu name="empty-groups" size={160} />
+            <h3>Пока вы ни в одной группе</h3>
+            <ol className="hm-steps">
+              <li>
+                <span className="hm-step-ico">
+                  <Icon name="plus" size={20} />
+                </span>
+                Создайте группу
+              </li>
+              <li>
+                <span className="hm-step-ico">
+                  <Icon name="link" size={20} />
+                </span>
+                Позовите по ссылке
+              </li>
+              <li>
+                <span className="hm-step-ico">
+                  <Icon name="dice" size={20} />
+                </span>
+                Санта разыграет пары
+              </li>
+            </ol>
+            <Link to="/groups/new" className="btn btn-gold">
               <Icon name="plus" size={20} /> Создать группу
             </Link>
-          </div>
-          <form
-            className="card code-card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const c = extractCode(code);
-              if (c) nav(`/j/${c}`);
-            }}
-          >
-            <label className="field">
-              <span>Есть код приглашения?</span>
-              <div className="inline-field">
-                <input
-                  className="input code-input"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="Код или ссылка"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  aria-label="Код приглашения"
-                />
-                <button className="btn btn-primary" disabled={!extractCode(code)}>
-                  Вступить
-                </button>
-              </div>
-            </label>
-          </form>
-          <Link to="/ideas" className="ideas-banner">
-            <span className="ideas-banner-emoji" aria-hidden="true">🎁</span>
-            <span className="ideas-banner-text">
-              <strong>Что подарить?</strong>
-              <small>Подборки идей по интересам и бюджету</small>
-            </span>
-            <span className="ideas-banner-arrow" aria-hidden="true">→</span>
-          </Link>
-          <h2 className="section-title">Мои группы</h2>
-          {groups.isPending && (
-        <div className="stack-sm" aria-busy="true" aria-label="Загружаем группы">
-          {[0, 1].map((i) => (
-            <div key={i} className="card group-card skeleton-card">
-              <span className="shimmer-line" />
-              <span className="shimmer-line short" />
-            </div>
-          ))}
-        </div>
-      )}
-          {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}
-          {groups.data && groups.data.length === 0 && (
-            <div className="card">
-              <Empty
-                art={<IlluHouse />}
-                title="Пока вы ни в одной группе"
-                action={
-                  <Link to="/groups/new" className="btn btn-primary btn-sm">
-                    <Icon name="plus" size={18} /> Создать группу
-                  </Link>
-                }
-              >
-                Создайте свою группу и пригласите друзей или коллег — или введите код, который вам прислали.
-              </Empty>
-            </div>
-          )}
-          <div className="stack-sm">
-            {groups.data?.map((g) => (
-              <Link key={g.id} to={`/g/${g.id}`} className="card group-card">
-                <div className="group-card-top">
-                  <h3>{g.name}</h3>
-                  <StatusChip status={g.status} />
-                </div>
-                <div className="meta-row">
-                  <span>
-                    {g.memberCount} {plural(g.memberCount, 'участник', 'участника', 'участников')}
-                  </span>
-                  <span>{budgetText(g.budget, g.currency)}</span>
-                  <span>Вручение: {dateRu(g.exchangeDate, false)}</span>
-                  {g.isOrganizer && <span className="chip chip-gold">Организатор</span>}
-                </div>
-              </Link>
-            ))}
+          </section>
+          <div className="hm-extras">
+            <CodeForm />
+            <IdeasBanner />
           </div>
         </>
       )}

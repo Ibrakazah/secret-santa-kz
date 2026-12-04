@@ -74,7 +74,8 @@ export function Ring({ value, total, label, color }: { value: number; total: num
   return (
     <div className="prog-ring" role="img" aria-label={`${label}: ${value} из ${total}`}>
       <svg viewBox="0 0 84 84" width="96" height="96">
-        <circle cx="42" cy="42" r={r} fill="none" stroke="#e7dbc0" strokeWidth="9" />
+        <circle cx="42" cy="42" r={r} fill="none" stroke="#d9c8a2" strokeWidth="9" />
+        {pct > 0 && (
         <circle
           cx="42"
           cy="42"
@@ -87,6 +88,7 @@ export function Ring({ value, total, label, color }: { value: number; total: num
           transform="rotate(-90 42 42)"
           style={{ transition: 'stroke-dasharray .6s ease' }}
         />
+        )}
         <text x="42" y="48" textAnchor="middle" className="ring-num">
           {value}/{total}
         </text>

@@ -6,6 +6,7 @@ import { AVATARS, ASBOT_PARAM, BOTS_MAX, BotInput, type Member } from '../../sha
 import { groups, memberships, users } from '../db/schema.js';
 import { body, requireAuth, loadMember, loadOrganizer, conflict, notFound, type C, type AppEnv } from '../http.js';
 import { BOT_NAMES, loadGroupBot } from '../bots/store.js';
+import { forbidDemoMemberRemoval } from '../bots/demoGuard.js';
 import { removeMember } from './groups.js';
 
 export const botsRoutes = new Hono<AppEnv>();
@@ -41,6 +42,7 @@ botsRoutes.delete('/groups/:id/bots/:botId', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
   const bot = await loadGroupBot(db, group.id, c.req.param('botId'));
+  await forbidDemoMemberRemoval(db, group.id, bot.id);
   await db.transaction(async (tx) => {
     const [g] = await tx.select().from(groups).where(eq(groups.id, group.id)).for('share');
     if (g.status !== 'open') throw conflict('После жеребьёвки состав группы менять нельзя', 'already_drawn');
