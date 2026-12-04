@@ -1,0 +1,144 @@
+import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
+import { draw, validatePairs, exclusionKey } from '../src/server/draw/algorithm';
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `u${String(i).padStart(2, '0')}`);
+
+function seeded(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 2 ** 32;
+  };
+}
+
+/** Полный перебор: существует ли допустимая перестановка. */
+function bruteForcePossible(people: string[], exclusions: [string, string][]): boolean {
+  const banned = new Set(exclusions.map(([a, b]) => exclusionKey(a, b)));
+  const n = people.length;
+  const used = new Array(n).fill(false);
+  const rec = (i: number): boolean => {
+    if (i === n) return true;
+    for (let j = 0; j < n; j++) {
+      if (used[j] || j === i || banned.has(exclusionKey(people[i], people[j]))) continue;
+      used[j] = true;
+      if (rec(i + 1)) return true;
+      used[j] = false;
+    }
+    return false;
+  };
+  return rec(0);
+}
+
+const instance = (maxN: number) =>
+  fc.integer({ min: 3, max: maxN }).chain((n) =>
+    fc.record({
+      n: fc.constant(n),
+      exclusions: fc.array(
+        fc.tuple(fc.integer({ min: 0, max: n - 1 }), fc.integer({ min: 0, max: n - 1 })).filter(([a, b]) => a !== b),
+        { maxLength: Math.floor((n * (n - 1)) / 2 * 0.6) },
+      ),
+      seed: fc.integer(),
+    }),
+  );
+
+describe('жеребьёвка: базовые случаи', () => {
+  it('меньше трёх участников — too_few', () => {
+    expect(draw({ participants: ids(2), exclusions: [], rng: Math.random })).toMatchObject({ ok: false, reason: 'too_few' });
+    expect(draw({ participants: [], exclusions: [], rng: Math.random })).toMatchObject({ ok: false, reason: 'too_few' });
+  });
+
+  it('три участника — валидно и с предупреждением small_group', () => {
+    const r = draw({ participants: ids(3), exclusions: [], rng: seeded(1) });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.warning).toBe('small_group');
+      expect(validatePairs(ids(3), [], r.pairs)).toBeNull();
+    }
+  });
+
+  it('три участника с одним исключением — невозможно (каждому остаётся один кандидат, цикл не сходится)', () => {
+    const p = ids(3);
+    const r = draw({ participants: p, exclusions: [[p[0], p[1]]], rng: seeded(2) });
+    expect(r.ok).toBe(false);
+    expect(bruteForcePossible(p, [[p[0], p[1]]])).toBe(false);
+  });
+
+  it('человек исключён со всеми — blockers содержит его', () => {
+    const p = ids(5);
+    const ex: [string, string][] = p.slice(1).map((q) => [p[0], q]);
+    const r = draw({ participants: p, exclusions: ex, rng: seeded(3) });
+    expect(r).toMatchObject({ ok: false, reason: 'impossible' });
+    if (!r.ok) expect(r.blockers).toContain(p[0]);
+  });
+
+  it('«семья» из n-1 человек — невозможно, blockers — члены семьи', () => {
+    const p = ids(5);
+    const family = p.slice(0, 4);
+    const ex: [string, string][] = [];
+    for (let i = 0; i < family.length; i++) for (let j = i + 1; j < family.length; j++) ex.push([family[i], family[j]]);
+    const r = draw({ participants: p, exclusions: ex, rng: seeded(4) });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.blockers.every((b) => family.includes(b))).toBe(true);
+  });
+
+  it('семейная пара в группе из 6 — возможно', () => {
+    const p = ids(6);
+    const r = draw({ participants: p, exclusions: [[p[0], p[1]], [p[2], p[3]]], rng: seeded(5) });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(validatePairs(p, [[p[0], p[1]], [p[2], p[3]]], r.pairs)).toBeNull();
+  });
+
+  it('дубликаты в списке участников схлопываются', () => {
+    const r = draw({ participants: ['a', 'b', 'c', 'a'], exclusions: [], rng: seeded(6) });
+    expect(r.ok && r.pairs.length).toBe(3);
+  });
+
+  it('распределение не вырождено: за 600 прогонов каждый получатель встречается у дарителя', () => {
+    const p = ids(4);
+    const seen = new Map<string, Set<string>>();
+    const rng = seeded(7);
+    for (let i = 0; i < 600; i++) {
+      const r = draw({ participants: p, exclusions: [], rng });
+      if (!r.ok) throw new Error('unexpected');
+      for (const { giver, receiver } of r.pairs) {
+        if (!seen.has(giver)) seen.set(giver, new Set());
+        seen.get(giver)!.add(receiver);
+      }
+    }
+    for (const g of p) expect(seen.get(g)!.size).toBe(3);
+  });
+});
+
+describe('жеребьёвка: свойства (fast-check)', () => {
+  it('5000 случайных групп n=3…30: если ok — биекция, без самодарения, исключения соблюдены; если нет — blockers нарушают условие Холла', () => {
+    fc.assert(
+      fc.property(instance(30), ({ n, exclusions, seed }) => {
+        const p = ids(n);
+        const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
+        const r = draw({ participants: p, exclusions: ex, rng: seeded(seed) });
+        if (r.ok) return validatePairs(p, ex, r.pairs) === null;
+        if (r.reason !== 'impossible') return false;
+        // Холл: у множества blockers меньше допустимых получателей, чем самих blockers
+        const banned = new Set(ex.map(([a, b]) => exclusionKey(a, b)));
+        const neighbours = new Set<string>();
+        for (const g of r.blockers) for (const q of p) if (q !== g && !banned.has(exclusionKey(g, q))) neighbours.add(q);
+        return neighbours.size < r.blockers.length;
+      }),
+      { numRuns: 5000 },
+    );
+  });
+
+  it('n ≤ 8: вердикт «возможно/невозможно» совпадает с полным перебором', () => {
+    fc.assert(
+      fc.property(instance(8), ({ n, exclusions, seed }) => {
+        const p = ids(n);
+        const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
+        return draw({ participants: p, exclusions: ex, rng: seeded(seed) }).ok === bruteForcePossible(p, ex);
+      }),
+      { numRuns: 3000 },
+    );
+  });
+});

@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { setup, makeGroup } from './helpers';
+import { applyGuardrails, parseAiJson } from '../src/server/ai/ideas';
+import { fallbackIdeas } from '../src/server/ai/fallback';
+import { parseProduct, isPrivateIp, safeFetchHtml } from '../src/server/routes/unfurl';
+
+describe('ИИ-идеи подарка', () => {
+  const answer = JSON.stringify({
+    ideas: [
+      { title: 'Тёплые носки', why: 'w', priceMin: 1000, priceMax: 3000, searchQuery: 'носки шерсть' },
+      { title: 'Дорогие наушники', why: 'w', priceMin: 30000, priceMax: 60000, searchQuery: 'наушники' },
+      { title: 'Настольная игра', why: 'w', priceMin: 5000, priceMax: 9000, searchQuery: 'настольная игра' },
+    ],
+  });
+
+  it('гардрейлы: убирают дороже бюджета и из «что не дарить»', () => {
+    const ideas = applyGuardrails(parseAiJson(answer).ideas, 10000, 'носки, кружки');
+    expect(ideas.map((i) => i.title)).toEqual(['Настольная игра']);
+  });
+
+  it('парсер терпит текст вокруг JSON и отвергает мусор', () => {
+    expect(parseAiJson('Вот ответ:\n' + answer + '\nУдачи!').ideas).toHaveLength(3);
+    expect(() => parseAiJson('нет json')).toThrow();
+  });
+
+  it('фолбэк укладывается в бюджет и уважает «не дарить»', () => {
+    const ideas = fallbackIdeas(5000, 'KZT', 'плед');
+    expect(ideas.length).toBeGreaterThan(0);
+    expect(ideas.every((i) => i.priceMax <= 5000)).toBe(true);
+    expect(ideas.some((i) => /плед/i.test(i.title))).toBe(false);
+  });
+
+  it('эндпоинт: в модель не уходят имена; второй запрос — из кэша; ошибка модели — фолбэк', async () => {
+    const prompts: string[] = [];
+    let fail = false;
+    const env = await setup({
+      ai: {
+        complete: async ({ user }) => {
+          prompts.push(user);
+          if (fail) throw new Error('down');
+          return answer;
+        },
+      },
+    });
+    const { clients, group } = await makeGroup(env.app, ['Айгерим', 'Нурлан', 'Сабина', 'Олжас']);
+    for (const c of clients) await c.post(`/groups/${group.id}/wishlist/items`, { title: 'Книга про горы' });
+    await clients[0].post(`/groups/${group.id}/draw`);
+    const r1 = await clients[0].post(`/groups/${group.id}/recipient/ideas`);
+    expect(r1.json.source).toBe('ai');
+    expect(r1.json.ideas.every((i: any) => i.priceMax <= 10000)).toBe(true);
+    for (const n of ['Айгерим', 'Нурлан', 'Сабина', 'Олжас']) expect(prompts[0]).not.toContain(n);
+    expect((await clients[0].post(`/groups/${group.id}/recipient/ideas`)).json.source).toBe('cache');
+
+    await clients[1].put(`/groups/${group.id}/wishlist/meta`, { dontGift: 'игры', sizes: '' });
+    await clients[2].put(`/groups/${group.id}/wishlist/meta`, { dontGift: 'игры', sizes: '' });
+    await clients[3].put(`/groups/${group.id}/wishlist/meta`, { dontGift: 'игры', sizes: '' });
+    await clients[0].put(`/groups/${group.id}/wishlist/meta`, { dontGift: 'игры', sizes: '' });
+    fail = true;
+    const r3 = await clients[1].post(`/groups/${group.id}/recipient/ideas`);
+    expect(r3.json.source).toBe('fallback');
+  });
+
+  it('без ключа — сразу фолбэк', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    await clients[0].post(`/groups/${group.id}/draw`);
+    expect((await clients[0].post(`/groups/${group.id}/recipient/ideas`)).json.source).toBe('fallback');
+  });
+});
+
+describe('карточка товара по ссылке', () => {
+  it('JSON-LD Product', () => {
+    const html = `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Термос Stanley 1 л","image":["/img/t.jpg"],"offers":{"@type":"Offer","price":"24990","priceCurrency":"KZT"}}</script></head></html>`;
+    expect(parseProduct(html, 'https://shop.kz/p/1')).toEqual({
+      title: 'Термос Stanley 1 л', imageUrl: 'https://shop.kz/img/t.jpg', price: 24990, currency: 'KZT',
+    });
+  });
+
+  it('OpenGraph и <title> как запасные варианты', () => {
+    const og = `<meta property="og:title" content="Плед &amp; подушка"><meta property="og:image" content="https://cdn.x/p.png"><meta property="product:price:amount" content="7 500">`;
+    expect(parseProduct(og, 'https://x.kz')).toMatchObject({ title: 'Плед & подушка', imageUrl: 'https://cdn.x/p.png', price: 7500 });
+    expect(parseProduct('<title>Просто страница</title>', 'https://x.kz').title).toBe('Просто страница');
+  });
+
+  it('javascript: в картинке отбрасывается', () => {
+    expect(parseProduct(`<meta property="og:image" content="javascript:alert(1)">`, 'https://x.kz').imageUrl).toBeNull();
+  });
+
+  it('SSRF: приватные адреса и localhost запрещены', async () => {
+    for (const ip of ['127.0.0.1', '10.0.0.5', '192.168.1.1', '172.16.0.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a9fe:a9fe', 'fec0::1', 'febf::1']) {
+      expect(isPrivateIp(ip), ip).toBe(true);
+    }
+    expect(isPrivateIp('8.8.8.8')).toBe(false);
+    for (const u of ['http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data', 'http://localhost:8787/api/health', 'http://[::1]/']) {
+      await expect(safeFetchHtml(u), u).rejects.toThrow();
+    }
+  });
+
+  it('эндпоинт отдаёт 422, если страница не открылась', async () => {
+    const env = await setup({ fetchPage: async () => { throw new Error('blocked'); } });
+    const { clients } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    expect((await clients[0].post('/unfurl', { url: 'https://kaspi.kz/shop/p/x' })).status).toBe(422);
+  });
+});
+
+describe('инварианты кода', () => {
+  it('таблицу пар (assignments) импортируют только draw/, pairs/, account/, notify/, db/', () => {
+    const root = join(__dirname, '..', 'src', 'server');
+    const allowed = ['draw/', 'pairs/', 'account/', 'notify/', 'db/'];
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+    const offenders = walk(root)
+      .filter((f) => f.endsWith('.ts'))
+      .filter((f) => /\bassignments\b/.test(readFileSync(f, 'utf8').split('\n').filter((l) => l.includes('import')).join('\n')))
+      .map((f) => relative(root, f))
+      .filter((f) => !allowed.some((a) => f.startsWith(a)));
+    expect(offenders).toEqual([]);
+  });
+
+  it('в репозитории нет секретов (.env не в git, ключи не в коде)', () => {
+    const gi = readFileSync(join(__dirname, '..', '.gitignore'), 'utf8');
+    expect(gi).toMatch(/^\.env$/m);
+    const src = join(__dirname, '..', 'src');
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+    for (const f of walk(src)) {
+      const text = readFileSync(f, 'utf8');
+      expect(text, f).not.toMatch(/sk-or-v1-[a-z0-9]{20,}|sk-ant-[a-z0-9-]{20,}|\d{8,10}:[A-Za-z0-9_-]{35}/);
+    }
+  });
+});

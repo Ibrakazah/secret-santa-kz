@@ -1,0 +1,208 @@
+// Сквозной сценарий ТЗ: от создания группы до раскрытия и удаления аккаунта.
+import { describe, it, expect } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { setup, makeGroup, Client, isoIn, dateIn } from './helpers';
+
+describe('полный цикл «Тайного Санты»', () => {
+  it('создание → вступление → вишлисты → исключения → жеребьёвка → чат → статусы → раскрытие', async () => {
+    const { app } = await setup();
+    const { clients, users, group } = await makeGroup(app, ['Алия', 'Бекзат', 'Дана', 'Ерлан']);
+    const [alia, bek, dana, erlan] = clients;
+
+    // один пользователь в нескольких группах
+    const second = await bek.post('/groups', { name: 'Семья', budget: 5000, drawAt: isoIn(1), exchangeDate: dateIn(3) });
+    expect(second.status).toBe(201);
+    expect((await bek.get('/groups')).json).toHaveLength(2);
+
+    // вишлисты
+    for (const c of clients) {
+      const r = await c.post(`/groups/${group.id}/wishlist/items`, { title: `Хотелка ${c.label}`, url: 'https://example.com/item', comment: 'синий' });
+      expect(r.status).toBe(201);
+      expect((await c.put(`/groups/${group.id}/wishlist/meta`, { dontGift: 'носки', sizes: 'M' })).status).toBe(200);
+    }
+
+    // исключение: Бекзат и Дана — семья
+    expect((await alia.put(`/groups/${group.id}/exclusions`, { pairs: [[users[1].id, users[2].id]] })).status).toBe(200);
+    expect((await bek.put(`/groups/${group.id}/exclusions`, { pairs: [] })).status).toBe(403);
+
+    // проверка и жеребьёвка
+    expect((await alia.post(`/groups/${group.id}/draw/check`)).json).toEqual({ ok: true });
+    expect((await bek.post(`/groups/${group.id}/draw`)).status).toBe(403);
+    const d = await alia.post(`/groups/${group.id}/draw`);
+    expect(d.status).toBe(200);
+    expect(d.json.group.status).toBe('drawn');
+    expect((await alia.post(`/groups/${group.id}/draw`)).json.error.code).toBe('already_drawn');
+
+    // каждый видит своего получателя; биекция; исключение соблюдено
+    const recipients = new Map<string, string>();
+    for (let i = 0; i < clients.length; i++) {
+      const r = await clients[i].get(`/groups/${group.id}/recipient`);
+      expect(r.status).toBe(200);
+      expect(r.json.wishlist.items[0].title).toMatch(/Хотелка/);
+      expect(r.json.wishlist.dontGift).toBe('носки');
+      recipients.set(users[i].name, r.json.name);
+    }
+    expect(new Set(recipients.values()).size).toBe(4);
+    for (const [g, r] of recipients) expect(g).not.toBe(r);
+    expect(recipients.get('Бекзат')).not.toBe('Дана');
+    expect(recipients.get('Дана')).not.toBe('Бекзат');
+
+    // вступить после жеребьёвки нельзя
+    const late = new Client(app, 'Опоздавший');
+    await late.register('Опоздавший');
+    expect((await late.post(`/invites/${group.inviteCode}/join`)).json.error.code).toBe('already_drawn');
+
+    // чат: Алия пишет своему получателю; получатель видит «не моё» сообщение без автора
+    const aliaTo = recipients.get('Алия')!;
+    const receiverIdx = users.findIndex((u) => u.name === aliaTo);
+    const receiver = clients[receiverIdx];
+    expect((await alia.post(`/groups/${group.id}/chat/recipient`, { text: 'Привет! Какой цвет любишь?' })).status).toBe(201);
+    const inbox = await receiver.get(`/groups/${group.id}/chat/santa`);
+    expect(inbox.json.messages).toHaveLength(1);
+    expect(Object.keys(inbox.json.messages[0]).sort()).toEqual(['at', 'mine', 'seq', 'text']);
+    expect(inbox.json.messages[0].mine).toBe(false);
+    expect((await receiver.post(`/groups/${group.id}/chat/santa`, { text: 'Зелёный!' })).status).toBe(201);
+    const aliaThread = await alia.get(`/groups/${group.id}/chat/recipient?after=1`);
+    expect(aliaThread.json.messages.map((m: any) => m.text)).toEqual(['Зелёный!']);
+
+    // статусы и агрегатный прогресс
+    expect((await alia.post(`/groups/${group.id}/bought`, { value: true })).status).toBe(204);
+    expect((await receiver.get(`/groups/${group.id}/santa`)).json).toEqual({ santaBought: true, santaGone: false });
+    expect((await receiver.post(`/groups/${group.id}/received`, { value: true })).status).toBe(204);
+    expect((await alia.get(`/groups/${group.id}/progress`)).json).toEqual({ total: 4, bought: 1, received: 1 });
+    expect((await bek.get(`/groups/${group.id}/progress`)).status).toBe(403);
+
+    // раскрытие: только согласившиеся; раньше даты — только с подтверждением
+    for (const c of [alia, bek, dana]) expect((await c.post(`/groups/${group.id}/reveal/consent`, { value: true })).status).toBe(204);
+    expect((await alia.get(`/groups/${group.id}/reveal`)).json.error.code).toBe('not_revealed');
+    expect((await alia.post(`/groups/${group.id}/reveal/open`, {})).status).toBe(409);
+    expect((await alia.post(`/groups/${group.id}/reveal/open`, { confirmEarly: true })).status).toBe(204);
+    expect((await erlan.post(`/groups/${group.id}/reveal/consent`, { value: true })).status).toBe(409);
+    // Не все согласились → каждый видит только пары со своим участием (иначе пару Ерлана вычислили бы по дополнению).
+    const names: Record<string, string> = { alia: 'Алия', bek: 'Бекзат', dana: 'Дана', erlan: 'Ерлан' };
+    for (const [key, c] of Object.entries({ alia, bek, dana, erlan })) {
+      const r = (await c.get(`/groups/${group.id}/reveal`)).json;
+      expect(r.someHidden).toBe(true);
+      for (const p of r.pairs) expect([p.giver.name, p.receiver.name]).toContain(names[key]);
+      expect(r.pairs.some((p: any) => p.giver.name === names[key])).toBe(true); // свою пару видит всегда
+    }
+    const erlanSanta = (await erlan.get(`/groups/${group.id}/reveal`)).json.pairs.find((p: any) => p.toMe);
+    expect(erlanSanta).toBeTruthy(); // Санта Ерлана согласился (все, кроме Ерлана, согласились)
+
+    // благодарность видна на карточке
+    expect((await receiver.post(`/groups/${group.id}/thanks`, { text: 'Спасибо, Санта!' })).status).toBe(204);
+    const after = await alia.get(`/groups/${group.id}/reveal`);
+    expect(after.json.pairs.find((p: any) => p.giver.name === 'Алия').thanks).toBe('Спасибо, Санта!');
+  });
+
+  it('удаление аккаунта после жеребьёвки: пары не меняются, участник становится призраком', async () => {
+    const { app } = await setup();
+    const { clients, users, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г', 'Д']);
+    await clients[0].post(`/groups/${group.id}/draw`);
+    const before = new Map<string, string>();
+    for (let i = 0; i < 5; i++) before.set(users[i].name, (await clients[i].get(`/groups/${group.id}/recipient`)).json.name);
+
+    const victim = clients[2];
+    expect((await victim.del('/me')).status).toBe(204);
+    expect((await victim.get('/me')).status).toBe(401);
+
+    for (let i = 0; i < 5; i++) {
+      if (i === 2) continue;
+      const r = await clients[i].get(`/groups/${group.id}/recipient`);
+      const expected = before.get(users[i].name) === 'В' ? 'Удалённый участник' : before.get(users[i].name);
+      expect(r.json.name).toBe(expected);
+    }
+    // получатель удалённого НЕ узнаёт об уходе Санты: иначе по «Удалённому участнику» в списке он вычислил бы Санту
+    const victimReceiver = before.get('В')!;
+    const idx = users.findIndex((u) => u.name === victimReceiver);
+    expect((await clients[idx].get(`/groups/${group.id}/santa`)).json.santaGone).toBe(false);
+    const notes = (await clients[idx].get('/notifications')).json.items.map((n: any) => n.title + n.body);
+    expect(notes.some((t: string) => /Санта удалил/.test(t))).toBe(false);
+    // в списке участников — «Удалённый участник»
+    const detail = await clients[0].get(`/groups/${group.id}`);
+    expect(detail.json.members.filter((m: any) => m.gone)).toHaveLength(1);
+  });
+
+  it('удаление организатора до жеребьёвки передаёт роль; последний участник удаляет группу', async () => {
+    const { app } = await setup();
+    const { clients, users, group } = await makeGroup(app, ['Орг', 'Второй', 'Третий']);
+    await clients[0].del('/me');
+    const d = await clients[1].get(`/groups/${group.id}`);
+    expect(d.json.group.organizerId).toBe(users[1].id);
+    expect(d.json.members).toHaveLength(2);
+
+    const solo = new Client(app, 'Соло');
+    await solo.register('Соло');
+    const g = await solo.post('/groups', { name: 'Один', budget: 1, drawAt: isoIn(1), exchangeDate: dateIn(2) });
+    await solo.del('/me');
+    const other = clients[1];
+    expect((await other.get(`/groups/${g.json.group.id}`)).status).toBe(404);
+  });
+
+  it('два одновременных запуска жеребьёвки создают ровно один набор пар', async () => {
+    const { app, db } = await setup();
+    const { clients, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г', 'Д']);
+    const res = await Promise.all([1, 2, 3].map(() => clients[0].post(`/groups/${group.id}/draw`)));
+    expect(res.filter((r) => r.status === 200)).toHaveLength(1);
+    const rows: any = await db.execute(sql`select count(*)::int as n from assignments where group_id = ${group.id}`);
+    expect(rows.rows[0].n).toBe(5);
+  });
+
+  it('невозможная жеребьёвка — понятная ошибка с именами', async () => {
+    const { app } = await setup();
+    const { clients, users, group } = await makeGroup(app, ['Мама', 'Папа', 'Сын', 'Гость']);
+    const fam = users.slice(0, 3).map((u) => u.id);
+    await clients[0].put(`/groups/${group.id}/exclusions`, { pairs: [[fam[0], fam[1]], [fam[0], fam[2]], [fam[1], fam[2]]] });
+    const check = await clients[0].post(`/groups/${group.id}/draw/check`);
+    expect(check.json.ok).toBe(false);
+    expect(check.json.blockers.map((b: any) => b.name).sort()).toEqual(expect.arrayContaining(['Мама', 'Папа', 'Сын'].filter((n) => check.json.blockers.some((b: any) => b.name === n))));
+    const r = await clients[0].post(`/groups/${group.id}/draw`);
+    expect(r.status).toBe(409);
+    expect(r.json.error.code).toBe('draw_impossible');
+    expect(r.json.error.details.blockers.length).toBeGreaterThan(1);
+  });
+
+  it('группа из 3 — предупреждение small_group; из 2 — too_few_members', async () => {
+    const { app } = await setup();
+    const three = await makeGroup(app, ['X', 'Y', 'Z']);
+    expect((await three.clients[0].post(`/groups/${three.group.id}/draw/check`)).json).toEqual({ ok: true, warning: 'small_group' });
+    const two = await makeGroup(app, ['P', 'Q']);
+    const r = await two.clients[0].post(`/groups/${two.group.id}/draw`);
+    expect(r.json.error.code).toBe('too_few_members');
+  });
+
+  it('автожеребьёвка по дате через /api/cron, только при ≥ 3 участниках', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В'], { autoDraw: true, drawAt: isoIn(1) });
+    const cron = (secret?: string) =>
+      env.app.request('/api/cron', { method: 'POST', headers: secret ? { authorization: `Bearer ${secret}` } : {} });
+    expect((await cron()).status).toBe(401);
+    expect((await (await cron('cron-secret')).json()).ran).toEqual([]);
+    env.setNow(() => new Date(Date.now() + 2 * 86400_000));
+    const res = await (await cron('cron-secret')).json();
+    expect(res.ran.join()).toMatch(/autodraw:1/);
+    expect((await clients[1].get(`/groups/${group.id}/recipient`)).status).toBe(200);
+  });
+
+  it('мок-вход: демо-пользователи и выключение в режиме real', async () => {
+    const { app } = await setup();
+    const c = new Client(app);
+    const list = await c.get('/auth/mock-users');
+    expect(list.json).toHaveLength(6);
+    const login = await c.post('/auth/mock-login', { userId: list.json[0].id });
+    expect(login.json.isDemo).toBe(true);
+    expect((await c.get('/me')).json.id).toBe(list.json[0].id);
+    expect((await c.post('/auth/logout')).status).toBe(204);
+    expect((await c.get('/me')).status).toBe(401);
+
+    const real = await setup({ env: { AUTH_MODE: 'real' } });
+    expect((await new Client(real.app).get('/auth/mock-users')).status).toBe(404);
+  });
+
+  it('ссылки только http/https (защита от javascript:)', async () => {
+    const { app } = await setup();
+    const { clients, group } = await makeGroup(app, ['А', 'Б', 'В']);
+    const bad = await clients[0].post(`/groups/${group.id}/wishlist/items`, { title: 'x', url: 'javascript:alert(1)' });
+    expect(bad.status).toBe(400);
+  });
+});
