@@ -58,6 +58,15 @@ export function HomePage() {
         </label>
       </form>
 
+      <Link to="/ideas" className="ideas-banner">
+        <span className="ideas-banner-emoji" aria-hidden="true">🎁</span>
+        <span className="ideas-banner-text">
+          <strong>Что подарить?</strong>
+          <small>Подборки идей по интересам и бюджету</small>
+        </span>
+        <span className="ideas-banner-arrow" aria-hidden="true">→</span>
+      </Link>
+
       <h2 className="section-title">Мои группы</h2>
       {groups.isPending && <Spinner />}
       {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}

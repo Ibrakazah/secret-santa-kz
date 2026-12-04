@@ -106,7 +106,7 @@ export function GroupPage() {
 
       <div role="tabpanel">
         {active === 'people' && <PeopleTab detail={d} />}
-        {active === 'wishlist' && <WishlistTab groupId={id} currency={g.currency} />}
+        {active === 'wishlist' && <WishlistTab groupId={id} budget={g.budget} currency={g.currency} />}
         {active === 'manage' && <ManageTab detail={d} />}
         {active === 'give' && <GiveTab detail={d} />}
         {active === 'santa' && <SantaTab detail={d} />}

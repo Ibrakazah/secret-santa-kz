@@ -11,6 +11,7 @@ import { NewGroupPage } from './pages/NewGroup';
 import { JoinPage } from './pages/Join';
 import { GroupPage } from './pages/Group';
 import { ProfilePage } from './pages/Profile';
+import { IdeasPage } from './pages/Ideas';
 
 class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
   state = { err: false };
@@ -87,6 +88,7 @@ export function App() {
           <Route path="/groups/new" element={<NewGroupPage />} />
           <Route path="/g/:id/:tab?" element={<GroupPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/ideas" element={<IdeasPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

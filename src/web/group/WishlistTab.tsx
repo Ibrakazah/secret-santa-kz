@@ -9,6 +9,8 @@ import { IlluWishlist } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { ItemBody, Thumb } from '../components/WishlistView';
+import { Link } from 'react-router-dom';
+import { WishQuiz } from './WishQuiz';
 
 const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
 
@@ -225,9 +227,11 @@ function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
   );
 }
 
-export function WishlistTab({ groupId }: { groupId: string; currency: string }) {
+export function WishlistTab({ groupId, budget, currency }: { groupId: string; budget: number; currency: string }) {
   const q = useWishlist(groupId);
   const [editor, setEditor] = useState<WishItem | 'new' | null>(null);
+  const [quiz, setQuiz] = useState(false);
+  const [metaKey, setMetaKey] = useState(0);
   const [del, setDel] = useState<WishItem | null>(null);
   const remove = useAct((id: string) => api(`/groups/${groupId}/wishlist/items/${id}`, { method: 'DELETE' }), {
     invalidate: [['wishlist', groupId]],
@@ -237,8 +241,24 @@ export function WishlistTab({ groupId }: { groupId: string; currency: string }) 
   if (q.isPending) return <Spinner />;
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
 
+  const empty = q.data.items.length === 0;
   return (
     <div className="stack">
+      <section className={`quiz-cta ${empty ? 'big' : ''}`}>
+        <div className="quiz-cta-art" aria-hidden="true">🎄</div>
+        <div className="quiz-cta-text">
+          <strong>{empty ? 'Не знаете, что попросить?' : 'Добавить ещё идей?'}</strong>
+          <small>Пять вопросов — и готовый вишлист под бюджет группы.</small>
+        </div>
+        <div className="quiz-cta-btns">
+          <button className="btn btn-gold btn-sm" onClick={() => setQuiz(true)}>
+            <Icon name="sparkle" size={18} /> Пройти опросник
+          </button>
+          <Link className="btn-link on-dark-link" to={`/ideas?g=${groupId}&budget=${budget}&cur=${currency}`}>
+            Смотреть подборки
+          </Link>
+        </div>
+      </section>
       <section className="card">
         <div className="card-head">
           <h2>Мой вишлист</h2>
@@ -248,7 +268,7 @@ export function WishlistTab({ groupId }: { groupId: string; currency: string }) 
         </div>
         {q.data.items.length === 0 ? (
           <Empty art={<IlluWishlist />} title="Расскажите, что бы вам хотелось">
-            Добавьте пару идей — так Санте будет проще. Можно просто вставить ссылку на товар.
+            Пройдите опросник выше или добавьте пару идей сами — можно просто вставить ссылку на товар.
           </Empty>
         ) : (
           <ul className="items">
@@ -269,7 +289,16 @@ export function WishlistTab({ groupId }: { groupId: string; currency: string }) 
           </ul>
         )}
       </section>
-      <Meta groupId={groupId} data={q.data} />
+      <Meta key={metaKey} groupId={groupId} data={q.data} />
+      <WishQuiz
+        open={quiz}
+        onClose={() => setQuiz(false)}
+        groupId={groupId}
+        budget={budget}
+        currency={currency}
+        wishlist={q.data}
+        onDone={() => setMetaKey((k) => k + 1)}
+      />
       <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} />
       <ConfirmSheet
         open={!!del}

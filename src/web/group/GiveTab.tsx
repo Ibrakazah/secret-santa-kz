@@ -9,6 +9,34 @@ import { IlluGiftBox } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { WishlistView } from '../components/WishlistView';
+import { GiftCard } from '../components/GiftCard';
+import { Link } from 'react-router-dom';
+import { matchCategories, recommend } from '../../shared/gifts';
+import type { Wishlist } from '../../shared/api';
+
+/** Подборка из каталога под интересы получателя: категории угадываются по тексту его вишлиста. Без ИИ и без запросов. */
+function CatalogPicks({ wishlist, budget, currency }: { wishlist: Wishlist; budget: number; currency: string }) {
+  const text = wishlist.items.map((i) => `${i.title} ${i.comment ?? ''}`).join(' ');
+  const cats = matchCategories(text);
+  const picks = recommend({ interests: cats, budget, currency, dontGift: wishlist.dontGift, limit: 3 });
+  if (!picks.length) return null;
+  return (
+    <section className="card stack-sm">
+      <div className="card-head">
+        <h2>{cats.length ? 'Подойдёт по интересам' : 'Идеи под бюджет'}</h2>
+        <Link className="btn-link" to={`/ideas?budget=${budget}&cur=${currency}&for=${cats.join(',')}`}>
+          Все подборки →
+        </Link>
+      </div>
+      {cats.length > 0 && <p className="muted small">Угадали по вишлисту получателя и учли «что не дарить».</p>}
+      <div className="stack-sm">
+        {picks.map((r) => (
+          <GiftCard key={r.id} r={r} currency={currency} />
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; currency: string; open: boolean; onClose: () => void }) {
   const [result, setResult] = useState<IdeasResult | null>(null);
@@ -110,6 +138,7 @@ export function GiveTab({ detail }: { detail: GroupDetail }) {
         <h2>Вишлист получателя</h2>
         <WishlistView wishlist={r.wishlist} />
       </section>
+      <CatalogPicks wishlist={r.wishlist} budget={group.budget} currency={group.currency} />
       <IdeasSheet groupId={group.id} currency={group.currency} open={ideas} onClose={() => setIdeas(false)} />
     </div>
   );
