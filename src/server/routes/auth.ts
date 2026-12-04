@@ -1,0 +1,143 @@
+import { Hono } from 'hono';
+import { and, eq, isNull } from 'drizzle-orm';
+import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, type Me, type AuthConfig } from '../../shared/api.js';
+import { users, tgLinkTokens } from '../db/schema.js';
+import { body, createSession, destroySession, requireAuth, notFound, rateLimit, HttpError, type AppEnv, type SessionUser } from '../http.js';
+import { deleteAccount } from '../account/index.js';
+
+export const DEMO_USERS = [
+  { name: 'Алия', avatar: 'snowman' },
+  { name: 'Бекзат', avatar: 'reindeer' },
+  { name: 'Дана', avatar: 'fox' },
+  { name: 'Ерлан', avatar: 'bear' },
+  { name: 'Жанар', avatar: 'owl' },
+  { name: 'Тимур', avatar: 'penguin' },
+] as const;
+
+export const toMe = (u: SessionUser): Me => ({
+  id: u.id,
+  name: u.name,
+  avatar: u.avatar as Me['avatar'],
+  telegramLinked: u.tgChatId != null,
+  isDemo: u.isDemo,
+});
+
+export const auth = new Hono<AppEnv>();
+
+const mockOnly = (c: any) => {
+  if (c.get('deps').env.AUTH_MODE !== 'mock') throw notFound();
+};
+
+auth.get('/auth/mock-users', async (c) => {
+  mockOnly(c);
+  const { db } = c.get('deps');
+  const rows = await db
+    .select({ id: users.id, name: users.name, avatar: users.avatar })
+    .from(users)
+    .where(and(eq(users.isDemo, true), isNull(users.deletedAt)))
+    .orderBy(users.name);
+  return c.json(rows);
+});
+
+auth.post('/auth/mock-login', async (c) => {
+  mockOnly(c);
+  const { userId } = await body(c, MockLoginInput);
+  const { db } = c.get('deps');
+  // Только демо-аккаунты: иначе любой участник вошёл бы под чужим userId из списка группы.
+  const [u] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.isDemo, true), isNull(users.deletedAt)));
+  if (!u) throw notFound('Пользователь не найден');
+  await createSession(c, u.id);
+  return c.json(toMe(u));
+});
+
+auth.post('/auth/mock-register', async (c) => {
+  mockOnly(c);
+  const input = await body(c, MockRegisterInput);
+  const { db, now } = c.get('deps');
+  await rateLimit(db, `register:${c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'}`, 20, 3600, now());
+  const [u] = await db.insert(users).values({ name: input.name, avatar: input.avatar }).returning();
+  await createSession(c, u.id);
+  return c.json(toMe(u));
+});
+
+// ---------- вход по почте и паролю ----------
+const scryptAsync = (pw: string, salt: Buffer) =>
+  new Promise<Buffer>((res, rej) => scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1 }, (e, k) => (e ? rej(e) : res(k))));
+
+export async function hashPassword(pw: string) {
+  const salt = randomBytes(16);
+  return ['scrypt', salt.toString('base64'), (await scryptAsync(pw, salt)).toString('base64')].join('$');
+}
+
+export async function verifyPassword(pw: string, stored: string | null) {
+  if (!stored?.startsWith('scrypt$')) return false;
+  const [, salt, hash] = stored.split('$');
+  const got = await scryptAsync(pw, Buffer.from(salt, 'base64'));
+  const want = Buffer.from(hash, 'base64');
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+const clientIp = (c: any) => c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+
+auth.get('/auth/config', (c) => {
+  const out: AuthConfig = { mock: c.get('deps').env.AUTH_MODE === 'mock', password: true };
+  return c.json(out);
+});
+
+auth.post('/auth/register', async (c) => {
+  const input = await body(c, RegisterInput);
+  const { db, now } = c.get('deps');
+  await rateLimit(db, `register:${clientIp(c)}`, 20, 3600, now());
+  const exists = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.email}) = ${input.email}`, isNull(users.deletedAt)));
+  if (exists.length) throw new HttpError(409, 'conflict', 'Эта почта уже зарегистрирована — войдите');
+  const [u] = await db
+    .insert(users)
+    .values({ email: input.email, passwordHash: await hashPassword(input.password), name: input.name, avatar: input.avatar })
+    .returning();
+  await createSession(c, u.id);
+  return c.json(toMe(u));
+});
+
+auth.post('/auth/login', async (c) => {
+  const input = await body(c, LoginInput);
+  const { db, now } = c.get('deps');
+  await rateLimit(db, `login:${clientIp(c)}:${input.email}`, 10, 60, now());
+  const [u] = await db.select().from(users).where(and(sql`lower(${users.email}) = ${input.email}`, isNull(users.deletedAt)));
+  // Одинаковый ответ для «нет такой почты» и «неверный пароль».
+  if (!u || !(await verifyPassword(input.password, u.passwordHash))) {
+    throw new HttpError(401, 'unauthorized', 'Неверная почта или пароль');
+  }
+  await createSession(c, u.id);
+  return c.json(toMe(u));
+});
+
+auth.post('/auth/logout', async (c) => {
+  await destroySession(c);
+  return c.body(null, 204);
+});
+
+auth.get('/me', requireAuth, (c) => c.json(toMe(c.get('user'))));
+
+auth.patch('/me', requireAuth, async (c) => {
+  const input = await body(c, PatchMeInput);
+  const { db } = c.get('deps');
+  const [u] = await db.update(users).set(input).where(eq(users.id, c.get('user').id)).returning();
+  return c.json(toMe(u));
+});
+
+auth.delete('/me', requireAuth, async (c) => {
+  const { db } = c.get('deps');
+  await deleteAccount(db, c.get('user').id);
+  await destroySession(c);
+  return c.body(null, 204);
+});
+
+auth.post('/me/telegram', requireAuth, async (c) => {
+  const { db, env, now } = c.get('deps');
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_BOT_USERNAME) return c.json({ url: null, configured: false });
+  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url');
+  await db.insert(tgLinkTokens).values({ token, userId: c.get('user').id, expiresAt: new Date(now().getTime() + 30 * 60_000) });
+  return c.json({ url: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=${token}`, configured: true });
+});

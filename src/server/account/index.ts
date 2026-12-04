@@ -1,0 +1,62 @@
+// Удаление аккаунта.
+// open-группы: участник удаляется полностью (вишлист, исключения); организаторство передаётся.
+// drawn/revealed: участник становится «призраком», пары и чат НЕ меняются —
+// перестановка пар раскрыла бы цепочку (даритель узнал бы, кому дарил удалённый).
+import { and, asc, eq, ne } from 'drizzle-orm';
+import type { DB } from '../db/index.js';
+import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens } from '../db/schema.js';
+import { removeMember } from '../routes/groups.js';
+import { asGiver, asReceiver } from '../pairs/store.js';
+import { onRecipientGone } from '../notify/events.js';
+
+export async function deleteAccount(db: DB, userId: string) {
+  await db.transaction(async (tx) => {
+    const mine = await tx
+      .select({ g: groups })
+      .from(memberships)
+      .innerJoin(groups, eq(groups.id, memberships.groupId))
+      .where(eq(memberships.userId, userId));
+
+    for (const { g } of mine) {
+      if (g.status === 'open') {
+        await tx.select().from(groups).where(eq(groups.id, g.id)).for('update');
+        await removeMember(tx, g.id, userId);
+        if (g.organizerId === userId) {
+          const [next] = await tx
+            .select({ userId: memberships.userId })
+            .from(memberships)
+            .where(and(eq(memberships.groupId, g.id), eq(memberships.ghost, false), ne(memberships.userId, userId)))
+            .orderBy(asc(memberships.joinedAt))
+            .limit(1);
+          if (next) await tx.update(groups).set({ organizerId: next.userId }).where(eq(groups.id, g.id));
+          else await tx.delete(groups).where(eq(groups.id, g.id));
+        }
+      } else {
+        await tx
+          .update(memberships)
+          .set({ ghost: true, sizes: '', dontGift: '', revealConsent: false })
+          .where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
+        await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, g.id), eq(wishlistItems.userId, userId)));
+        if (g.organizerId === userId) {
+          const [next] = await tx
+            .select({ userId: memberships.userId })
+            .from(memberships)
+            .where(and(eq(memberships.groupId, g.id), eq(memberships.ghost, false)))
+            .orderBy(asc(memberships.joinedAt))
+            .limit(1);
+          if (next) await tx.update(groups).set({ organizerId: next.userId }).where(eq(groups.id, g.id));
+        }
+        // Получателя ушедшего Санты НЕ уведомляем: вместе со списком участников это выдало бы, кто был его Сантой.
+        const receiving = await asReceiver(tx, g.id, userId);
+        if (receiving) await onRecipientGone(tx, g, receiving.giverId);
+      }
+    }
+
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    await tx.delete(tgLinkTokens).where(eq(tgLinkTokens.userId, userId));
+    await tx
+      .update(users)
+      .set({ name: 'Удалённый пользователь', email: null, passwordHash: null, tgChatId: null, isDemo: false, deletedAt: new Date() })
+      .where(eq(users.id, userId));
+  });
+}

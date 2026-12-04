@@ -1,0 +1,158 @@
+// Карточка товара по ссылке: JSON-LD Product → OpenGraph → <title>.
+// Защита от SSRF: только http/https, DNS → отказ для приватных адресов, таймаут, лимит размера, проверка каждого редиректа.
+import { Hono } from 'hono';
+import { lookup } from 'node:dns/promises';
+import { isIP, BlockList } from 'node:net';
+import { UnfurlInput, type UnfurlResult } from '../../shared/api.js';
+import { body, requireAuth, rateLimit, HttpError, type AppEnv } from '../http.js';
+
+export const unfurlRoutes = new Hono<AppEnv>();
+
+const PRIVATE_V6 = new BlockList();
+PRIVATE_V6.addAddress('::', 'ipv6');
+PRIVATE_V6.addAddress('::1', 'ipv6');
+PRIVATE_V6.addSubnet('::ffff:0:0', 96, 'ipv6'); // прочие mapped-формы — на всякий случай отказ
+PRIVATE_V6.addSubnet('64:ff9b::', 96, 'ipv6'); // NAT64
+PRIVATE_V6.addSubnet('fc00::', 7, 'ipv6'); // ULA
+PRIVATE_V6.addSubnet('fe80::', 10, 'ipv6'); // link-local
+PRIVATE_V6.addSubnet('fec0::', 10, 'ipv6'); // site-local
+PRIVATE_V6.addSubnet('ff00::', 8, 'ipv6'); // multicast
+
+export function isPrivateIp(ip: string): boolean {
+  if (isIP(ip) === 6) {
+    const v = ip.toLowerCase();
+    // IPv4-mapped: и точечная форма (::ffff:127.0.0.1), и шестнадцатеричная (::ffff:7f00:1), как её нормализует URL.
+    const dotted = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (dotted) return isPrivateIp(dotted[1]);
+    const hex = v.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hex) {
+      const hi = parseInt(hex[1], 16), lo = parseInt(hex[2], 16);
+      return isPrivateIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    return PRIVATE_V6.check(v, 'ipv6');
+  }
+  const p = ip.split('.').map(Number);
+  if (p.length !== 4 || p.some((x) => Number.isNaN(x))) return true;
+  const [a, b] = p;
+  return (
+    a === 0 || a === 10 || a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) || // CGNAT
+    (a === 169 && b === 254) ||           // link-local / метаданные облака
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224
+  );
+}
+
+async function assertPublic(url: URL) {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme');
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) throw new Error('host');
+  const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private');
+}
+
+export async function safeFetchHtml(raw: string): Promise<string> {
+  let url = new URL(raw);
+  for (let hop = 0; hop <= 3; hop++) {
+    await assertPublic(url);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch(url, {
+        redirect: 'manual',
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: 'text/html,application/xhtml+xml' },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location');
+        if (!loc) throw new Error('redirect');
+        url = new URL(loc, url);
+        continue;
+      }
+      if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        chunks.push(value);
+        if (size > 1_000_000) {
+          await reader.cancel();
+          break;
+        }
+      }
+      return new TextDecoder().decode(Buffer.concat(chunks));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error('too many redirects');
+}
+
+const decode = (s: string) =>
+  s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+
+function meta(html: string, prop: string): string | null {
+  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i');
+  const tag = html.match(re)?.[0];
+  const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
+  return content ? decode(content) : null;
+}
+
+const toPrice = (v: unknown): number | null => {
+  if (v == null) return null;
+  const n = Number(String(v).replace(/[^\d.,]/g, '').replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+};
+
+export function parseProduct(html: string, baseUrl: string): UnfurlResult {
+  const out: UnfurlResult = { title: null, imageUrl: null, price: null, currency: null };
+  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const data = JSON.parse(m[1]);
+      const nodes: any[] = Array.isArray(data) ? data : data['@graph'] ?? [data];
+      const product = nodes.find((n) => [n?.['@type']].flat().includes('Product'));
+      if (product) {
+        out.title ??= product.name ? String(product.name) : null;
+        const img = Array.isArray(product.image) ? product.image[0] : product.image;
+        out.imageUrl ??= typeof img === 'string' ? img : img?.url ?? null;
+        const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
+        out.price ??= toPrice(offer?.price ?? offer?.lowPrice);
+        out.currency ??= offer?.priceCurrency ?? null;
+        break;
+      }
+    } catch {
+      /* битый JSON-LD — пропускаем */
+    }
+  }
+  out.title ??= meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ? decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)![1]) : null);
+  out.imageUrl ??= meta(html, 'og:image') ?? meta(html, 'twitter:image');
+  out.price ??= toPrice(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount'));
+  out.currency ??= meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency');
+  if (out.imageUrl) {
+    try {
+      const abs = new URL(out.imageUrl, baseUrl);
+      out.imageUrl = abs.protocol === 'https:' || abs.protocol === 'http:' ? abs.toString() : null;
+    } catch {
+      out.imageUrl = null;
+    }
+  }
+  if (out.title) out.title = out.title.slice(0, 120);
+  return out;
+}
+
+unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
+  const { url } = await body(c, UnfurlInput);
+  const { db, now, fetchPage } = c.get('deps');
+  await rateLimit(db, `unfurl:${c.get('user').id}`, 30, 3600, now());
+  try {
+    const html = await (fetchPage ?? safeFetchHtml)(url);
+    return c.json(parseProduct(html, url));
+  } catch {
+    throw new HttpError(422, 'validation', 'Не удалось получить данные по ссылке — заполните вручную');
+  }
+});
