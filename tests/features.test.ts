@@ -74,7 +74,7 @@ describe('карточка товара по ссылке', () => {
   it('JSON-LD Product', () => {
     const html = `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Термос Stanley 1 л","image":["/img/t.jpg"],"offers":{"@type":"Offer","price":"24990","priceCurrency":"KZT"}}</script></head></html>`;
     expect(parseProduct(html, 'https://shop.kz/p/1')).toEqual({
-      title: 'Термос Stanley 1 л', imageUrl: 'https://shop.kz/img/t.jpg', price: 24990, currency: 'KZT',
+      title: 'Термос Stanley 1 л', imageUrl: 'https://shop.kz/img/t.jpg', price: 24990, currency: 'KZT', partial: false,
     });
   });
 
@@ -108,10 +108,12 @@ describe('карточка товара по ссылке', () => {
     }
   });
 
-  it('эндпоинт отдаёт 422, если страница не открылась', async () => {
+  it('магазин заблокировал запрос: название берём из адреса, без слага — 422', async () => {
     const env = await setup({ fetchPage: async () => { throw new Error('blocked'); } });
     const { clients } = await makeGroup(env.app, ['А', 'Б', 'В']);
-    expect((await clients[0].post('/unfurl', { url: 'https://kaspi.kz/shop/p/x' })).status).toBe(422);
+    const r = await clients[0].post('/unfurl', { url: 'https://kaspi.kz/shop/p/apple-iphone-15-128gb-chernyi-113137790/' });
+    expect(r.json).toEqual({ title: 'Apple iphone 15 128gb chernyi', imageUrl: null, price: null, currency: null, partial: true });
+    expect((await clients[0].post('/unfurl', { url: 'https://www.wildberries.ru/catalog/12345/detail.aspx' })).status).toBe(422);
   });
 });
 
@@ -139,5 +141,25 @@ describe('инварианты кода', () => {
       const text = readFileSync(f, 'utf8');
       expect(text, f).not.toMatch(/sk-or-v1-[a-z0-9]{20,}|sk-ant-[a-z0-9-]{20,}|\d{8,10}:[A-Za-z0-9_-]{35}/);
     }
+  });
+});
+
+describe('текст «Поделиться» из магазина', () => {
+  it('достаём ссылку, название и цену', async () => {
+    const { parseShareText } = await import('../src/shared/share');
+    expect(parseShareText('Смартфон Apple iPhone 15 128Gb черный 386 981 ₸ https://kaspi.kz/shop/p/x-113137790/?ref=share')).toEqual({
+      url: 'https://kaspi.kz/shop/p/x-113137790/?ref=share', title: 'Смартфон Apple iPhone 15 128Gb черный', price: 386981, currency: 'KZT',
+    });
+    expect(parseShareText('Посмотрите: Термос Stanley 1 л на Ozon https://ozon.ru/t/abc.')).toEqual({
+      url: 'https://ozon.ru/t/abc', title: 'Термос Stanley 1 л', price: null, currency: null,
+    });
+    expect(parseShareText('https://kaspi.kz/shop/p/x/')?.title).toBeNull();
+    expect(parseShareText('без ссылки')).toBeNull();
+  });
+
+  it('html-сущности в названии раскодируются', async () => {
+    const { parseProduct } = await import('../src/server/routes/unfurl');
+    const html = `<script type="application/ld+json">{"@type":"Product","name":"iPhone 15 NanoSIM&#43;eSIM"}</script>`;
+    expect(parseProduct(html, 'https://kaspi.kz/').title).toBe('iPhone 15 NanoSIM+eSIM');
   });
 });

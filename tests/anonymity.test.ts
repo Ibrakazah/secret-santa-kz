@@ -65,7 +65,7 @@ async function scenario(seed: number) {
     out = out.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '<ts>');
     return out;
   };
-  // Уведомления дарителю «{получатель} ответил(а)» — разрешённое знание дарителя (ссылка ?tab=give).
+  // Уведомления дарителю «{получатель} ответил(а)» — разрешённое знание дарителя (ссылка на его чат с получателем).
   const maskGiverOwn = (s: string) => s.replace(/"title":"[^"]*ответил\(а\) ✉️"/g, '"title":"<give>"');
 
   const trace: Trace = new Map();

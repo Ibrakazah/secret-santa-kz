@@ -101,7 +101,10 @@ export async function safeFetchHtml(raw: string): Promise<string> {
 }
 
 const decode = (s: string) =>
-  s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 
 function meta(html: string, prop: string): string | null {
   const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i');
@@ -117,14 +120,14 @@ const toPrice = (v: unknown): number | null => {
 };
 
 export function parseProduct(html: string, baseUrl: string): UnfurlResult {
-  const out: UnfurlResult = { title: null, imageUrl: null, price: null, currency: null };
+  const out: UnfurlResult = { title: null, imageUrl: null, price: null, currency: null, partial: false };
   for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
       const data = JSON.parse(m[1]);
       const nodes: any[] = Array.isArray(data) ? data : data['@graph'] ?? [data];
       const product = nodes.find((n) => [n?.['@type']].flat().includes('Product'));
       if (product) {
-        out.title ??= product.name ? String(product.name) : null;
+        out.title ??= product.name ? decode(String(product.name)) : null;
         const img = Array.isArray(product.image) ? product.image[0] : product.image;
         out.imageUrl ??= typeof img === 'string' ? img : img?.url ?? null;
         const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
@@ -158,11 +161,34 @@ unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   await rateLimit(db, `unfurl:${c.get('user').id}`, 30, 3600, now());
   try {
     const html = await (fetchPage ?? safeFetchHtml)(url);
-    return c.json(parseProduct(html, url));
+    const p = parseProduct(html, url);
+    if (p.title) return c.json(p);
   } catch {
-    throw new HttpError(422, 'validation', 'Не удалось получить данные по ссылке — заполните вручную');
+    /* магазин закрылся от серверных запросов — пробуем адрес */
   }
+  const title = titleFromUrl(url);
+  if (!title) throw new HttpError(422, 'validation', 'Не удалось получить данные по ссылке — заполните вручную');
+  const out: UnfurlResult = { title, imageUrl: null, price: null, currency: null, partial: true };
+  return c.json(out);
 });
+
+/** «/shop/p/apple-iphone-15-128gb-chernyi-113137790/» → «Apple iphone 15 128gb chernyi». */
+export function titleFromUrl(raw: string): string | null {
+  let best = '';
+  for (const seg of new URL(raw).pathname.split('/')) {
+    let s = seg;
+    try {
+      s = decodeURIComponent(seg);
+    } catch {
+      /* битая кодировка — берём как есть */
+    }
+    s = s.replace(/\.(html?|aspx?|php)$/i, '').replace(/[-_+]\d{5,}$/, '');
+    const words = s.split(/[-_+\s]+/).filter(Boolean);
+    if (words.length >= 2 && /[a-zа-яё]/i.test(s) && s.length > best.length) best = words.join(' ');
+  }
+  if (!best) return null;
+  return (best[0].toUpperCase() + best.slice(1)).slice(0, 120);
+}
 
 // Прокси картинок вишлиста: браузер Санты не ходит на чужой сервер напрямую,
 // иначе владелец картинки (например, сам получатель) увидел бы IP и время просмотра — то есть Санту.

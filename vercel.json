@@ -16,5 +16,8 @@
       "path": "/api/cron",
       "schedule": "0 5 * * *"
     }
+  ],
+  "regions": [
+    "iad1"
   ]
 }

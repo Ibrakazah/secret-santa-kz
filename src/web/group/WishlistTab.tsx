@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UnfurlResult, WishItem, Wishlist } from '../../shared/api';
+import { parseShareText } from '../../shared/share';
 import { api } from '../lib/api';
 import { useAct, useWishlist } from '../lib/hooks';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
@@ -35,6 +36,8 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
     titleTouched.current = !!editing;
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [guessed, setGuessed] = useState(false);
+  const fromShare = useRef(false);
   const unfurl = async (raw: string) => {
     const u = raw.trim();
     if (!isHttp(u) || u === lastFetched.current) return;
@@ -42,6 +45,9 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
     setFetching(true);
     try {
       const r = await api<UnfurlResult>('/unfurl', { body: { url: u } });
+      // догадка по адресу хуже, чем название из текста «Поделиться» — его не перетираем
+      if (r.partial && fromShare.current) return;
+      setGuessed(r.partial);
       if (r.title && !titleTouched.current) setTitle(r.title);
       if (r.imageUrl) setImageUrl(r.imageUrl);
       if (r.price != null) {
@@ -92,6 +98,7 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
       >
         <label className="field">
           <span>Ссылка на товар (необязательно)</span>
+          <small className="muted">Можно вставить весь текст из кнопки «Поделиться» магазина — заберём название и цену.</small>
           <input
             className="input"
             type="url"
@@ -101,11 +108,26 @@ function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishIte
             onChange={(e) => setUrl(e.target.value)}
             onPaste={(e) => {
               const t = e.clipboardData.getData('text');
+              const shared = parseShareText(t);
+              // вставили целиком текст «Поделиться» из приложения магазина: берём из него ссылку, название и цену
+              if (shared && t.trim() !== shared.url) {
+                e.preventDefault();
+                setUrl(shared.url);
+                fromShare.current = !!shared.title;
+                if (shared.title && !titleTouched.current) setTitle(shared.title);
+                if (shared.price != null) {
+                  setPrice(String(shared.price));
+                  setCurrency(shared.currency);
+                }
+                setTimeout(() => unfurl(shared.url), 0);
+                return;
+              }
               setTimeout(() => unfurl(t), 0);
             }}
             onBlur={(e) => unfurl(e.target.value)}
           />
           {fetching && <small className="muted">Подтягиваем название, фото и цену…</small>}
+          {!fetching && guessed && <small className="muted">Магазин не отдал карточку товара — название взяли из ссылки, поправьте его.</small>}
         </label>
         {imageUrl && (
           <div className="item preview">

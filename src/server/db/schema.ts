@@ -92,7 +92,7 @@ export const wishlistItems = pgTable(
   (t) => [index('wishlist_owner_idx').on(t.groupId, t.userId)],
 );
 
-// Пары. Читают ТОЛЬКО модули draw/, pairs/, account/, notify/events.ts (проверка в tests/invariants.test.ts).
+// Пары. Читают ТОЛЬКО модули draw/, pairs/, account/, notify/events.ts (проверка в tests/features.test.ts («инварианты кода»)).
 export const assignments = pgTable(
   'assignments',
   {

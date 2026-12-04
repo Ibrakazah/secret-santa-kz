@@ -4,7 +4,7 @@ import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { DBorTx, DB } from '../db/index.js';
 import { notifications, users } from '../db/schema.js';
 
-type N = { userId: string; groupId: string | null; kind: string; title: string; body: string; link: string | null; dedupeKey?: string };
+type N = { userId: string; groupId: string | null; kind: string; title: string; body: string; link: string | null; dedupeKey?: string; createdAt?: Date };
 
 async function push(tx: DBorTx, items: N[]) {
   if (!items.length) return;
@@ -28,13 +28,16 @@ export async function onDrawn(tx: DBorTx, g: { id: string; name: string }, membe
       kind: 'drawn',
       title: 'Жеребьёвка прошла 🎲',
       body: `В группе «${g.name}» определились пары — посмотрите, кому вы дарите подарок.`,
-      link: `/g/${g.id}?tab=give`,
+      link: `/g/${g.id}/give`,
       dedupeKey: `drawn:${g.id}:${userId}`,
     })),
   );
 }
 
-/** side: кто получает уведомление — 'receiver' (ему написал Санта) или 'giver' (ему ответил получатель). */
+/**
+ * Новое сообщение в анонимном чате. Не спамим: если у адресата уже висит непрочитанное уведомление
+ * об этом треде за последние 10 минут — новое не создаём. Прочитал — следующее сообщение снова уведомит.
+ */
 export async function onMessage(
   tx: DBorTx,
   g: { id: string; name: string },
@@ -43,7 +46,22 @@ export async function onMessage(
   receiverName: string,
   now: Date,
 ) {
-  const bucket = Math.floor(now.getTime() / (10 * 60_000));
+  const to = fromGiver ? a.receiverId : a.giverId;
+  const dir = fromGiver ? 'r' : 'g';
+  const [pending] = await tx
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, to),
+        isNull(notifications.readAt),
+        sql`${notifications.dedupeKey} like ${`msg:${a.id}:${dir}:%`}`,
+        sql`${notifications.createdAt} > ${new Date(now.getTime() - 10 * 60_000)}`,
+      ),
+    )
+    .limit(1);
+  if (pending) return;
+  const key = `msg:${a.id}:${dir}:${now.getTime()}`;
   if (fromGiver) {
     await push(tx, [{
       userId: a.receiverId,
@@ -51,8 +69,9 @@ export async function onMessage(
       kind: 'message',
       title: 'Тайный Санта написал вам ✉️',
       body: `Новое сообщение от вашего Тайного Санты в группе «${g.name}».`,
-      link: `/g/${g.id}?tab=santa`,
-      dedupeKey: `msg:${a.id}:r:${bucket}`,
+      link: `/g/${g.id}/chat?side=santa`,
+      dedupeKey: key,
+      createdAt: now,
     }]);
   } else {
     await push(tx, [{
@@ -61,8 +80,9 @@ export async function onMessage(
       kind: 'message',
       title: `${receiverName} ответил(а) ✉️`,
       body: `Ваш получатель в группе «${g.name}» прислал сообщение.`,
-      link: `/g/${g.id}?tab=give`,
-      dedupeKey: `msg:${a.id}:g:${bucket}`,
+      link: `/g/${g.id}/chat?side=recipient`,
+      dedupeKey: key,
+      createdAt: now,
     }]);
   }
 }

@@ -222,6 +222,22 @@ describe('полный цикл «Тайного Санты»', () => {
     expect((await giver.get(`/groups/${group.id}/chat/recipient`)).json.unread).toBe(0); // свои не считаются
   });
 
+  it('уведомления о сообщениях: пока не прочитано — не спамим, прочитал — следующее уведомит', async () => {
+    const { app } = await setup();
+    const { clients, users, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г']);
+    await clients[0].post(`/groups/${group.id}/draw`);
+    const recName = (await clients[0].get(`/groups/${group.id}/recipient`)).json.name;
+    const receiver = clients[users.findIndex((u) => u.name === recName)];
+    const msgNotes = async () => (await receiver.get('/notifications')).json.items.filter((n: any) => n.kind === 'message');
+    await clients[0].post(`/groups/${group.id}/chat/recipient`, { text: 'раз' });
+    await clients[0].post(`/groups/${group.id}/chat/recipient`, { text: 'два' });
+    expect(await msgNotes()).toHaveLength(1);
+    expect((await msgNotes())[0].link).toBe(`/g/${group.id}/chat?side=santa`);
+    await receiver.post('/notifications/read', {});
+    await clients[0].post(`/groups/${group.id}/chat/recipient`, { text: 'три' });
+    expect(await msgNotes()).toHaveLength(2);
+  });
+
   it('перевыпуск кода: старый перестаёт работать, менять может только организатор', async () => {
     const { app } = await setup();
     const { clients, group } = await makeGroup(app, ['Орг', 'Б', 'В']);

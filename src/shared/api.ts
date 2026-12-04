@@ -255,6 +255,8 @@ export const UnfurlResult = z.object({
   imageUrl: z.string().nullable(),
   price: z.number().nullable(),
   currency: z.string().nullable(),
+  /** true — магазин не отдал страницу, название угадано по адресу ссылки. */
+  partial: z.boolean(),
 });
 export type UnfurlResult = z.infer<typeof UnfurlResult>;
 
