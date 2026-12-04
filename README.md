@@ -5,6 +5,10 @@
 **Демо:** https://secret-santa-kz.vercel.app · **Код:** https://github.com/Ibrakazah/secret-santa-kz · **Тесты:** 349 автотестов, включая 5 000 случайных жеребьёвок и дифференциальный тест анонимности.
 
 <p>
+<img src="docs/screens/demo.gif" width="320" alt="Полный цикл за 30 секунд: получатель, тайный чат, раскрытие">
+</p>
+
+<p>
 <img src="docs/screens/parser.jpg" width="160" alt="Парсер маркетплейсов: вставили ссылку Wildberries — фото, название, цена и пересчёт в тенге">
 <img src="docs/screens/give.jpg" width="160" alt="Кому я дарю: получатель, отметка «подарок куплен», идеи подарка">
 <img src="docs/screens/chat.jpg" width="160" alt="Анонимный чат с получателем">
