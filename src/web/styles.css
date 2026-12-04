@@ -527,3 +527,5 @@ a.store-badge:focus-visible { outline: 3px solid var(--gold); outline-offset: 2p
 .chat-log { min-height: 40vh; }
 .notif.unread strong::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cran); margin-right: 6px; vertical-align: middle; }
 .notif:not(.unread) { opacity: .78; }
+.item-meta a.store-badge { color: #fff; font-size: .76rem; }
+.chip-approx { margin-left: .35em; }
