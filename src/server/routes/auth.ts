@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { and, eq, isNull } from 'drizzle-orm';
-import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
+import { scrypt, randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, type Me, type AuthConfig } from '../../shared/api.js';
-import { users, tgLinkTokens, groups, memberships } from '../db/schema.js';
+import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, ChangePasswordInput, ResetRequestInput, ResetConfirmInput, type Me, type AuthConfig } from '../../shared/api.js';
+import { users, tgLinkTokens, groups, memberships, sessions, passwordResets } from '../db/schema.js';
 import { body, createSession, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
 import { forbidDemoAccountDeletion } from '../bots/demoGuard.js';
@@ -17,13 +17,15 @@ export const DEMO_USERS = [
   { name: 'Тимур', avatar: 'penguin' },
 ] as const;
 
-export const toMe = (u: SessionUser, env: Env): Me => ({
+type MeSource = Omit<SessionUser, 'hasPassword'> & { hasPassword?: boolean; passwordHash?: string | null };
+export const toMe = (u: MeSource, env: Env): Me => ({
   id: u.id,
   name: u.name,
   avatar: u.avatar as Me['avatar'],
   telegramLinked: u.tgChatId != null,
   isDemo: u.isDemo,
   isCurator: isCurator(env, u),
+  hasPassword: u.hasPassword ?? !!u.passwordHash,
 });
 
 export const auth = new Hono<AppEnv>();
@@ -167,4 +169,72 @@ auth.post('/me/telegram/test', requireAuth, async (c) => {
     throw new HttpError(502, 'internal', 'Telegram не принял сообщение — возможно, бот заблокирован. Подключите заново.');
   }
   return c.body(null, 204);
+});
+
+// ---------- смена и сброс пароля (ADR-39) ----------
+// Почтового сервиса нет (бюджет 0), поэтому код сброса присылает Telegram-бот — тем, кто его привязал.
+// Ответ на запрос кода всегда одинаковый: по нему не узнать, зарегистрирована ли почта и привязан ли Telegram.
+
+const RESET_TTL_MS = 15 * 60_000;
+const RESET_ATTEMPTS = 5;
+const codeHash = (userId: string, code: string) => createHash('sha256').update(`${userId}:${code}`).digest('hex');
+
+/** Все сессии пользователя закрываются, кроме новой: сменили пароль — чужие входы (если были) больше не действуют. */
+async function relogin(c: any, userId: string) {
+  await c.get('deps').db.delete(sessions).where(eq(sessions.userId, userId));
+  await createSession(c, userId);
+}
+
+auth.post('/me/password', requireAuth, async (c) => {
+  const input = await body(c, ChangePasswordInput);
+  const { db, now } = c.get('deps');
+  const u = c.get('user');
+  await rateLimit(db, `pw-change:${u.id}`, 10, 3600, now());
+  const [row] = await db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, u.id));
+  if (!row?.hash) throw conflict('У этого аккаунта нет пароля — он входит без него');
+  if (!(await verifyPassword(input.current, row.hash))) throw new HttpError(400, 'validation', 'Текущий пароль неверный');
+  const [fresh] = await db.update(users).set({ passwordHash: await hashPassword(input.password) }).where(eq(users.id, u.id)).returning();
+  await db.delete(passwordResets).where(eq(passwordResets.userId, u.id));
+  await relogin(c, u.id);
+  return c.json(toMe(fresh, c.get('deps').env));
+});
+
+auth.post('/auth/reset/request', async (c) => {
+  const { email } = await body(c, ResetRequestInput);
+  const { db, now, telegram } = c.get('deps');
+  await rateLimit(db, `reset-ip:${clientIp(c)}`, 10, 3600, now());
+  await rateLimit(db, `reset:${email}`, 3, 3600, now());
+  const [u] = await db.select().from(users).where(and(sql`lower(${users.email}) = ${email}`, isNull(users.deletedAt)));
+  if (u?.passwordHash && u.tgChatId != null && telegram) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const row = { codeHash: codeHash(u.id, code), expiresAt: new Date(now().getTime() + RESET_TTL_MS), attempts: 0 };
+    await db.insert(passwordResets).values({ userId: u.id, ...row }).onConflictDoUpdate({ target: passwordResets.userId, set: row });
+    try {
+      await telegram.send(u.tgChatId, `🔑 Код для нового пароля: ${code}\nДействует 15 минут. Если вы не просили сброс — просто не вводите его.`);
+    } catch {
+      /* бот заблокирован — ответ всё равно одинаковый */
+    }
+  }
+  return c.body(null, 204);
+});
+
+auth.post('/auth/reset/confirm', async (c) => {
+  const input = await body(c, ResetConfirmInput);
+  const { db, now } = c.get('deps');
+  await rateLimit(db, `reset-confirm:${clientIp(c)}`, 20, 3600, now());
+  const bad = () => new HttpError(400, 'validation', 'Код неверный или устарел — запросите новый');
+  const [u] = await db.select().from(users).where(and(sql`lower(${users.email}) = ${input.email}`, isNull(users.deletedAt)));
+  if (!u) throw bad();
+  const [r] = await db.select().from(passwordResets).where(eq(passwordResets.userId, u.id));
+  if (!r || r.expiresAt.getTime() < now().getTime() || r.attempts >= RESET_ATTEMPTS) throw bad();
+  const want = Buffer.from(r.codeHash, 'hex');
+  const got = Buffer.from(codeHash(u.id, input.code), 'hex');
+  if (!timingSafeEqual(want, got)) {
+    await db.update(passwordResets).set({ attempts: r.attempts + 1 }).where(eq(passwordResets.userId, u.id));
+    throw bad();
+  }
+  const [fresh] = await db.update(users).set({ passwordHash: await hashPassword(input.password) }).where(eq(users.id, u.id)).returning();
+  await db.delete(passwordResets).where(eq(passwordResets.userId, u.id));
+  await relogin(c, u.id);
+  return c.json(toMe(fresh, c.get('deps').env));
 });

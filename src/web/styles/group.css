@@ -158,8 +158,6 @@
 }
 
 /* Корпоративный режим: список участников с персональными ссылками */
-.invite-list .row-gap { display: flex; gap: 8px; align-items: center; }
-.invite-list .row-gap.wrap { flex-wrap: wrap; }
 .invite-list-bar { height: 8px; border-radius: var(--r-pill); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--paper-edge); overflow: hidden; }
 .invite-list-bar i { display: block; height: 100%; background: var(--pine, #1d5b4d); border-radius: inherit; transition: width var(--d-fast) var(--ease-out); }
 .invite-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -171,8 +169,6 @@
 .people-search { margin-bottom: 8px; }
 
 /* Складчина */
-.pools .row-gap { display: flex; gap: 8px; align-items: center; }
-.pools .row-gap.wrap { flex-wrap: wrap; }
 .pool { padding: 12px; border-radius: var(--r-md, 14px); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--paper-edge); }
 .pool-mine { box-shadow: inset 0 0 0 2px var(--gold); }
 .pool-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

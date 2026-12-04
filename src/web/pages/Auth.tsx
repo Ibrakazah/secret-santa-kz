@@ -30,6 +30,7 @@ export function AuthPage() {
   const [tabSel, setTabSel] = useState<'demo' | 'email' | null>(null);
   const tab: 'demo' | 'email' = !mockOn ? 'email' : (tabSel ?? 'demo');
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [resetting, setResetting] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [regName, setRegName] = useState('');
@@ -178,7 +179,8 @@ export function AuthPage() {
             </details>
           </section>
         )}
-        {tab === 'email' && (
+        {tab === 'email' && resetting && <ResetPassword initialEmail={email} next={next} onBack={() => setResetting(false)} />}
+        {tab === 'email' && !resetting && (
           <form
             className="card postcard stack-sm"
             onSubmit={(e) => {
@@ -226,9 +228,77 @@ export function AuthPage() {
             <button className="btn btn-primary btn-block" disabled={emailAuth.isPending || !email.trim() || !password || (mode === 'register' && !regName.trim())}>
               {emailAuth.isPending ? 'Секунду…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
             </button>
+            {mode === 'login' && (
+              <button type="button" className="btn btn-link btn-sm" onClick={() => setResetting(true)}>
+                Забыли пароль?
+              </button>
+            )}
           </form>
         )}
       </div>
     </div>
+  );
+}
+
+/** Сброс пароля кодом из Telegram-бота (ADR-39). Почты у нас нет, поэтому работает только с привязанным Telegram — так и пишем. */
+function ResetPassword({ initialEmail, next, onBack }: { initialEmail: string; next: string; onBack: () => void }) {
+  const [email, setEmail] = useState(initialEmail);
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const request = useAct(() => api('/auth/reset/request', { body: { email: email.trim() } }), { onSuccess: () => setSent(true) });
+  const confirm = useAct(() => api<Me>('/auth/reset/confirm', { body: { email: email.trim(), code: code.trim(), password } }), {
+    onSuccess: () => resetSession(next),
+  });
+  return (
+    <form
+      className="card postcard stack-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!sent) request.mutate();
+        else confirm.mutate();
+      }}
+    >
+      <h2>Новый пароль</h2>
+      <p className="muted small">
+        Код пришлёт наш Telegram-бот — если вы подключили его в профиле. Без Telegram сбросить пароль нельзя: почтовых писем приложение не отправляет.
+      </p>
+      <label className="field">
+        <span>Почта</span>
+        <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required disabled={sent} />
+      </label>
+      {sent && (
+        <>
+          <p className="notice small" role="status">
+            Если такая почта зарегистрирована и Telegram подключён, бот уже прислал код. Он действует 15 минут.
+          </p>
+          <label className="field">
+            <span>Код из Telegram</span>
+            <input className="input" inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
+          </label>
+          <label className="field">
+            <span>Новый пароль</span>
+            <input className="input" type="password" value={password} minLength={8} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+            <small className="muted">Минимум 8 символов</small>
+          </label>
+        </>
+      )}
+      <button
+        className="btn btn-primary btn-block"
+        disabled={!sent ? request.isPending || !email.trim() : confirm.isPending || code.length !== 6 || password.length < 8}
+      >
+        {!sent ? (request.isPending ? 'Секунду…' : 'Прислать код') : confirm.isPending ? 'Секунду…' : 'Сохранить и войти'}
+      </button>
+      <div className="row-gap wrap">
+        <button type="button" className="btn btn-link btn-sm" onClick={onBack}>
+          Назад ко входу
+        </button>
+        {sent && (
+          <button type="button" className="btn btn-link btn-sm" onClick={() => { setSent(false); setCode(''); }}>
+            Прислать код ещё раз
+          </button>
+        )}
+      </div>
+    </form>
   );
 }

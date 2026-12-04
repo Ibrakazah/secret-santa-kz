@@ -59,6 +59,8 @@ export const Me = z.object({
   isDemo: z.boolean(),
   /** Куратор каталога подарков (id в env CURATOR_USER_IDS): видит очередь модерации и пакетную загрузку. */
   isCurator: z.boolean(),
+  /** вход по почте и паролю (у демо- и мок-аккаунтов пароля нет — смены пароля в профиле им не показываем) */
+  hasPassword: z.boolean(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -73,6 +75,9 @@ export const RegisterInput = z.object({ email, password, name, avatar });
 export const LoginInput = z.object({ email, password: z.string().min(1).max(200) });
 export type RegisterInput = z.infer<typeof RegisterInput>;
 export type LoginInput = z.infer<typeof LoginInput>;
+export const ChangePasswordInput = z.object({ current: z.string().min(1, 'Введите текущий пароль').max(200), password });
+export const ResetRequestInput = z.object({ email });
+export const ResetConfirmInput = z.object({ email, code: z.string().trim().regex(/^\d{6}$/, 'Код — 6 цифр'), password });
 
 export const AuthConfig = z.object({ mock: z.boolean(), password: z.boolean() });
 export type AuthConfig = z.infer<typeof AuthConfig>;

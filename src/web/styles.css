@@ -163,6 +163,8 @@ button { cursor: pointer; }
 .btn-link-danger { background: transparent; border: 0; color: #9a1b30; font-weight: 800; min-height: 44px; padding: 8px; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; }
 .btn-link { background: transparent; border: 0; color: #5b4a2a; font-weight: 700; min-height: 44px; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; cursor: pointer; }
 .row-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.row-gap { display: flex; gap: 8px; align-items: center; }
+.row-gap.wrap { flex-wrap: wrap; }
 .row-btns > .btn { flex: 1 1 140px; }
 
 /* ---------- формы ---------- */

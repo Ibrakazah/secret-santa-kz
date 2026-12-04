@@ -219,6 +219,7 @@ export function ProfilePage() {
             Выйти
           </button>
         )}
+        {me.hasPassword && <ChangePassword />}
         <button className="btn btn-link-danger" onClick={() => setDel(true)}>
           Удалить аккаунт
         </button>
@@ -269,5 +270,57 @@ function FestiveBlock() {
         <Icon name="gift" size={18} /> Показать распаковку снова
       </button>
     </section>
+  );
+}
+
+/** Смена пароля (ADR-39): с текущим паролем; остальные входы в аккаунт после смены закрываются. */
+function ChangePassword() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const save = useAct(() => api<Me>('/me/password', { body: { current, password } }), {
+    onSuccess: (me) => {
+      qc.setQueryData(['me'], me);
+      setOpen(false);
+      setCurrent('');
+      setPassword('');
+      toast('Пароль изменён. На других устройствах войдите заново');
+    },
+  });
+  if (!open) {
+    return (
+      <button className="btn btn-ghost-paper btn-block" onClick={() => setOpen(true)}>
+        Сменить пароль
+      </button>
+    );
+  }
+  return (
+    <form
+      className="stack-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (current && password.length >= 8) save.mutate();
+      }}
+    >
+      <label className="field">
+        <span>Текущий пароль</span>
+        <input className="input" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+      </label>
+      <label className="field">
+        <span>Новый пароль</span>
+        <input className="input" type="password" value={password} minLength={8} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+        <small className="muted">Минимум 8 символов. Забыли текущий — выйдите и нажмите «Забыли пароль?» на странице входа.</small>
+      </label>
+      <div className="row-gap">
+        <button className="btn btn-primary" disabled={!current || password.length < 8 || save.isPending}>
+          Сохранить
+        </button>
+        <button type="button" className="btn btn-ghost-paper" onClick={() => setOpen(false)}>
+          Отмена
+        </button>
+      </div>
+    </form>
   );
 }

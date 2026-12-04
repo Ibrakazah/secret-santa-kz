@@ -71,6 +71,13 @@
       "when": 1796426233315,
       "tag": "0009_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796427375310,
+      "tag": "0010_password_resets",
+      "breakpoints": true
     }
   ]
 }
