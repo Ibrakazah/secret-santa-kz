@@ -12,6 +12,7 @@ import { Sheet } from './Sheet';
 import { useToast } from './Toast';
 import { SOUND_EVENT, chime, isSoundOn, setSoundOn, unlockAudio } from '../lib/sound';
 
+import { t } from '../i18n';
 /* ---------- гирлянда ---------- */
 
 const BULB_COLORS = ['#e04a66', '#f2c14e', '#4fb286', '#7fb4ff'];
@@ -86,7 +87,7 @@ const dayKey = (iso: string) => {
 
 function NotifList({ items, onPick }: { items: NotificationDTO[]; onPick: (n: NotificationDTO) => void }) {
   if (!items.length)
-    return <p className="ntf-empty">Пока тишина. Здесь появятся новости о жеребьёвке, сообщениях и подарках.</p>;
+    return <p className="ntf-empty">{t('Пока тишина. Здесь появятся новости о жеребьёвке, сообщениях и подарках.')}</p>;
   const today = dayKey(new Date().toISOString());
   const fresh = items.filter((n) => dayKey(n.at) === today);
   const older = items.filter((n) => dayKey(n.at) !== today);
@@ -105,7 +106,7 @@ function NotifList({ items, onPick }: { items: NotificationDTO[]; onPick: (n: No
                   </span>
                   <span className="ntf-text">
                     <strong>
-                      {!n.read && <span className="sr-only">Новое: </span>}
+                      {!n.read && <span className="sr-only">{t('Новое:')} </span>}
                       {clean(n.title)}
                     </strong>
                     <span className="ntf-body">{clean(n.body)}</span>
@@ -120,8 +121,8 @@ function NotifList({ items, onPick }: { items: NotificationDTO[]; onPick: (n: No
     );
   return (
     <>
-      {group('Сегодня', fresh)}
-      {group('Ранее', older)}
+      {group(t('Сегодня'), fresh)}
+      {group(t('Ранее'), older)}
     </>
   );
 }
@@ -194,7 +195,7 @@ function Bell() {
   const readAll =
     unread > 0 ? (
       <button className="btn btn-ghost-paper btn-sm" onClick={() => read.mutate(undefined)}>
-        <Icon name="check" size={16} /> Прочитать все
+        <Icon name="check" size={16} /> {t('Прочитать все')}
       </button>
     ) : undefined;
   const list = <NotifList items={data?.items ?? []} onPick={pick} />;
@@ -203,7 +204,7 @@ function Bell() {
       <button
         ref={btn}
         className="icon-btn bell"
-        aria-label={unread ? `Уведомления, непрочитанных: ${unread}` : 'Уведомления'}
+        aria-label={unread ? t('Уведомления, непрочитанных: {unread}', { unread }) : t('Уведомления')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -216,7 +217,7 @@ function Bell() {
         {unread > 0 && <span className="dot-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && wide && (
-        <Popover onClose={close} anchor={btn} title="Уведомления" action={readAll}>
+        <Popover onClose={close} anchor={btn} title={t('Уведомления')} action={readAll}>
           {list}
         </Popover>
       )}
@@ -224,11 +225,11 @@ function Bell() {
         <Sheet
           open={open}
           onClose={close}
-          title="Уведомления"
+          title={t('Уведомления')}
           footer={
             unread > 0 ? (
               <button className="btn btn-ghost-paper btn-block" onClick={() => read.mutate(undefined)}>
-                <Icon name="check" size={18} /> Прочитать все
+                <Icon name="check" size={18} /> {t('Прочитать все')}
               </button>
             ) : undefined
           }
@@ -278,11 +279,11 @@ function SoundToggle() {
       type="button"
       className={`icon-btn sound-btn${on ? ' on' : ''}`}
       aria-pressed={on}
-      aria-label="Звук колокольчиков"
-      title={on ? 'Колокольчики: вкл' : 'Колокольчики: выкл'}
+      aria-label={t('Звук колокольчиков')}
+      title={on ? t('Колокольчики: вкл') : t('Колокольчики: выкл')}
       onClick={() => {
         set(!on);
-        toast(on ? 'Колокольчики выключены' : 'Колокольчики включены');
+        toast(on ? t('Колокольчики выключены') : t('Колокольчики включены'));
       }}
     >
       <Icon name={on ? 'music' : 'music-off'} size={20} />
@@ -298,16 +299,16 @@ export function Header() {
   return (
     <header className="topbar">
       <div className="topbar-in">
-        <Link to="/" className="brand" aria-label="Тайный Санта — на главную">
+        <Link to="/" className="brand" aria-label={t('Тайный Санта — на главную')}>
           <img src="/favicon.svg" width="28" height="28" alt="" />
-          <span className="brand-name">Тайный Санта</span>
+          <span className="brand-name">{t('Тайный Санта')}</span>
         </Link>
         <div className="topbar-right">
           <LangSwitch signedIn={!!me} />
           {me && (
             <>
               {me.isCurator && (
-                <Link to="/curate" className="icon-btn" aria-label="Каталог подарков: очередь куратора" title="Очередь куратора">
+                <Link to="/curate" className="icon-btn" aria-label={t('Каталог подарков: очередь куратора')} title={t('Очередь куратора')}>
                   <Icon name="gift" size={22} />
                 </Link>
               )}
@@ -316,9 +317,9 @@ export function Header() {
               <Link
                 to="/profile"
                 className={`me-chip${pathname === '/profile' ? ' active' : ''}`}
-                aria-label={`Профиль: ${me.name}`}
+                aria-label={t('Профиль: {name}', { name: me.name })}
                 aria-current={pathname === '/profile' ? 'page' : undefined}
-                title={me.isDemo ? 'Демо-аккаунт' : undefined}
+                title={me.isDemo ? t('Демо-аккаунт') : undefined}
               >
                 <Avatar id={me.avatar} size={36} />
                 {me.isDemo && <span className="demo-dot" aria-hidden="true" />}
