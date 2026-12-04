@@ -286,7 +286,7 @@ describe('ежедневный сброс демо', () => {
     const mine = await real.post('/groups', { name: 'Офис', budget: 5000, currency: 'KZT', drawAt: day.toISOString(), exchangeDate: day.toISOString().slice(0, 10), tz: 'Asia/Almaty', autoDraw: false });
     expect(mine.status).toBe(201);
 
-    const cron = () => env.app.request('/api/cron', { method: 'POST', headers: { authorization: 'Bearer cron-secret' } });
+    const cron = () => env.app.request('/api/cron/demo', { method: 'POST', headers: { authorization: 'Bearer cron-secret' } });
     const r = await (await cron()).json();
     expect(r.ran).toContain('demo-reset:1');
     const names = ((await alia.get('/groups')).json as { name: string }[]).map((g) => g.name).sort();
@@ -295,4 +295,65 @@ describe('ежедневный сброс демо', () => {
     // второй вызов в те же сутки демо не трогает
     expect((await (await cron()).json()).ran.some((x: string) => x.startsWith('demo-reset'))).toBe(false);
   }, 30_000);
+});
+
+describe('напоминания о дате вручения', () => {
+  it('ежедневный cron в 05:00 UTC рассылает «через 3 дня», ночью — нет, повтор не дублирует', async () => {
+    const { runReminders } = await import('../src/server/jobs');
+    const { todayIn } = await import('../src/server/http');
+    const env = await setup();
+    const morning = new Date();
+    morning.setUTCHours(5, 0, 0, 0); // время Vercel Cron из vercel.json = 10:00 в Алматы
+    const d = new Date(todayIn('Asia/Almaty', morning) + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 3);
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В'], { exchangeDate: d.toISOString().slice(0, 10) });
+    expect((await clients[0].post(`/groups/${group.id}/draw`)).status).toBe(200);
+    const reminders = async () => ((await clients[1].get('/notifications')).json.items as any[]).filter((n) => n.kind === 'reminder').length;
+
+    await runReminders(env.db, new Date(morning.getTime() - 8 * 3600_000)); // 02:00 в Алматы — не будим
+    expect(await reminders()).toBe(0);
+    await runReminders(env.db, morning);
+    expect(await reminders()).toBe(1);
+    await runReminders(env.db, new Date(morning.getTime() + 3600_000));
+    expect(await reminders()).toBe(1);
+  });
+});
+
+describe('отмена жеребьёвки', () => {
+  it('кто-то ушёл после жеребьёвки: организатор отменяет, ушедший убран, пары и чаты сброшены, можно провести заново', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['Орг', 'Б', 'В', 'Г', 'Д']);
+    const gid = group.id;
+    expect((await clients[0].post(`/groups/${gid}/draw`)).status).toBe(200);
+    await clients[1].post(`/groups/${gid}/chat/recipient`, { text: 'привет' });
+    await clients[1].post(`/groups/${gid}/bought`, { value: true });
+    expect((await clients[4].del('/me')).status).toBeLessThan(300);
+
+    expect((await clients[1].post(`/groups/${gid}/draw/cancel`)).status).toBe(403);
+    const r = await clients[0].post(`/groups/${gid}/draw/cancel`);
+    expect(r.status).toBe(200);
+    expect(r.json.group.status).toBe('open');
+    expect(r.json.members).toHaveLength(4);
+    expect((await clients[1].get(`/groups/${gid}/recipient`)).status).toBe(404);
+    expect((await clients[1].get(`/groups/${gid}`)).json.me.bought).toBe(false);
+    const notes = (await clients[2].get('/notifications')).json.items as any[];
+    expect(notes.some((n) => n.kind === 'draw_cancelled')).toBe(true);
+
+    expect((await clients[0].post(`/groups/${gid}/draw`)).status).toBe(200);
+    expect((await clients[1].get(`/groups/${gid}/recipient`)).status).toBe(200);
+    expect(((await clients[1].get(`/groups/${gid}/chat/recipient?read=1`)).json.messages as any[]).length).toBe(0);
+    // уведомление о новой жеребьёвке приходит снова, хотя первое уже было
+    const drawn = ((await clients[2].get('/notifications')).json.items as any[]).filter((n) => n.kind === 'drawn');
+    expect(drawn).toHaveLength(2);
+  });
+
+  it('до жеребьёвки и после раскрытия отменить нельзя', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['Орг', 'Б', 'В']);
+    expect((await clients[0].post(`/groups/${group.id}/draw/cancel`)).status).toBe(409);
+    await clients[0].post(`/groups/${group.id}/draw`);
+    for (const c of clients) await c.post(`/groups/${group.id}/reveal/consent`, { value: true });
+    await clients[0].post(`/groups/${group.id}/reveal/open`, { confirmEarly: true });
+    expect((await clients[0].post(`/groups/${group.id}/draw/cancel`)).status).toBe(409);
+  });
 });

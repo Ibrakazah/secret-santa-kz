@@ -1,8 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { DB, Tx } from '../db/index.js';
-import { groups, memberships, exclusions, assignments, users } from '../db/schema.js';
+import { groups, memberships, exclusions, assignments, users, wishlistItems } from '../db/schema.js';
+import { or, inArray } from 'drizzle-orm';
 import { draw, validatePairs, type DrawResult } from './algorithm.js';
-import { onDrawn, onAutodrawFail } from '../notify/events.js';
+import { onDrawn, onAutodrawFail, onDrawCancelled } from '../notify/events.js';
 import { HttpError, conflict } from '../http.js';
 
 async function loadInput(tx: Tx | DB, groupId: string) {
@@ -56,6 +57,32 @@ export async function runDraw(db: DB, groupId: string, rng: () => number, now: D
     await tx.update(groups).set({ status: 'drawn', drawnAt: now, autoDraw: false }).where(eq(groups.id, groupId));
     await onDrawn(tx, g, input.participants);
     return { warning: r.warning };
+  });
+}
+
+/**
+ * Отмена жеребьёвки (только до раскрытия): пары, чаты и благодарности удаляются, статусы «купил/получил/согласие» сбрасываются,
+ * ушедшие участники (ghost) убираются из группы. Группа снова открыта: можно принять новых, поправить исключения и провести заново.
+ * Нужна, когда кто-то ушёл после жеребьёвки и его получатель остался без Санты. Пар организатор при этом не узнаёт.
+ */
+export async function cancelDraw(db: DB, groupId: string) {
+  return db.transaction(async (tx) => {
+    const [g] = await tx.select().from(groups).where(eq(groups.id, groupId)).for('update');
+    if (!g) throw new HttpError(404, 'not_found', 'Группа не найдена');
+    if (g.status === 'open') throw conflict('Жеребьёвка ещё не проводилась', 'conflict');
+    if (g.status === 'revealed') throw conflict('После раскрытия отменить жеребьёвку нельзя', 'conflict');
+
+    await tx.delete(assignments).where(eq(assignments.groupId, groupId)); // сообщения и благодарности — каскадом
+    const ghosts = (await tx.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.groupId, groupId), eq(memberships.ghost, true)))).map((m) => m.id);
+    if (ghosts.length) {
+      await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, groupId), inArray(wishlistItems.userId, ghosts)));
+      await tx.delete(exclusions).where(and(eq(exclusions.groupId, groupId), or(inArray(exclusions.userA, ghosts), inArray(exclusions.userB, ghosts))));
+      await tx.delete(memberships).where(and(eq(memberships.groupId, groupId), inArray(memberships.userId, ghosts)));
+    }
+    await tx.update(memberships).set({ bought: false, received: false, revealConsent: false }).where(eq(memberships.groupId, groupId));
+    await tx.update(groups).set({ status: 'open', drawnAt: null }).where(eq(groups.id, groupId));
+    const left = await tx.select({ id: memberships.userId }).from(memberships).where(eq(memberships.groupId, groupId));
+    await onDrawCancelled(tx, g, left.map((m) => m.id));
   });
 }
 

@@ -29,7 +29,8 @@ export async function onDrawn(tx: DBorTx, g: { id: string; name: string }, membe
       title: 'Жеребьёвка прошла 🎲',
       body: `В группе «${g.name}» определились пары — посмотрите, кому вы дарите подарок.`,
       link: `/g/${g.id}/give`,
-      dedupeKey: `drawn:${g.id}:${userId}`,
+      // жеребьёвку можно отменить и провести заново — тогда снова нужно уведомить
+      dedupeKey: `drawn:${g.id}:${userId}:${Date.now()}`,
     })),
   );
 }
@@ -122,13 +123,29 @@ export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; 
   }]);
 }
 
+export async function onDrawCancelled(tx: DBorTx, g: { id: string; name: string }, memberIds: string[]) {
+  const stamp = Date.now();
+  await push(
+    tx,
+    memberIds.map((userId) => ({
+      userId,
+      groupId: g.id,
+      kind: 'draw_cancelled',
+      title: 'Жеребьёвку проведут заново 🔄',
+      body: `Организатор группы «${g.name}» отменил жеребьёвку. Скоро будут новые пары — прежние больше не действуют.`,
+      link: `/g/${g.id}`,
+      dedupeKey: `undraw:${g.id}:${userId}:${stamp}`,
+    })),
+  );
+}
+
 export async function onRecipientGone(tx: DBorTx, g: { id: string; name: string }, giverId: string) {
   await push(tx, [{
     userId: giverId,
     groupId: g.id,
     kind: 'gone',
     title: 'Получатель удалил аккаунт',
-    body: `Ваш получатель в группе «${g.name}» удалил аккаунт. Свяжитесь с организатором.`,
+    body: `Ваш получатель в группе «${g.name}» удалил аккаунт. Организатор может провести жеребьёвку заново.`,
     link: `/g/${g.id}`,
   }]);
 }

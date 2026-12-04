@@ -11,7 +11,7 @@ import {
   body, requireAuth, loadMember, loadOrganizer, currentUser, notFound, conflict, forbidden, HttpError,
   isUuid, rateLimit, clientIp, todayIn, type AppEnv, type GroupRow,
 } from '../http.js';
-import { checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
+import { cancelDraw, checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
 
 export const groupsRoutes = new Hono<AppEnv>();
 
@@ -310,3 +310,9 @@ groupsRoutes.post('/groups/:id/draw', requireAuth, async (c) => {
   return c.json(await groupDetail(db, group.id, c.get('user').id));
 });
 
+groupsRoutes.post('/groups/:id/draw/cancel', requireAuth, async (c) => {
+  const { db } = c.get('deps');
+  const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  await cancelDraw(db, group.id);
+  return c.json(await groupDetail(db, group.id, c.get('user').id));
+});

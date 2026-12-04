@@ -378,6 +378,15 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
   const open = g.status === 'open';
   const [edit, setEdit] = useState(false);
   const [del, setDel] = useState(false);
+  const [undo, setUndo] = useState(false);
+  const goneCount = detail.members.filter((m) => m.gone).length;
+  const cancel = useAct(() => api<GroupDetail>(`/groups/${g.id}/draw/cancel`, { method: 'POST' }), {
+    invalidate: [['group', g.id], ['groups'], ['recipient', g.id]],
+    onSuccess: () => {
+      setUndo(false);
+      toast('Жеребьёвка отменена — группа снова открыта');
+    },
+  });
 
   const remind = useAct(() => api(`/groups/${g.id}/remind`, { method: 'POST' }), {
     onSuccess: () => toast('Напомнили всем 🔔'),
@@ -423,12 +432,40 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
         </section>
       )}
 
+      {g.status === 'drawn' && (
+        <section className={`card stack-sm ${goneCount ? 'card-alert' : ''}`}>
+          <h2>Провести жеребьёвку заново</h2>
+          {goneCount > 0 ? (
+            <p className="notice notice-warn">
+              {goneCount === 1 ? 'Один участник удалил аккаунт' : `${goneCount} участника удалили аккаунт`} — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.
+            </p>
+          ) : (
+            <p className="muted">Если кто-то ушёл или нужно добавить человека — отмените жеребьёвку. Группа снова откроется для вступления.</p>
+          )}
+          <button className="btn btn-ghost-paper btn-block" onClick={() => setUndo(true)}>
+            Отменить жеребьёвку
+          </button>
+        </section>
+      )}
+
       {open && (
         <button className="btn btn-link-danger" onClick={() => setDel(true)}>
           Удалить группу
         </button>
       )}
       <EditGroup detail={detail} open={edit} onClose={() => setEdit(false)} />
+      <ConfirmSheet
+        open={undo}
+        onClose={() => setUndo(false)}
+        title="Отменить жеребьёвку?"
+        confirmLabel="Отменить жеребьёвку"
+        danger
+        busy={cancel.isPending}
+        onConfirm={() => cancel.mutate()}
+      >
+        <p>Текущие пары, анонимные чаты и отметки «купил» и «получил» удалятся. Ушедшие участники уйдут из группы. Всем придёт уведомление, что будут новые пары.</p>
+        <p>Вы по-прежнему не узнаете, кто кому дарил.</p>
+      </ConfirmSheet>
       <ConfirmSheet
         open={del}
         onClose={() => setDel(false)}

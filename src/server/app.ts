@@ -58,12 +58,19 @@ export function createApp(deps: Deps) {
     }
     await shouldRun(deps.db, 'tick', 0, deps.now());
     const ran = await runAllJobs(deps);
-    // Раз в сутки возвращаем общие демо-аккаунты в исходное состояние (только в демо-режиме входа).
-    if (deps.env.AUTH_MODE === 'mock' && deps.env.DEMO_RESET && (await shouldRun(deps.db, 'demo-reset', 20 * 3600, deps.now()))) {
-      const n = await resetDemo(deps.db, (path, init) => Promise.resolve(app.fetch(new Request('http://internal' + path, init))));
-      ran.push(`demo-reset:${n}`);
-    }
     return c.json({ ran });
+  });
+
+  // Отдельный ночной cron: раз в сутки возвращает общие демо-аккаунты в исходное состояние (только в демо-режиме входа).
+  app.on(['GET', 'POST'], '/cron/demo', async (c) => {
+    const secret = deps.env.CRON_SECRET;
+    if (!secret || !safeEqual(c.req.header('authorization'), `Bearer ${secret}`)) {
+      return c.json({ error: { code: 'unauthorized', message: 'Нет доступа' } }, 401);
+    }
+    if (deps.env.AUTH_MODE !== 'mock' || !deps.env.DEMO_RESET) return c.json({ ran: [] });
+    if (!(await shouldRun(deps.db, 'demo-reset', 20 * 3600, deps.now()))) return c.json({ ran: [] });
+    const n = await resetDemo(deps.db, (path, init) => Promise.resolve(app.fetch(new Request('http://internal' + path, init))));
+    return c.json({ ran: [`demo-reset:${n}`] });
   });
 
   app.route('/', auth);

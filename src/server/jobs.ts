@@ -18,7 +18,11 @@ function hourIn(tz: string, now: Date) {
   }
 }
 
-/** Напоминания: за 3 дня, за 1 день, в день вручения — с 10:00 по tz группы. Пропущенные не шлём пачкой. */
+/**
+ * Напоминания: за 3 дня, за 1 день, в день вручения — не раньше 08:00 по tz группы (ночью не будим).
+ * Гарантированный запуск — Vercel Cron в 05:00 UTC (08:00–10:00 для UTC+3…UTC+5), остальное подхватывает «ленивый» запуск.
+ * Пропущенные не шлём пачкой; повтор в тот же день отсекает dedupeKey.
+ */
 export async function runReminders(db: DB, now: Date) {
   const active = await db.select().from(groups).where(eq(groups.status, 'drawn'));
   let count = 0;
@@ -26,7 +30,7 @@ export async function runReminders(db: DB, now: Date) {
     const today = todayIn(g.tz, now);
     const left = daysBetween(today, g.exchangeDate);
     const kind = left === 3 ? 'd3' : left === 1 ? 'd1' : left === 0 ? 'd0' : null;
-    if (!kind || hourIn(g.tz, now) < 10) continue;
+    if (!kind || hourIn(g.tz, now) < 8) continue;
     const members = await db
       .select({ userId: memberships.userId })
       .from(memberships)
