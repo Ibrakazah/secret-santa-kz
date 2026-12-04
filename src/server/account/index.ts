@@ -4,7 +4,7 @@
 // перестановка пар раскрыла бы цепочку (даритель узнал бы, кому дарил удалённый).
 import { and, asc, eq, ne } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
-import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks } from '../db/schema.js';
+import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks, deliveryPrefs } from '../db/schema.js';
 import { removeMember } from '../routes/groups.js';
 import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
@@ -12,6 +12,8 @@ import { onRecipientGone } from '../notify/events.js';
 
 export async function deleteAccount(db: DB, userId: string) {
   await db.transaction(async (tx) => {
+    // пункты выдачи — личные данные, призраку они не нужны ни в одной группе
+    await tx.delete(deliveryPrefs).where(eq(deliveryPrefs.userId, userId));
     const mine = await tx
       .select({ g: groups })
       .from(memberships)

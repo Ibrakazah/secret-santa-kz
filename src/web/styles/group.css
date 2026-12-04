@@ -190,3 +190,10 @@ a.pool-title { text-decoration: underline; text-underline-offset: 3px; }
 .pool-paid input { width: 20px; height: 20px; accent-color: var(--bg-pine-3); }
 .pool-amount { max-width: 140px; }
 .pool-suggest { display: flex; flex-direction: column; gap: 6px; }
+
+/* анонимная доставка (ADR-38) */
+.delivery-point, .delivery-parcel { padding: 12px; border-radius: var(--r-md, 14px); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--paper-edge); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.delivery-incoming { box-shadow: inset 0 0 0 2px var(--gold); }
+.delivery-place { margin: 0; overflow-wrap: anywhere; }
+.delivery-point .delivery-place, .delivery-parcel p { margin: 0; }
+.delivery-code { font-size: 1.4em; letter-spacing: .12em; font-variant-numeric: tabular-nums; user-select: all; }

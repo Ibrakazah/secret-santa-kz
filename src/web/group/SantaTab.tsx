@@ -7,6 +7,7 @@ import { Switch } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { ChatSection } from './ChatTab';
+import { SantaDelivery } from './Delivery';
 
 type SantaState = 'searching' | 'bought' | 'received';
 
@@ -79,6 +80,7 @@ export function SantaTab({ detail, jumpToChat = false }: { detail: GroupDetail; 
           hint={me.received ? 'Спасибо, что отметили!' : 'Нажмите, когда подарок окажется у вас в руках'}
         />
       </section>
+      <SantaDelivery groupId={group.id} status={group.status} />
       <ChatSection groupId={group.id} side="santa" jump={jumpToChat} />
     </div>
   );

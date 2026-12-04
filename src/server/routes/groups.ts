@@ -5,7 +5,7 @@ import {
   type GroupDetail, type GroupSummary, type InvitePreview, type InviteList,
 } from '../../shared/api.js';
 import type { DB, DBorTx } from '../db/index.js';
-import { groups, memberships, users, exclusions, wishlistItems, groupInvites } from '../db/schema.js';
+import { groups, memberships, users, exclusions, wishlistItems, groupInvites, deliveryPrefs } from '../db/schema.js';
 import { hasRecipient as hasRecipientFn } from '../pairs/store.js';
 import {
   body, requireAuth, loadMember, loadOrganizer, currentUser, notFound, conflict, forbidden, HttpError,
@@ -395,6 +395,7 @@ groupsRoutes.delete('/groups/:id/invites/:inviteId', requireAuth, async (c) => {
 export async function removeMember(tx: DBorTx, groupId: string, userId: string) {
   await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, groupId), eq(wishlistItems.userId, userId)));
   await tx.delete(exclusions).where(and(eq(exclusions.groupId, groupId), or(eq(exclusions.userA, userId), eq(exclusions.userB, userId))));
+  await tx.delete(deliveryPrefs).where(and(eq(deliveryPrefs.groupId, groupId), eq(deliveryPrefs.userId, userId)));
   await tx.delete(memberships).where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId)));
   // бот существует только внутри своей группы — вместе с участием удаляем и его самого
   await tx.delete(users).where(and(eq(users.id, userId), eq(users.isBot, true), eq(users.botGroupId, groupId)));

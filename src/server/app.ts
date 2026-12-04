@@ -12,6 +12,7 @@ import { catalogRoutes } from './routes/catalog.js';
 import { ideasRoutes } from './routes/ideas.js';
 import { pairsRoutes } from './pairs/routes.js';
 import { poolsRoutes } from './pairs/pools.js';
+import { deliveryRoutes } from './pairs/delivery.js';
 import { notifyRoutes } from './notify/routes.js';
 import { runAllJobs, shouldRun } from './jobs.js';
 import { resetDemo } from './demo.js';
@@ -114,6 +115,7 @@ export function createApp(deps: Deps) {
   app.route('/', botsRoutes);
   app.route('/', pairsRoutes);
   app.route('/', poolsRoutes);
+  app.route('/', deliveryRoutes);
   app.route('/', unfurlRoutes);
   app.route('/', relayRoutes);
   app.route('/', catalogRoutes);

@@ -36,7 +36,7 @@ async function dropStale(tx: DBorTx, groupId: string) {
         eq(notifications.groupId, groupId),
         or(
           // о прошлых парах и их чатах (чаты при отмене удаляются) — даже прочитанные: ссылки ведут в пустоту
-          inArray(notifications.kind, ['drawn', 'message', 'gone', 'pool']),
+          inArray(notifications.kind, ['drawn', 'message', 'gone', 'pool', 'parcel', 'parcel_got']),
           // «жеребьёвку отменили» — история; убираем только непрочитанные, чтобы не копились
           and(eq(notifications.kind, 'draw_cancelled'), isNull(notifications.readAt)),
         ),
@@ -197,6 +197,30 @@ export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, 
       dedupeKey: `pool:${g.id}:${userId}:${stamp}`,
     })),
   );
+}
+
+/** Санта отправил посылку — получателю, без имени отправителя. */
+export async function onParcelSent(tx: DBorTx, g: { id: string; name: string }, receiverId: string, edited: boolean) {
+  await push(tx, [{
+    userId: receiverId,
+    groupId: g.id,
+    kind: 'parcel',
+    title: edited ? 'Санта обновил данные посылки 📦' : 'Тайный Санта отправил вам подарок 📦',
+    body: `Группа «${g.name}»: где забрать и код — во вкладке «Мой Санта».`,
+    link: `/g/${g.id}/santa`,
+  }]);
+}
+
+/** Получатель забрал посылку — его Санте. */
+export async function onParcelReceived(tx: DBorTx, g: { id: string; name: string }, giverId: string) {
+  await push(tx, [{
+    userId: giverId,
+    groupId: g.id,
+    kind: 'parcel_got',
+    title: 'Подарок забрали 🎉',
+    body: `Ваш получатель в группе «${g.name}» забрал посылку.`,
+    link: `/g/${g.id}/give`,
+  }]);
 }
 
 export async function onRecipientGone(tx: DBorTx, g: { id: string; name: string }, giverId: string) {

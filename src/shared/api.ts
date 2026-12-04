@@ -252,6 +252,38 @@ export type Pool = z.infer<typeof Pool>;
 export const PoolList = z.object({ pools: z.array(Pool) });
 export type PoolList = z.infer<typeof PoolList>;
 
+// ---------- анонимная доставка (ADR-38) ----------
+export const DeliveryPrefInput = z.object({
+  city: z.string().trim().min(1, 'Укажите город').max(60),
+  point: z.string().trim().min(3, 'Укажите пункт выдачи или постамат').max(200),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export type DeliveryPrefInput = z.infer<typeof DeliveryPrefInput>;
+export const DeliveryPref = z.object({ city: z.string(), point: z.string(), note: z.string().nullable() });
+export type DeliveryPref = z.infer<typeof DeliveryPref>;
+export const ParcelInput = z.object({
+  place: z.string().trim().min(3, 'Где забрать посылку?').max(200),
+  code: z.string().trim().max(64).nullable().optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export type ParcelInput = z.infer<typeof ParcelInput>;
+export const Parcel = z.object({
+  place: z.string(),
+  code: z.string().nullable(),
+  note: z.string().nullable(),
+  sentAt: z.string(),
+  receivedAt: z.string().nullable(),
+});
+export type Parcel = z.infer<typeof Parcel>;
+/** Всё о доставке, что видно мне: мои пожелания, пункт моего получателя (если я Санта), моя посылка и посылка для меня. */
+export const DeliveryState = z.object({
+  mine: DeliveryPref.nullable(),
+  recipient: DeliveryPref.nullable(),
+  sent: Parcel.nullable(),
+  incoming: Parcel.nullable(),
+});
+export type DeliveryState = z.infer<typeof DeliveryState>;
+
 // ---------- исключения и жеребьёвка ----------
 export const ExclusionsBody = z.object({
   pairs: z.array(z.tuple([z.string().uuid(), z.string().uuid()])).max(500),

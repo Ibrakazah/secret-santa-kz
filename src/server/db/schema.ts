@@ -195,6 +195,32 @@ export const poolContributions = pgTable(
   (t) => [primaryKey({ columns: [t.poolId, t.userId] }), check('pool_amount_ck', sql`${t.amount} > 0`)],
 );
 
+// Анонимная доставка (ADR-38): куда получателю удобно забрать посылку — пункт выдачи или постамат, НЕ домашний адрес.
+// Видит только его Санта. Удаляется при раскрытии пар и вместе с участием в группе.
+export const deliveryPrefs = pgTable(
+  'delivery_prefs',
+  {
+    groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    city: text('city').notNull(),
+    point: text('point').notNull(),
+    note: text('note'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] })],
+);
+
+// Посылка Санты: где лежит и код получения. Получатель видит её без имени отправителя; после «забрал(а)» код стирается.
+export const parcels = pgTable('parcels', {
+  assignmentId: uuid('assignment_id').primaryKey().references(() => assignments.id, { onDelete: 'cascade' }),
+  groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  place: text('place').notNull(),
+  code: text('code'),
+  note: text('note'),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  receivedAt: timestamp('received_at', { withTimezone: true }),
+});
+
 export const thanks = pgTable(
   'thanks',
   {

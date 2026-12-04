@@ -3,7 +3,7 @@
 // в той же транзакции создаются уведомления. Запускается лениво (запросы к группе) и из cron.
 import { and, eq } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
-import { groups, memberships } from '../db/schema.js';
+import { deliveryPrefs, groups, memberships } from '../db/schema.js';
 import { onRevealed } from '../notify/events.js';
 import { effectiveRevealAt, secondsUntil } from '../../shared/time.js';
 import type { RevealStatus } from '../../shared/api.js';
@@ -18,6 +18,8 @@ export async function revealNow(db: DB, groupId: string, now: Date): Promise<boo
       .where(and(eq(groups.id, groupId), eq(groups.status, 'drawn')))
       .returning();
     if (!rows.length) return false;
+    // Пункты выдачи больше не нужны: подарки вручены, пары открыты (ADR-38). Посылки с кодами остаются до «забрал(а)».
+    await tx.delete(deliveryPrefs).where(eq(deliveryPrefs.groupId, groupId));
     const members = await tx
       .select({ userId: memberships.userId })
       .from(memberships)
