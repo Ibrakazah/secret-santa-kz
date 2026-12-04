@@ -188,6 +188,8 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
   const [leave, setLeave] = useState(false);
   const [find, setFind] = useState('');
   const alive = members.filter((m) => !m.gone).length;
+  // «Пробная группа» (я и боты): импорт списка для офиса там только мешает. Пустая настоящая группа (ботов нет) блок сохраняет.
+  const trial = members.some((m) => m.isBot) && members.every((m) => m.isBot || m.userId === myself?.id);
 
   const kick = useAct((userId: string) => api(`/groups/${group.id}/members/${userId}`, { method: 'DELETE' }), {
     invalidate: [['group', group.id], ['exclusions', group.id], ['groups']],
@@ -232,7 +234,7 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
         </section>
       )}
       {open && <InviteBlock code={group.inviteCode} name={group.name} groupId={group.id} canReset={me.isOrganizer} />}
-      {me.isOrganizer && !myself?.isDemo && <InviteList groupId={group.id} groupName={group.name} open={open} />}
+      {me.isOrganizer && !myself?.isDemo && !trial && <InviteList groupId={group.id} groupName={group.name} open={open} />}
       <section className="card">
         <h2>Участники · {members.length}</h2>
         {members.length > 12 && (
