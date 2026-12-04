@@ -166,3 +166,20 @@ describe('парсер маркетплейсов', () => {
     });
   });
 });
+
+describe('DNS-rebinding: проверка адреса при соединении', () => {
+  it('отказывает, если имя указывает на внутренний адрес', async () => {
+    const { pinnedLookup } = await import('../src/server/routes/unfurl');
+    const err = await new Promise<any>((res) => pinnedLookup('localhost', {}, (e: any) => res(e)));
+    expect(err).toBeInstanceOf(Error);
+  });
+  it('внутренний адрес не берётся и в режиме all', async () => {
+    const { pinnedLookup } = await import('../src/server/routes/unfurl');
+    const err = await new Promise<any>((res) => pinnedLookup('localhost', { all: true }, (e: any) => res(e)));
+    expect(err).toBeInstanceOf(Error);
+  });
+  it('живая страница читается через закреплённый адрес', async () => {
+    const { safeFetchHtml } = await import('../src/server/routes/unfurl');
+    expect(await safeFetchHtml('https://example.com/')).toContain('Example Domain');
+  });
+});

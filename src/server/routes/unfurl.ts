@@ -3,6 +3,8 @@
 import { Hono } from 'hono';
 import { lookup } from 'node:dns/promises';
 import { isIP, BlockList } from 'node:net';
+import http, { type IncomingMessage } from 'node:http';
+import https from 'node:https';
 import { UnfurlInput, type UnfurlResult } from '../../shared/api.js';
 import { body, requireAuth, rateLimit, HttpError, type AppEnv } from '../http.js';
 import { storeOf } from '../../shared/stores.js';
@@ -63,7 +65,32 @@ async function assertPublic(url: URL) {
   if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private');
 }
 
-/** Безопасный GET: только публичные адреса (проверка на каждом редиректе, ≤ 3), таймаут 5 с, лимит размера. */
+// Адрес проверяется в момент соединения (а не отдельным DNS-запросом заранее): иначе сервер имён мог бы
+// ответить публичным адресом при проверке и внутренним при подключении (DNS-rebinding).
+export function pinnedLookup(hostname: string, options: any, cb: any) {
+  lookup(hostname, { all: true })
+    .then((addrs) => {
+      if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private');
+      if (options?.all) cb(null, addrs);
+      else cb(null, addrs[0].address, addrs[0].family);
+    })
+    .catch((e) => cb(e));
+}
+
+function request(url: URL, accept: string, signal: AbortSignal): Promise<IncomingMessage> {
+  const mod = url.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = mod.request(
+      url,
+      { method: 'GET', lookup: pinnedLookup as any, signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: accept } },
+      resolve,
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/** Безопасный GET: только публичные адреса (проверка при соединении и на каждом редиректе, ≤ 3), таймаут 5 с, лимит размера. */
 export async function safeFetch(raw: string, opts: { accept: string; maxBytes: number; truncate?: boolean }) {
   let url = new URL(raw);
   for (let hop = 0; hop <= 3; hop++) {
@@ -71,34 +98,31 @@ export async function safeFetch(raw: string, opts: { accept: string; maxBytes: n
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const res = await fetch(url, {
-        redirect: 'manual',
-        signal: ctrl.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: opts.accept },
-      });
-      if (res.status >= 300 && res.status < 400) {
-        const loc = res.headers.get('location');
-        await res.body?.cancel().catch(() => {});
+      const res = await request(url, opts.accept, ctrl.signal);
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        const loc = res.headers.location;
+        res.destroy();
         if (!loc) throw new Error('redirect');
         url = new URL(loc, url);
         continue;
       }
-      if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
-      const reader = res.body.getReader();
-      const chunks: Uint8Array[] = [];
+      if (status < 200 || status >= 300) {
+        res.destroy();
+        throw new Error(`status ${status}`);
+      }
+      const chunks: Buffer[] = [];
       let size = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        chunks.push(value);
+      for await (const chunk of res as AsyncIterable<Buffer>) {
+        size += chunk.length;
+        chunks.push(chunk);
         if (size > opts.maxBytes) {
-          await reader.cancel();
+          res.destroy();
           if (!opts.truncate) throw new Error('too big');
           break;
         }
       }
-      return { body: Buffer.concat(chunks), contentType: res.headers.get('content-type') ?? '' };
+      return { body: Buffer.concat(chunks), contentType: String(res.headers['content-type'] ?? '') };
     } finally {
       clearTimeout(timer);
     }
