@@ -19,6 +19,7 @@ import type { SuggestResult, Wishlist } from '../../shared/api';
 import { RecipientTags } from '../components/GiftQuestions';
 import { GiftUnwrap } from '../components/GiftUnwrap';
 import { ChatSection } from './ChatTab';
+import { PoolsSection } from './Pools';
 
 /** Подборка под интересы получателя: ответы его опросника, угаданные по тексту категории и реальные товары из каталога. Без ИИ, имя получателя никуда не уходит. */
 function CatalogPicks({ groupId, wishlist, budget, currency }: { groupId: string; wishlist: Wishlist; budget: number; currency: string }) {
@@ -203,6 +204,8 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
           </>
         )}
       </section>
+
+      <PoolsSection groupId={group.id} status={group.status} budget={group.budget} wishlist={r.gone ? [] : r.wishlist.items} canLead={!r.gone} />
 
       {!r.gone && (
         <>

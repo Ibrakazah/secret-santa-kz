@@ -36,7 +36,7 @@ async function dropStale(tx: DBorTx, groupId: string) {
         eq(notifications.groupId, groupId),
         or(
           // о прошлых парах и их чатах (чаты при отмене удаляются) — даже прочитанные: ссылки ведут в пустоту
-          inArray(notifications.kind, ['drawn', 'message', 'gone']),
+          inArray(notifications.kind, ['drawn', 'message', 'gone', 'pool']),
           // «жеребьёвку отменили» — история; убираем только непрочитанные, чтобы не копились
           and(eq(notifications.kind, 'draw_cancelled'), isNull(notifications.readAt)),
         ),
@@ -178,6 +178,23 @@ export async function onDrawCancelled(tx: DBorTx, g: { id: string; name: string 
       body: `Организатор группы «${g.name}» отменил жеребьёвку. Скоро будут новые пары — прежние больше не действуют.`,
       link: `/g/${g.id}`,
       dedupeKey: `undraw:${g.id}:${userId}:${stamp}`,
+    })),
+  );
+}
+
+/** Открыт сбор-складчина. Кто ведёт — не пишем: это Санта получателя. */
+export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, receiverName: string, memberIds: string[]) {
+  const stamp = Date.now();
+  await push(
+    tx,
+    memberIds.map((userId) => ({
+      userId,
+      groupId: g.id,
+      kind: 'pool',
+      title: 'Складчина на подарок 🎁',
+      body: `В группе «${g.name}» собирают на подарок для ${receiverName}. Можно скинуться — получатель не узнает до раскрытия.`,
+      link: `/g/${g.id}/give`,
+      dedupeKey: `pool:${g.id}:${userId}:${stamp}`,
     })),
   );
 }

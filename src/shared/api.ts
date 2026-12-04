@@ -218,6 +218,40 @@ export type InviteList = z.infer<typeof InviteList>;
 /** Больше строк в одной группе не импортируем: жеребьёвка и экраны рассчитаны на сотни, не тысячи. */
 export const INVITES_MAX = 500;
 
+// ---------- складчина (ADR-37) ----------
+export const PoolInput = z.object({
+  title: z.string().trim().min(1, 'Что дарим?').max(120),
+  url: httpUrl.nullable().optional(),
+  target: z.number().int().min(1, 'Укажите сумму').max(100_000_000),
+});
+export type PoolInput = z.infer<typeof PoolInput>;
+export const PledgeInput = z.object({ amount: z.number().int().min(0).max(100_000_000) });
+export const PoolPaidInput = z.object({ userId: z.string().uuid(), paid: z.boolean() });
+export const PoolStatusInput = z.object({ status: z.enum(['collecting', 'bought']) });
+export const Pool = z.object({
+  id: z.string(),
+  /** для кого собираем — получатель известен всем, кроме него самого (ему сбор не показываем до раскрытия) */
+  receiver: z.object({ name: z.string(), avatar }),
+  title: z.string(),
+  url: z.string().nullable(),
+  target: z.number(),
+  pledged: z.number(),
+  paid: z.number(),
+  contributors: z.number(),
+  status: z.enum(['collecting', 'bought']),
+  /** я Санта этого получателя и веду сбор */
+  mine: z.boolean(),
+  /** сбор для меня (виден только после раскрытия) */
+  forMe: z.boolean(),
+  myAmount: z.number(),
+  myPaid: z.boolean(),
+  /** только ведущему сбор (Санте): кто сколько обещал и отдал. Остальным — null, имена скинувшихся не раскрываем */
+  people: z.array(z.object({ userId: z.string(), name: z.string(), amount: z.number(), paid: z.boolean() })).nullable(),
+});
+export type Pool = z.infer<typeof Pool>;
+export const PoolList = z.object({ pools: z.array(Pool) });
+export type PoolList = z.infer<typeof PoolList>;
+
 // ---------- исключения и жеребьёвка ----------
 export const ExclusionsBody = z.object({
   pairs: z.array(z.tuple([z.string().uuid(), z.string().uuid()])).max(500),

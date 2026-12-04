@@ -163,6 +163,38 @@ export const messages = pgTable(
 /** Верхняя граница фото благодарности в байтах; та же цифра — в CHECK таблицы и в проверке маршрута. */
 export const THANKS_PHOTO_MAX = 300 * 1024;
 
+/**
+ * Складчина (бонус ТЗ, ADR-37): Санта получателя открывает сбор на крупный подарок, остальные (кроме получателя) скидываются.
+ * Привязана к паре: Санту отдельно не храним и наружу не отдаём; отмена жеребьёвки удаляет сбор каскадом.
+ * Денег приложение не принимает — только учёт обещанных сумм и отметки «деньги получены», «подарок куплен».
+ */
+export const pools = pgTable(
+  'pools',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+    assignmentId: uuid('assignment_id').notNull().unique().references(() => assignments.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    url: text('url'),
+    target: integer('target').notNull(),
+    status: text('status').notNull().default('collecting'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('pools_group_idx').on(t.groupId), check('pools_status_ck', sql`${t.status} in ('collecting', 'bought')`)],
+);
+
+export const poolContributions = pgTable(
+  'pool_contributions',
+  {
+    poolId: uuid('pool_id').notNull().references(() => pools.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    paid: boolean('paid').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.poolId, t.userId] }), check('pool_amount_ck', sql`${t.amount} > 0`)],
+);
+
 export const thanks = pgTable(
   'thanks',
   {
