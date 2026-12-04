@@ -69,3 +69,13 @@ export function convert(amount: number, from: string | null | undefined, to: str
   const step = v >= 10000 ? 100 : v >= 1000 ? 10 : 1;
   return Math.round(v / step) * step;
 }
+
+/** Ссылки поиска товара по названию — Санте, чтобы сравнить цены в нескольких магазинах. */
+export function searchLinks(query: string): { store: Store; url: string }[] {
+  const q = encodeURIComponent(query.replace(/[«»"]/g, '').trim().slice(0, 80));
+  return [
+    { store: storeById('kaspi'), url: `https://kaspi.kz/shop/search/?text=${q}` },
+    { store: { ...storeById('wildberries'), currency: 'KZT' }, url: `https://global.wildberries.kz/catalog/0/search.aspx?search=${q}` },
+    { store: { ...storeById('ozon'), currency: 'KZT' }, url: `https://www.ozon.kz/search/?text=${q}` },
+  ];
+}

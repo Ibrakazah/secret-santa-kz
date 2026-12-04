@@ -117,8 +117,8 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
               </div>
               {m.isOrganizer && <span className="chip chip-gold">Организатор</span>}
               {open && me.isOrganizer && !m.isOrganizer && (
-                <button className="icon-btn dark" aria-label={`Убрать ${m.name} из группы`} onClick={() => setTarget(m)}>
-                  <Icon name="x" size={18} />
+                <button className="btn btn-link remove-member" aria-label={`Убрать ${m.name} из группы`} onClick={() => setTarget(m)}>
+                  Убрать
                 </button>
               )}
             </li>

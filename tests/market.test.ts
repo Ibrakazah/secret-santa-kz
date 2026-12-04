@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { storeOf, convert } from '../src/shared/stores';
 import { parseProduct, cleanTitle, unfurlProduct, titleFromUrl } from '../src/server/routes/unfurl';
-import { wbArticle, wbBase, _resetWbCache } from '../src/server/market/wildberries';
+import { wbArticle, wbBase, guessBasket, _resetWbCache } from '../src/server/market/wildberries';
 import { setup, makeGroup } from './helpers';
 
 describe('парсер маркетплейсов', () => {
@@ -38,6 +38,8 @@ describe('парсер маркетплейсов', () => {
   it('Wildberries: артикул из ссылки, поиск корзины CDN, бренд, фото и цена из истории', async () => {
     expect(wbArticle('https://www.wildberries.ru/catalog/211695539/detail.aspx?size=1')).toBe(211695539);
     expect(wbArticle('https://www.wildberries.ru/brands/pusy')).toBeNull();
+    expect(guessBasket(1692)).toBe(12);
+    expect(guessBasket(2116)).toBe(14);
     const nm = 211695539;
     const base = wbBase(14, nm);
     const calls: string[] = [];
@@ -49,6 +51,8 @@ describe('парсер маркетплейсов', () => {
     };
     const url = `https://www.wildberries.ru/catalog/${nm}/detail.aspx`;
     const r = await unfurlProduct(url, get);
+    // корзина угадана по таблице томов — перебора всех 40 не было
+    expect(calls.filter((u) => u.endsWith('card.json')).length).toBeLessThanOrEqual(5);
     expect(r).toMatchObject({ title: 'PUSY — Гель для бровей', price: 623, currency: 'RUB', store: 'wildberries', source: 'api', partial: false, imageUrl: `${base}/images/c516x688/1.webp` });
     expect(r.priceNote).toMatch(/истории цен WB/);
     // вторая ссылка из того же тома идёт сразу в найденную корзину, без перебора

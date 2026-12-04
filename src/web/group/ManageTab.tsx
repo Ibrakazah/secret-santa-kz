@@ -355,13 +355,13 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
         </label>
         <label className="field">
           <span>Дата вручения</span>
-          <input className="input" type="date" value={exchangeDate} onChange={(e) => setExchangeDate(e.target.value)} />
+          <input className="input" lang="ru" type="date" value={exchangeDate} onChange={(e) => setExchangeDate(e.target.value)} />
         </label>
         {!drawn && (
           <>
             <label className="field">
               <span>Дата и время жеребьёвки</span>
-              <input className="input" type="datetime-local" value={drawAt} onChange={(e) => setDrawAt(e.target.value)} />
+              <input className="input" lang="ru" type="datetime-local" value={drawAt} onChange={(e) => setDrawAt(e.target.value)} />
             </label>
             <Switch checked={autoDraw} onChange={setAutoDraw} label="Автожеребьёвка" hint="Пройдёт сама в назначенное время" />
           </>

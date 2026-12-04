@@ -98,11 +98,11 @@ export function NewGroupPage() {
 
         <label className="field">
           <span>Дата и время жеребьёвки</span>
-          <input className="input" type="datetime-local" value={drawAt} onChange={(e) => setDrawAt(e.target.value)} required />
+          <input className="input" lang="ru" type="datetime-local" value={drawAt} onChange={(e) => setDrawAt(e.target.value)} required />
         </label>
         <label className="field">
           <span>Дата вручения подарков</span>
-          <input className="input" type="date" value={exchangeDate} onChange={(e) => setExchangeDate(e.target.value)} required />
+          <input className="input" lang="ru" type="date" value={exchangeDate} onChange={(e) => setExchangeDate(e.target.value)} required />
         </label>
 
         <Switch

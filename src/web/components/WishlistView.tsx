@@ -1,6 +1,6 @@
 import type { Wishlist, WishItem } from '../../shared/api';
 import { money } from '../lib/format';
-import { convert, storeOf, type Store } from '../../shared/stores';
+import { convert, searchLinks, storeOf, type Store } from '../../shared/stores';
 import { Empty } from './Ui';
 import { IlluWishlist } from './Illustrations';
 
@@ -53,7 +53,7 @@ export function PriceChip({ price, currency, groupCurrency }: { price: number; c
   );
 }
 
-export function ItemBody({ item, groupCurrency }: { item: WishItem; groupCurrency?: string }) {
+export function ItemBody({ item, groupCurrency, search }: { item: WishItem; groupCurrency?: string; search?: boolean }) {
   const store = storeOf(item.url);
   return (
     <div className="item-body">
@@ -70,6 +70,18 @@ export function ItemBody({ item, groupCurrency }: { item: WishItem; groupCurrenc
             </a>
           ))}
       </div>
+      {search && (
+        <div className="item-search">
+          <small>Найти:</small>
+          {searchLinks(item.title)
+            .filter((l) => l.store.id !== storeOf(item.url)?.id)
+            .map((l) => (
+              <a key={l.store.id} className="store-badge ghost" style={{ ['--store' as string]: l.store.color }} href={l.url} target="_blank" rel="noopener noreferrer nofollow">
+                {l.store.name}
+              </a>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -90,7 +102,7 @@ export function WishlistView({ wishlist, groupCurrency }: { wishlist: Wishlist; 
           {wishlist.items.map((it) => (
             <li key={it.id} className="item">
               <Thumb url={it.imageUrl} />
-              <ItemBody item={it} groupCurrency={groupCurrency} />
+              <ItemBody item={it} groupCurrency={groupCurrency} search />
             </li>
           ))}
         </ul>

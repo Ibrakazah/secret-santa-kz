@@ -17,6 +17,13 @@ export function wbArticle(raw: string): number | null {
 }
 
 const MAX_BASKET = 40;
+// Верхние границы томов (vol = nm / 1e5) для корзин 1, 2, 3… — публично известная раскладка WB.
+// Она устаревает, поэтому это только первая догадка: дальше соседи и полный перебор.
+const VOL_EDGES = [143, 287, 431, 719, 1007, 1061, 1115, 1169, 1313, 1601, 1655, 1919, 2045, 2189, 2405, 2621, 2837, 3053, 3269, 3485, 3701, 3917, 4133, 4349, 4565];
+export function guessBasket(vol: number): number {
+  const i = VOL_EDGES.findIndex((edge) => vol <= edge);
+  return i === -1 ? VOL_EDGES.length + 1 + Math.floor((vol - VOL_EDGES[VOL_EDGES.length - 1]) / 216) : i + 1;
+}
 const basketCache = new Map<number, number>(); // vol → номер корзины
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -38,7 +45,16 @@ async function findBasket(nm: number, get: Fetch): Promise<{ basket: number; car
       basketCache.delete(vol);
     }
   }
-  const found = await Promise.any(Array.from({ length: MAX_BASKET }, (_, i) => tryOne(i + 1)));
+  // сначала догадка и соседи (обычно 1 запрос), потом все корзины разом
+  const g = guessBasket(vol);
+  const near = [g, g + 1, g - 1, g + 2, g - 2].filter((b) => b >= 1 && b <= MAX_BASKET);
+  const all = Array.from({ length: MAX_BASKET }, (_, i) => i + 1).filter((b) => !near.includes(b));
+  let found: { basket: number; card: any };
+  try {
+    found = await Promise.any(near.map(tryOne));
+  } catch {
+    found = await Promise.any(all.map(tryOne));
+  }
   basketCache.set(vol, found.basket);
   return found;
 }
