@@ -6,6 +6,7 @@ import { runDueAutoDraws } from './draw/service.js';
 import { runDueReveals } from './pairs/reveal.js';
 import { onReminder, flushOutbox } from './notify/events.js';
 import { todayIn, type Deps } from './http.js';
+import { purgeOrphanGroups } from './account/orphans.js';
 
 function daysBetween(fromIso: string, toIso: string) {
   return Math.round((Date.parse(toIso + 'T00:00:00Z') - Date.parse(fromIso + 'T00:00:00Z')) / 86400_000);
@@ -51,6 +52,8 @@ export async function runAllJobs(deps: Deps) {
   if (reveals) ran.push(`reveal:${reveals}`);
   const r = await runReminders(deps.db, now);
   if (r) ran.push(`reminders:${r}`);
+  const orphans = await purgeOrphanGroups(deps.db);
+  if (orphans) ran.push(`orphans:${orphans}`);
   const sent = await flushOutbox(deps.db, deps.telegram ? (id, t, l) => deps.telegram!.send(id, t, l) : null, deps.env.PUBLIC_URL);
   if (sent) ran.push(`telegram:${sent}`);
   return ran;

@@ -121,3 +121,16 @@ describe('доставка и складчина: краевые состоян�
     expect((await c[X].get(`/groups/${gid}/pools`)).json.pools).toEqual([]);
   });
 });
+
+describe('группа без живых людей', () => {
+  it('после жеребьёвки все удалили аккаунты — группа удаляется вместе с ботами', async () => {
+    const env = await setup();
+    const g = await makeGroup(env.app, NAMES.slice(0, 3));
+    expect((await g.clients[0].post(`/groups/${g.group.id}/draw`)).status).toBe(200);
+    for (const c of g.clients.slice(0, 2)) expect((await c.del('/me')).status).toBeLessThan(300);
+    const { groups } = await import('../src/server/db/schema');
+    expect(await env.db.select().from(groups).where(eq(groups.id, g.group.id))).toHaveLength(1);
+    expect((await g.clients[2].del('/me')).status).toBeLessThan(300);
+    expect(await env.db.select().from(groups).where(eq(groups.id, g.group.id))).toHaveLength(0);
+  });
+});

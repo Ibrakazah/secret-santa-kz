@@ -9,6 +9,7 @@ import { removeMember } from '../routes/groups.js';
 import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
 import { onRecipientGone } from '../notify/events.js';
+import { purgeOrphanGroups } from './orphans.js';
 
 export async function deleteAccount(db: DB, userId: string) {
   await db.transaction(async (tx) => {
@@ -80,5 +81,7 @@ export async function deleteAccount(db: DB, userId: string) {
       .update(users)
       .set({ name: 'Удалённый пользователь', email: null, passwordHash: null, tgChatId: null, isDemo: false, deletedAt: new Date() })
       .where(eq(users.id, userId));
+    // был последним живым человеком в группе после жеребьёвки — группа больше никому не нужна
+    await purgeOrphanGroups(tx);
   });
 }
