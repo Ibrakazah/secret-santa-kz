@@ -11,7 +11,7 @@ export type DrawInput = {
 };
 
 export type DrawResult =
-  | { ok: true; pairs: { giver: string; receiver: string }[]; warning?: 'small_group' }
+  | { ok: true; pairs: { giver: string; receiver: string }[]; warning?: 'small_group' | 'organizer_hint' }
   | { ok: false; reason: 'too_few' | 'impossible' | 'too_constrained'; blockers: string[] };
 
 /**
@@ -111,21 +111,24 @@ function forceEdge(adj: number[][], matchR: number[], u: number, r: number): num
 }
 
 /**
- * Узнаёт ли организатор хоть одну чужую пару по своим исключениям и своему получателю: для какого-то его варианта
- * у другого дарителя остаётся ровно один получатель. Возвращает индексы таких «прозрачных» дарителей или [].
- * Раньше отклоняли только случай «видны ВСЕ пары» — QA показал частичную утечку (круг из исключений: по своему
- * получателю организатор выводил 2 из 3 чужих пар).
+ * Что организатор может вывести по своим исключениям и своему получателю. all — для какого-то его варианта
+ * однозначны ВСЕ чужие пары (это отказ: исключения подобраны так, что организатор знает всё); some — дарители,
+ * чья пара однозначна хотя бы при одном его варианте (это предупреждение: в маленьких группах с «парами»
+ * так бывает по самой математике, например 4 человека и одна пара-исключение; отказ там ломал бы обычный сценарий).
  */
-function organizerSees(adj: number[][], matchR: number[], o: number): number[] {
-  const seen = new Set<number>();
+function organizerSees(adj: number[][], matchR: number[], o: number): { all: number[]; some: number[] } {
+  const n = adj.length;
+  const some = new Set<number>();
+  let all: number[] = [];
   for (const r of adj[o]) {
     const forced = forceEdge(adj, matchR, o, r);
     if (!forced) continue;
     const fixedAdj = adj.map((rs, i) => (i === o ? [r] : rs));
     const ch = choicesPerGiver(fixedAdj, forced);
-    ch.forEach((c, i) => i !== o && c <= 1 && seen.add(i));
+    ch.forEach((c, i) => i !== o && c <= 1 && some.add(i));
+    if (!all.length && ch.every((c, i) => i === o || c <= 1)) all = Array.from({ length: n }, (_, i) => i).filter((i) => i !== o);
   }
-  return [...seen];
+  return { all, some: [...some] };
 }
 
 function shuffle<T>(arr: T[], rng: () => number): T[] {
@@ -184,6 +187,7 @@ export function draw({ participants, exclusions, rng, organizer }: DrawInput): D
     }
   }
 
+  let hint = false;
   // Хватает ли свободы выбора: иначе исключения фактически назначают пары, и организатор знает их заранее.
   if (n > 3) {
     const need = minChoices(n);
@@ -193,12 +197,14 @@ export function draw({ participants, exclusions, rng, organizer }: DrawInput): D
     const o = organizer === undefined ? undefined : idx.get(organizer);
     if (o !== undefined) {
       const seen = organizerSees(adj, matchR, o);
-      if (seen.length) return { ok: false, reason: 'too_constrained', blockers: seen.map((i) => people[i]) };
+      if (seen.all.length) return { ok: false, reason: 'too_constrained', blockers: seen.all.map((i) => people[i]) };
+      if (seen.some.length) hint = true;
     }
   }
 
   const pairs = matchR.map((g, r) => ({ giver: people[g], receiver: people[r] }));
-  return n === 3 ? { ok: true, pairs, warning: 'small_group' } : { ok: true, pairs };
+  if (n === 3) return { ok: true, pairs, warning: 'small_group' };
+  return hint ? { ok: true, pairs, warning: 'organizer_hint' } : { ok: true, pairs };
 }
 
 /** Проверка корректности результата — используется в тестах и как защита перед записью в БД. */

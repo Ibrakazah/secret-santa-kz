@@ -25,14 +25,8 @@ describe('полный цикл «Тайного Санты»', () => {
     expect((await alia.put(`/groups/${group.id}/exclusions`, { pairs: [[users[1].id, users[2].id]] })).status).toBe(200);
     expect((await bek.put(`/groups/${group.id}/exclusions`, { pairs: [] })).status).toBe(403);
 
-    // в группе из 4 такое исключение выдаёт организатору чужую пару (по своему получателю он вычисляет,
-    // кому дарит Ерлан) — жеребьёвку отклоняем; соблюдение исключений покрыто перебором в draw.test.ts
-    const tight = (await alia.post(`/groups/${group.id}/draw/check`)).json;
-    expect(tight.ok).toBe(false);
-    expect((await alia.put(`/groups/${group.id}/exclusions`, { pairs: [] })).status).toBe(200);
-
-    // проверка и жеребьёвка
-    expect((await alia.post(`/groups/${group.id}/draw/check`)).json).toEqual({ ok: true });
+    // в группе из 4 такое исключение даёт организатору подсказку о чужой паре — жеребьёвка возможна, но с предупреждением
+    expect((await alia.post(`/groups/${group.id}/draw/check`)).json).toEqual({ ok: true, warning: 'organizer_hint' });
     expect((await bek.post(`/groups/${group.id}/draw`)).status).toBe(403);
     const d = await alia.post(`/groups/${group.id}/draw`);
     expect(d.status).toBe(200);
@@ -50,6 +44,8 @@ describe('полный цикл «Тайного Санты»', () => {
     }
     expect(new Set(recipients.values()).size).toBe(4);
     for (const [g, r] of recipients) expect(g).not.toBe(r);
+    expect(recipients.get('Бекзат')).not.toBe('Дана');
+    expect(recipients.get('Дана')).not.toBe('Бекзат');
 
     // вступить после жеребьёвки нельзя
     const late = new Client(app, 'Опоздавший');

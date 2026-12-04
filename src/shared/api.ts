@@ -199,7 +199,7 @@ export const ExclusionsBody = z.object({
 export type ExclusionsBody = z.infer<typeof ExclusionsBody>;
 
 export const DrawCheck = z.union([
-  z.object({ ok: z.literal(true), warning: z.literal('small_group').optional() }),
+  z.object({ ok: z.literal(true), warning: z.enum(['small_group', 'organizer_hint']).optional() }),
   z.object({
     ok: z.literal(false),
     reason: z.enum(['too_few', 'impossible']),

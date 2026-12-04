@@ -360,6 +360,11 @@ function DrawBlock({ detail }: { detail: GroupDetail }) {
           <strong>Жеребьёвка возможна, но…</strong> в группе из 3 пары легко вычислить, лучше 4+.
         </p>
       )}
+      {res?.ok && res.warning === 'organizer_hint' && (
+        <p className="notice notice-warn">
+          <strong>Жеребьёвка возможна, но…</strong> с такими исключениями и таким числом людей вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.
+        </p>
+      )}
       {res && !res.ok && (
         <div className="notice notice-no" role="alert">
           {res.reason === 'too_few' ? (
