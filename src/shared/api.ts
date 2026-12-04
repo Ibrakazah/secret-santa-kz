@@ -82,7 +82,9 @@ export const ResetConfirmInput = z.object({ email, code: z.string().trim().regex
 export const AuthConfig = z.object({ mock: z.boolean(), password: z.boolean() });
 export type AuthConfig = z.infer<typeof AuthConfig>;
 
-export const PatchMeInput =z.object({ name: name.optional(), avatar: avatar.optional() });
+export const Lang = z.enum(['ru', 'kk', 'en']);
+export type Lang = z.infer<typeof Lang>;
+export const PatchMeInput = z.object({ name: name.optional(), avatar: avatar.optional(), lang: Lang.optional() });
 
 // ---------- группы ----------
 export const GroupStatus = z.enum(['open', 'drawn', 'revealed']);

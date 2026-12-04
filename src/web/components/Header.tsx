@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { LangSwitch } from '../i18n/LangSwitch';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { NotificationDTO } from '../../shared/api';
@@ -302,6 +303,7 @@ export function Header() {
           <span className="brand-name">Тайный Санта</span>
         </Link>
         <div className="topbar-right">
+          <LangSwitch signedIn={!!me} />
           {me && (
             <>
               {me.isCurator && (

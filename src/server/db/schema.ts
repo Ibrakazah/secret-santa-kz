@@ -27,6 +27,8 @@ export const users = pgTable(
     /** Группа, в которой создан бот; управлять им может только организатор этой группы. Без FK: строки ботов чистим явно. */
     botGroupId: uuid('bot_group_id'),
     tgChatId: bigint('tg_chat_id', { mode: 'number' }),
+    /** Язык интерфейса (ru/kk/en): на нём приходят уведомления и сообщения бота. */
+    lang: text('lang').notNull().default('ru'),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
