@@ -529,3 +529,6 @@ a.store-badge:focus-visible { outline: 3px solid var(--gold); outline-offset: 2p
 .notif:not(.unread) { opacity: .78; }
 .item-meta a.store-badge { color: #fff; font-size: .76rem; }
 .chip-approx { margin-left: .35em; }
+@media (min-width: 1024px) { .page, .topbar-in { max-width: 720px; } }
+.skeleton-card { display: grid; gap: 12px; min-height: 96px; }
+.skeleton-card .shimmer-line:first-child { height: 18px; width: 60%; }

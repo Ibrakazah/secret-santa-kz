@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGroups, useMe } from '../lib/hooks';
 import { budgetText, dateRu, plural } from '../lib/format';
-import { Empty, ErrorBox, Spinner } from '../components/Ui';
+import { Empty, ErrorBox } from '../components/Ui';
 import { IlluHouse } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { StatusChip } from '../components/StatusChip';
@@ -34,7 +34,16 @@ export function HomePage() {
               <Icon name="plus" size={18} /> Создать
             </Link>
           </div>
-          {groups.isPending && <Spinner />}
+          {groups.isPending && (
+        <div className="stack-sm" aria-busy="true" aria-label="Загружаем группы">
+          {[0, 1].map((i) => (
+            <div key={i} className="card group-card skeleton-card">
+              <span className="shimmer-line" />
+              <span className="shimmer-line short" />
+            </div>
+          ))}
+        </div>
+      )}
           {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}
           {groups.data && groups.data.length === 0 && (
             <div className="card">
@@ -138,7 +147,16 @@ export function HomePage() {
             <span className="ideas-banner-arrow" aria-hidden="true">→</span>
           </Link>
           <h2 className="section-title">Мои группы</h2>
-          {groups.isPending && <Spinner />}
+          {groups.isPending && (
+        <div className="stack-sm" aria-busy="true" aria-label="Загружаем группы">
+          {[0, 1].map((i) => (
+            <div key={i} className="card group-card skeleton-card">
+              <span className="shimmer-line" />
+              <span className="shimmer-line short" />
+            </div>
+          ))}
+        </div>
+      )}
           {groups.isError && <ErrorBox error={groups.error} onRetry={() => groups.refetch()} />}
           {groups.data && groups.data.length === 0 && (
             <div className="card">

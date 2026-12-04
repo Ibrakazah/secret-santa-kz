@@ -280,8 +280,8 @@ function DrawBlock({ detail }: { detail: GroupDetail }) {
       )}
 
       <div className="row-btns">
-        <button className="btn btn-ghost-paper" onClick={() => check.mutate()} disabled={check.isPending}>
-          {check.isPending ? 'Проверяем…' : 'Проверить'}
+        <button className="btn btn-ghost-paper" onClick={() => check.mutate()} disabled={check.isPending} title="Проверить, что пары с учётом исключений возможны, — без запуска жеребьёвки">
+          {check.isPending ? 'Проверяем…' : 'Проверить без запуска'}
         </button>
         <button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={n < 3}>
           Провести жеребьёвку
