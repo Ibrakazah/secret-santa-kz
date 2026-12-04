@@ -7,6 +7,7 @@ import { Illu } from '../components/Illustrations';
 import { GroupList } from '../components/home/GroupList';
 import { CodeForm } from '../components/home/CodeForm';
 import { IdeasBanner } from '../components/home/IdeasBanner';
+import { SandboxButton } from '../components/home/SandboxButton';
 import { HomeSkeleton } from '../components/home/HomeSkeleton';
 
 /** Дней до ближайшего 1 января. */
@@ -69,6 +70,7 @@ export function HomePage() {
           <div className="hm-extras">
             <CodeForm />
             <IdeasBanner />
+            <SandboxButton />
           </div>
         </>
       )}
@@ -105,6 +107,7 @@ export function HomePage() {
           <div className="hm-extras">
             <CodeForm />
             <IdeasBanner />
+            <SandboxButton />
           </div>
         </>
       )}

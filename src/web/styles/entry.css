@@ -173,3 +173,7 @@
   .env-letter { animation: none; }
 }
 @keyframes hm-in-fade { from { opacity: 0; } }
+
+.hm-sandbox { width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer; }
+.hm-sandbox[disabled] { opacity: .6; cursor: progress; }
+@media (min-width: 1024px) { .hm-sandbox { grid-column: 1 / -1; } }
