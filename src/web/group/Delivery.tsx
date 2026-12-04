@@ -28,6 +28,7 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
   const send = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/parcel`, { body: { place, code: code || null, note: note || null } }), {
     onSuccess: (r) => {
       qc.setQueriesData({ queryKey: key(groupId) }, r);
+      qc.invalidateQueries({ queryKey: ['group', groupId] });
       setEditing(false);
       toast('Получатель узнает, где забрать подарок, — но не от кого он');
     },

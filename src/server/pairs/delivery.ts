@@ -104,6 +104,8 @@ deliveryRoutes.post('/groups/:id/delivery/parcel', requireAuth, async (c) => {
       .onConflictDoUpdate({ target: parcels.assignmentId, set: row, where: isNull(parcels.receivedAt) })
       .returning({ id: parcels.assignmentId });
     if (!done.length) throw conflict('Получатель уже забрал посылку', 'conflict');
+    // отправил посылку — значит, купил: та же отметка, что переключатель «Подарок куплен»
+    await tx.update(memberships).set({ bought: true }).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, me)));
     await onParcelSent(tx, group, a.receiverId, !!old);
   });
   return c.json(await state(db, group, me));

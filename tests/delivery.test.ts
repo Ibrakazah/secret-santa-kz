@@ -52,6 +52,7 @@ describe('анонимная доставка', () => {
     const { clients: c, S, R, X, gid, users } = t;
     const sent = await c[S].post(`/groups/${gid}/delivery/parcel`, { place: 'Постамат Kaspi, ТРЦ Mega', code: '482913', note: `С Новым годом! Твой ${NAMES[S]}` });
     expect(sent.status).toBe(200);
+    expect((await c[S].get(`/groups/${gid}`)).json.me.bought).toBe(true);
     expect(sent.json.sent).toMatchObject({ place: 'Постамат Kaspi, ТРЦ Mega', code: '482913', receivedAt: null });
 
     const inc = await c[R].get(`/groups/${gid}/delivery`);
