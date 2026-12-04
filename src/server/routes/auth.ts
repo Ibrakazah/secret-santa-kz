@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { and, eq, isNull } from 'drizzle-orm';
 import { scrypt, randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { asLang, sx } from '../i18n.js';
 import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, ChangePasswordInput, ResetRequestInput, ResetConfirmInput, type Me, type AuthConfig } from '../../shared/api.js';
 import { users, tgLinkTokens, groups, memberships, sessions, passwordResets } from '../db/schema.js';
 import { body, createSession, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
@@ -26,6 +27,7 @@ export const toMe = (u: MeSource, env: Env): Me => ({
   isDemo: u.isDemo,
   isCurator: isCurator(env, u),
   hasPassword: u.hasPassword ?? !!u.passwordHash,
+  lang: asLang(u.lang),
 });
 
 export const auth = new Hono<AppEnv>();
@@ -164,7 +166,7 @@ auth.post('/me/telegram/test', requireAuth, async (c) => {
   if (!telegram || u.tgChatId == null) throw new HttpError(409, 'conflict', 'Сначала подключите Telegram');
   await rateLimit(db, `tg-test:${u.id}`, 3, 600, now());
   try {
-    await telegram.send(u.tgChatId, '✅ Проверка связи: уведомления «Тайного Санты» доходят.');
+    await telegram.send(u.tgChatId, sx(asLang(u.lang), '✅ Проверка связи: уведомления «Тайного Санты» доходят.'));
   } catch {
     throw new HttpError(502, 'internal', 'Telegram не принял сообщение — возможно, бот заблокирован. Подключите заново.');
   }
@@ -210,7 +212,7 @@ auth.post('/auth/reset/request', async (c) => {
     const row = { codeHash: codeHash(u.id, code), expiresAt: new Date(now().getTime() + RESET_TTL_MS), attempts: 0 };
     await db.insert(passwordResets).values({ userId: u.id, ...row }).onConflictDoUpdate({ target: passwordResets.userId, set: row });
     try {
-      await telegram.send(u.tgChatId, `🔑 Код для нового пароля: ${code}\nДействует 15 минут. Если вы не просили сброс — просто не вводите его.`);
+      await telegram.send(u.tgChatId, sx(asLang(u.lang), '🔑 Код для нового пароля: {code}\nДействует 15 минут. Если вы не просили сброс — просто не вводите его.', { code }));
     } catch {
       /* бот заблокирован — ответ всё равно одинаковый */
     }

@@ -48,7 +48,7 @@ export type Deps = {
   fetchIdeasSource?: (url: string) => Promise<string>;
 };
 
-export type SessionUser = { id: string; name: string; avatar: string; isDemo: boolean; tgChatId: number | null; hasPassword: boolean };
+export type SessionUser = { id: string; name: string; avatar: string; isDemo: boolean; tgChatId: number | null; hasPassword: boolean; lang: string };
 export type AppEnv = { Variables: { deps: Deps; user: SessionUser } };
 export type C = Context<AppEnv>;
 
@@ -116,14 +116,14 @@ export async function currentUser(c: C): Promise<SessionUser | null> {
   if (!raw) return null;
   const { db, now } = c.get('deps');
   const rows = await db
-    .select({ id: users.id, name: users.name, avatar: users.avatar, isDemo: users.isDemo, isBot: users.isBot, tgChatId: users.tgChatId, deletedAt: users.deletedAt, passwordHash: users.passwordHash })
+    .select({ id: users.id, name: users.name, avatar: users.avatar, isDemo: users.isDemo, isBot: users.isBot, tgChatId: users.tgChatId, deletedAt: users.deletedAt, passwordHash: users.passwordHash, lang: users.lang })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.idHash, await sha256(raw)), gt(sessions.expiresAt, now())))
     .limit(1);
   const u = rows[0];
   if (!u || u.deletedAt || u.isBot) return null; // боты не входят в приложение
-  return { id: u.id, name: u.name, avatar: u.avatar, isDemo: u.isDemo, tgChatId: u.tgChatId, hasPassword: !!u.passwordHash };
+  return { id: u.id, name: u.name, avatar: u.avatar, isDemo: u.isDemo, tgChatId: u.tgChatId, hasPassword: !!u.passwordHash, lang: u.lang };
 }
 
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
