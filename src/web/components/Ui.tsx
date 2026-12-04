@@ -1,0 +1,96 @@
+import type { ReactNode } from 'react';
+import { errMsg } from '../lib/api';
+
+export function Spinner({ label = 'Загружаем…' }: { label?: string }) {
+  return (
+    <div className="spinner-box" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <div className="card error-box" role="alert">
+      <p>{errMsg(error)}</p>
+      {onRetry && (
+        <button className="btn btn-ghost-paper btn-sm" onClick={onRetry}>
+          Повторить
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Empty({ art, title, children }: { art: ReactNode; title: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      <div className="empty-art">{art}</div>
+      <h3>{title}</h3>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+  hint,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className={`switch ${checked ? 'on' : ''}`}
+      onClick={() => onChange(!checked)}
+      disabled={disabled}
+    >
+      <span className="switch-text">
+        <strong>{label}</strong>
+        {hint && <small>{hint}</small>}
+      </span>
+      <span className="switch-track" aria-hidden="true">
+        <span className="switch-knob" />
+      </span>
+    </button>
+  );
+}
+
+export function Ring({ value, total, label, color }: { value: number; total: number; label: string; color: string }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const pct = total > 0 ? Math.min(1, value / total) : 0;
+  return (
+    <div className="prog-ring" role="img" aria-label={`${label}: ${value} из ${total}`}>
+      <svg viewBox="0 0 84 84" width="96" height="96">
+        <circle cx="42" cy="42" r={r} fill="none" stroke="#e7dbc0" strokeWidth="9" />
+        <circle
+          cx="42"
+          cy="42"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeDasharray={`${c * pct} ${c}`}
+          transform="rotate(-90 42 42)"
+          style={{ transition: 'stroke-dasharray .6s ease' }}
+        />
+        <text x="42" y="48" textAnchor="middle" className="ring-num">
+          {value}/{total}
+        </text>
+      </svg>
+      <span>{label}</span>
+    </div>
+  );
+}

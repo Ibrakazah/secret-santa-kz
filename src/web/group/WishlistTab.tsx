@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import type { UnfurlResult, WishItem, Wishlist } from '../../shared/api';
+import { api } from '../lib/api';
+import { useAct, useWishlist } from '../lib/hooks';
+import { Empty, ErrorBox, Spinner } from '../components/Ui';
+import { IlluWishlist } from '../components/Illustrations';
+import { Icon } from '../components/Icon';
+import { ConfirmSheet, Sheet } from '../components/Sheet';
+import { ItemBody, Thumb } from '../components/WishlistView';
+
+const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
+
+function ItemEditor({ groupId, item, onClose }: { groupId: string; item: WishItem | 'new' | null; onClose: () => void }) {
+  const editing = item && item !== 'new' ? item : null;
+  const [title, setTitle] = useState('');
+  const [comment, setComment] = useState('');
+  const [url, setUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [price, setPrice] = useState('');
+  const [currency, setCurrency] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const lastFetched = useRef('');
+  const titleTouched = useRef(false);
+
+  useEffect(() => {
+    if (!item) return;
+    setTitle(editing?.title ?? '');
+    setComment(editing?.comment ?? '');
+    setUrl(editing?.url ?? '');
+    setImageUrl(editing?.imageUrl ?? null);
+    setPrice(editing?.price != null ? String(editing.price) : '');
+    setCurrency(editing?.currency ?? null);
+    lastFetched.current = editing?.url ?? '';
+    titleTouched.current = !!editing;
+  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unfurl = async (raw: string) => {
+    const u = raw.trim();
+    if (!isHttp(u) || u === lastFetched.current) return;
+    lastFetched.current = u;
+    setFetching(true);
+    try {
+      const r = await api<UnfurlResult>('/unfurl', { body: { url: u } });
+      if (r.title && !titleTouched.current) setTitle(r.title);
+      if (r.imageUrl) setImageUrl(r.imageUrl);
+      if (r.price != null) {
+        setPrice(String(r.price));
+        setCurrency(r.currency);
+      }
+    } catch {
+      /* тихо: остаётся ручной ввод */
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  const save = useAct(
+    () => {
+      const body = {
+        title: title.trim(),
+        comment: comment.trim() || null,
+        url: url.trim() || null,
+        imageUrl,
+        price: price ? Math.round(Number(price)) : null,
+        currency: price ? currency : null,
+      };
+      return editing
+        ? api<WishItem>(`/groups/${groupId}/wishlist/items/${editing.id}`, { method: 'PATCH', body })
+        : api<WishItem>(`/groups/${groupId}/wishlist/items`, { body });
+    },
+    { invalidate: [['wishlist', groupId]], onSuccess: onClose },
+  );
+
+  return (
+    <Sheet
+      open={!!item}
+      onClose={onClose}
+      title={editing ? 'Изменить желание' : 'Новое желание'}
+      footer={
+        <button className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? 'Сохраняем…' : 'Сохранить'}
+        </button>
+      }
+    >
+      <form
+        className="stack-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim()) save.mutate();
+        }}
+      >
+        <label className="field">
+          <span>Ссылка на товар (необязательно)</span>
+          <input
+            className="input"
+            type="url"
+            inputMode="url"
+            value={url}
+            placeholder="https://…"
+            onChange={(e) => setUrl(e.target.value)}
+            onPaste={(e) => {
+              const t = e.clipboardData.getData('text');
+              setTimeout(() => unfurl(t), 0);
+            }}
+            onBlur={(e) => unfurl(e.target.value)}
+          />
+          {fetching && <small className="muted">Подтягиваем название, фото и цену…</small>}
+        </label>
+        {imageUrl && (
+          <div className="item preview">
+            <Thumb url={imageUrl} />
+            <div className="item-body">
+              <small className="muted">Фото с сайта</small>
+              <button type="button" className="btn btn-link-danger" onClick={() => setImageUrl(null)}>
+                Убрать фото
+              </button>
+            </div>
+          </div>
+        )}
+        <label className="field">
+          <span>Название</span>
+          <input
+            className="input"
+            value={title}
+            maxLength={120}
+            placeholder="Например, тёплый плед"
+            onChange={(e) => {
+              titleTouched.current = true;
+              setTitle(e.target.value);
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>Цена, примерно</span>
+          <input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} placeholder="Необязательно" />
+        </label>
+        <label className="field">
+          <span>Комментарий</span>
+          <textarea className="input" rows={3} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Цвет, размер, модель…" />
+        </label>
+      </form>
+    </Sheet>
+  );
+}
+
+function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
+  const [dontGift, setDontGift] = useState(data.dontGift);
+  const [sizes, setSizes] = useState(data.sizes);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const saved = useRef({ dontGift: data.dontGift, sizes: data.sizes });
+  const latest = useRef({ dontGift, sizes });
+  latest.current = { dontGift, sizes };
+  const qc = useQueryClient();
+  const put = (v: { dontGift: string; sizes: string }) => api<Wishlist>(`/groups/${groupId}/wishlist/meta`, { method: 'PUT', body: v });
+  const save = useAct(put, {
+    // кладём ответ в кэш, чтобы при возврате на вкладку поля не откатились к старому снимку
+    onSuccess: (r) => {
+      qc.setQueryData(['wishlist', groupId], r);
+      setState('saved');
+    },
+    onError: () => setState('idle'),
+  });
+
+  // ушли с вкладки до конца паузы — сохраняем сразу, а не теряем ввод
+  useEffect(
+    () => () => {
+      const v = latest.current;
+      if (v.dontGift !== saved.current.dontGift || v.sizes !== saved.current.sizes) {
+        void put(v).then((r) => qc.setQueryData(['wishlist', groupId], r)).catch(() => {});
+      }
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    if (dontGift === saved.current.dontGift && sizes === saved.current.sizes) return;
+    setState('saving');
+    const t = setTimeout(() => {
+      saved.current = { dontGift, sizes };
+      save.mutate({ dontGift, sizes });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [dontGift, sizes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <section className="card stack-sm">
+      <div className="card-head">
+        <h2>О чём важно знать</h2>
+        <span className="save-state" aria-live="polite">
+          {state === 'saving' ? 'Сохраняем…' : state === 'saved' ? 'Сохранено ✓' : ''}
+        </span>
+      </div>
+      <label className="field">
+        <span>Что точно не дарить</span>
+        <textarea className="input" rows={3} maxLength={1000} value={dontGift} onChange={(e) => setDontGift(e.target.value)} placeholder="Парфюм, свечи, кружки…" />
+      </label>
+      <label className="field">
+        <span>Размеры</span>
+        <textarea className="input" rows={2} maxLength={300} value={sizes} onChange={(e) => setSizes(e.target.value)} placeholder="Одежда M, обувь 39, перчатки S…" />
+      </label>
+    </section>
+  );
+}
+
+export function WishlistTab({ groupId }: { groupId: string; currency: string }) {
+  const q = useWishlist(groupId);
+  const [editor, setEditor] = useState<WishItem | 'new' | null>(null);
+  const [del, setDel] = useState<WishItem | null>(null);
+  const remove = useAct((id: string) => api(`/groups/${groupId}/wishlist/items/${id}`, { method: 'DELETE' }), {
+    invalidate: [['wishlist', groupId]],
+    onSuccess: () => setDel(null),
+  });
+
+  if (q.isPending) return <Spinner />;
+  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="card-head">
+          <h2>Мой вишлист</h2>
+          <button className="btn btn-primary btn-sm" onClick={() => setEditor('new')}>
+            <Icon name="plus" size={18} /> Добавить
+          </button>
+        </div>
+        {q.data.items.length === 0 ? (
+          <Empty art={<IlluWishlist />} title="Расскажите, что бы вам хотелось">
+            Добавьте пару идей — так Санте будет проще. Можно просто вставить ссылку на товар.
+          </Empty>
+        ) : (
+          <ul className="items">
+            {q.data.items.map((it) => (
+              <li key={it.id} className="item">
+                <Thumb url={it.imageUrl} />
+                <ItemBody item={it} />
+                <div className="item-actions">
+                  <button className="icon-btn dark" aria-label={`Изменить «${it.title}»`} onClick={() => setEditor(it)}>
+                    <Icon name="edit" size={18} />
+                  </button>
+                  <button className="icon-btn dark" aria-label={`Удалить «${it.title}»`} onClick={() => setDel(it)}>
+                    <Icon name="trash" size={18} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <Meta groupId={groupId} data={q.data} />
+      <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} />
+      <ConfirmSheet
+        open={!!del}
+        onClose={() => setDel(null)}
+        title="Удалить желание?"
+        confirmLabel="Удалить"
+        danger
+        busy={remove.isPending}
+        onConfirm={() => del && remove.mutate(del.id)}
+      >
+        <p>«{del?.title}» исчезнет из вашего вишлиста.</p>
+      </ConfirmSheet>
+    </div>
+  );
+}

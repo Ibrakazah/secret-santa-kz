@@ -1,0 +1,77 @@
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../lib/api';
+import { useAct, useInvite, useMe } from '../lib/hooks';
+import { budgetText, dateRu, plural } from '../lib/format';
+import { Spinner } from '../components/Ui';
+import { IlluEnvelope } from '../components/Illustrations';
+
+export function JoinPage() {
+  const { code = '' } = useParams();
+  const nav = useNavigate();
+  const invite = useInvite(code);
+  const { data: me, isPending: mePending } = useMe();
+  const join = useAct(() => api<{ groupId: string }>(`/invites/${encodeURIComponent(code)}/join`, { method: 'POST' }), {
+    invalidate: [['groups']],
+    onSuccess: (r) => nav(`/g/${r.groupId}`),
+  });
+
+  if (invite.isPending || mePending) return <Spinner label="Открываем приглашение…" />;
+  if (invite.isError || !invite.data) {
+    return (
+      <div className="card center-text">
+        <IlluEnvelope />
+        <h2>Приглашение не найдено</h2>
+        <p className="muted">Проверьте код: возможно, в нём опечатка, или организатор удалил группу.</p>
+        <Link to="/" className="btn btn-primary">
+          На главную
+        </Link>
+      </div>
+    );
+  }
+  const g = invite.data;
+  const closed = g.status !== 'open';
+  return (
+    <div className="stack">
+      <section className="card postcard invite-card">
+        <IlluEnvelope />
+        <p className="eyebrow">Вас приглашает {g.organizerName}</p>
+        <h1>{g.name}</h1>
+        <ul className="facts">
+          <li>
+            <span>Бюджет</span>
+            <strong>{budgetText(g.budget, g.currency)}</strong>
+          </li>
+          <li>
+            <span>Вручение</span>
+            <strong>{dateRu(g.exchangeDate)}</strong>
+          </li>
+          <li>
+            <span>В группе</span>
+            <strong>
+              {g.memberCount} {plural(g.memberCount, 'участник', 'участника', 'участников')}
+            </strong>
+          </li>
+        </ul>
+
+        {g.isMember ? (
+          <>
+            <p className="muted">Вы уже в этой группе.</p>
+            <Link to={`/g/${g.groupId}`} className="btn btn-primary btn-block">
+              Открыть группу
+            </Link>
+          </>
+        ) : closed ? (
+          <p className="notice notice-warn">Жеребьёвка уже прошла — вступить нельзя.</p>
+        ) : me ? (
+          <button className="btn btn-primary btn-block" onClick={() => join.mutate()} disabled={join.isPending}>
+            {join.isPending ? 'Вступаем…' : 'Вступить в группу'}
+          </button>
+        ) : (
+          <Link to={`/auth?next=${encodeURIComponent(`/j/${code}`)}`} className="btn btn-primary btn-block">
+            Войти и вступить
+          </Link>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Тайный Санта",
+  "short_name": "Тайный Санта",
+  "description": "Анонимный обмен новогодними подарками в группе",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071c19",
+  "theme_color": "#0b2a25",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

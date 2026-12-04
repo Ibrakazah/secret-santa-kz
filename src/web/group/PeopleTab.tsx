@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useNavigate } from 'react-router-dom';
+import type { GroupDetail, Member } from '../../shared/api';
+import { api } from '../lib/api';
+import { useAct, useMe } from '../lib/hooks';
+import { copyText } from '../lib/format';
+import { Avatar } from '../components/Avatar';
+import { Icon } from '../components/Icon';
+import { ConfirmSheet } from '../components/Sheet';
+import { useToast } from '../components/Toast';
+
+function InviteBlock({ code, name }: { code: string; name: string }) {
+  const toast = useToast();
+  const link = `${location.origin}/j/${code}`;
+  const share = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Тайный Санта', text: `Присоединяйтесь к группе «${name}» — тайный обмен подарками`, url: link });
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+      }
+    }
+    toast((await copyText(link)) ? 'Ссылка скопирована' : 'Не удалось скопировать — выделите ссылку вручную');
+  };
+  return (
+    <section className="card postcard invite-block">
+      <h2>Пригласить</h2>
+      <p className="muted">Отправьте ссылку, покажите QR или назовите код.</p>
+      <div className="invite-main">
+        <div className="qr" aria-label="QR-код приглашения" role="img">
+          <QRCodeSVG value={link} size={132} level="M" marginSize={0} fgColor="#1b2b27" bgColor="#ffffff" />
+        </div>
+        <div className="code-box">
+          <span className="eyebrow">Код группы</span>
+          <button
+            className="big-code"
+            aria-label={`Код ${code.split('').join(' ')}. Нажмите, чтобы скопировать`}
+            onClick={async () => toast((await copyText(code)) ? 'Код скопирован' : 'Не удалось скопировать')}
+          >
+            {code}
+          </button>
+        </div>
+      </div>
+      <div className="link-line">
+        <Icon name="link" size={18} />
+        <input className="input" readOnly value={link} aria-label="Ссылка-приглашение" onFocus={(e) => e.currentTarget.select()} />
+      </div>
+      <div className="row-btns">
+        <button className="btn btn-ghost-paper" onClick={async () => toast((await copyText(link)) ? 'Ссылка скопирована' : 'Не удалось скопировать')}>
+          <Icon name="copy" size={18} /> Копировать
+        </button>
+        <button className="btn btn-primary" onClick={share}>
+          <Icon name="share" size={18} /> Поделиться
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function PeopleTab({ detail }: { detail: GroupDetail }) {
+  const { group, members, me } = detail;
+  const { data: myself } = useMe();
+  const nav = useNavigate();
+  const open = group.status === 'open';
+  const [target, setTarget] = useState<Member | null>(null);
+  const [leave, setLeave] = useState(false);
+
+  const kick = useAct((userId: string) => api(`/groups/${group.id}/members/${userId}`, { method: 'DELETE' }), {
+    invalidate: [['group', group.id], ['exclusions', group.id], ['groups']],
+    onSuccess: () => {
+      setTarget(null);
+      setLeave(false);
+    },
+  });
+  const leaveGroup = useAct(() => api(`/groups/${group.id}/members/${myself?.id}`, { method: 'DELETE' }), {
+    invalidate: [['groups']],
+    onSuccess: () => nav('/'),
+  });
+
+  return (
+    <div className="stack">
+      {open && <InviteBlock code={group.inviteCode} name={group.name} />}
+      <section className="card">
+        <h2>Участники · {members.length}</h2>
+        <ul className="people">
+          {members.map((m) => (
+            <li key={m.userId}>
+              <Avatar id={m.avatar} size={46} />
+              <div className="people-name">
+                <strong>{m.gone ? 'Участник вышел' : m.name}</strong>
+                {m.userId === myself?.id && <small>это вы</small>}
+              </div>
+              {m.isOrganizer && <span className="chip chip-gold">Организатор</span>}
+              {open && me.isOrganizer && !m.isOrganizer && (
+                <button className="icon-btn dark" aria-label={`Убрать ${m.name} из группы`} onClick={() => setTarget(m)}>
+                  <Icon name="x" size={18} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {open && members.length < 3 && (
+          <p className="notice notice-info">Для жеребьёвки нужно минимум 3 участника — позовите ещё {3 - members.length}.</p>
+        )}
+        {open && !me.isOrganizer && (
+          <button className="btn btn-link-danger" onClick={() => setLeave(true)}>
+            Выйти из группы
+          </button>
+        )}
+      </section>
+
+      <ConfirmSheet
+        open={!!target}
+        onClose={() => setTarget(null)}
+        title="Убрать из группы?"
+        confirmLabel="Убрать"
+        danger
+        busy={kick.isPending}
+        onConfirm={() => target && kick.mutate(target.userId)}
+      >
+        <p>{target?.name} больше не будет участвовать в обмене. Его вишлист удалится, а исключения с ним — тоже.</p>
+      </ConfirmSheet>
+      <ConfirmSheet
+        open={leave}
+        onClose={() => setLeave(false)}
+        title="Выйти из группы?"
+        confirmLabel="Выйти"
+        danger
+        busy={leaveGroup.isPending}
+        onConfirm={() => leaveGroup.mutate()}
+      >
+        <p>Ваш вишлист в этой группе удалится. Вернуться можно по тому же приглашению, пока не прошла жеребьёвка.</p>
+      </ConfirmSheet>
+    </div>
+  );
+}

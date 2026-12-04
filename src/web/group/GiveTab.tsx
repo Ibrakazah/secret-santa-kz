@@ -1,0 +1,112 @@
+import { useEffect, useState } from 'react';
+import type { GroupDetail, IdeasResult } from '../../shared/api';
+import { api } from '../lib/api';
+import { useAct, useRecipient } from '../lib/hooks';
+import { money } from '../lib/format';
+import { Avatar } from '../components/Avatar';
+import { Empty, ErrorBox, Spinner, Switch } from '../components/Ui';
+import { IlluGiftBox } from '../components/Illustrations';
+import { Icon } from '../components/Icon';
+import { Sheet } from '../components/Sheet';
+import { WishlistView } from '../components/WishlistView';
+
+function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; currency: string; open: boolean; onClose: () => void }) {
+  const [result, setResult] = useState<IdeasResult | null>(null);
+  const ask = useAct(() => api<IdeasResult>(`/groups/${groupId}/recipient/ideas`, { method: 'POST' }), {
+    onSuccess: setResult,
+    silent: true,
+  });
+  useEffect(() => {
+    if (open && !result && !ask.isPending) ask.mutate();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Идеи подарка ✨"
+      footer={
+        result || ask.isError ? (
+          <button className="btn btn-ghost-paper btn-block" disabled={ask.isPending} onClick={() => ask.mutate()}>
+            Ещё варианты
+          </button>
+        ) : undefined
+      }
+    >
+      {ask.isPending && <Spinner label="Придумываем идеи…" />}
+      {ask.isError && <ErrorBox error={ask.error} onRetry={() => ask.mutate()} />}
+      {result && !ask.isPending && (
+        <div className="stack-sm">
+          <p className="muted small">Идеи учитывают вишлист, бюджет и «что не дарить». Имена в помощника не отправляются.</p>
+          {result.source === 'fallback' && <p className="muted small">подборка без ИИ</p>}
+          <ul className="ideas">
+            {result.ideas.map((i, n) => (
+              <li key={n} className="idea">
+                <strong>{i.title}</strong>
+                <p>{i.why}</p>
+                <div className="item-meta">
+                  <span className="chip chip-gold">
+                    {i.priceMin === i.priceMax ? money(i.priceMin, currency) : `${money(i.priceMin, currency).replace(/\s\S+$/, '')}–${money(i.priceMax, currency)}`}
+                  </span>
+                  <a href={`https://www.google.com/search?q=${encodeURIComponent(i.searchQuery)}`} target="_blank" rel="noopener noreferrer">
+                    Найти ↗
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+export function GiveTab({ detail }: { detail: GroupDetail }) {
+  const { group, me } = detail;
+  const q = useRecipient(group.id, true);
+  const [ideas, setIdeas] = useState(false);
+  const bought = useAct((value: boolean) => api(`/groups/${group.id}/bought`, { body: { value } }), {
+    invalidate: [['group', group.id]],
+  });
+
+  if (q.isPending) return <Spinner />;
+  if (q.isError) {
+    return (
+      <div className="card">
+        <Empty art={<IlluGiftBox />} title="Получателя пока нет">
+          Жеребьёвка ещё не прошла или для вас не нашлось пары. Загляните сюда после жеребьёвки.
+        </Empty>
+      </div>
+    );
+  }
+  const r = q.data;
+  return (
+    <div className="stack">
+      <section className="card postcard recipient-card">
+        <p className="eyebrow">Вы дарите подарок</p>
+        <div className="recipient-who">
+          <Avatar id={r.avatar} size={72} label />
+          <div>
+            <h2>{r.gone ? 'Участник вышел из группы' : r.name}</h2>
+            <p className="muted">Никому не говорите — это тайна!</p>
+          </div>
+        </div>
+        <Switch
+          checked={me.bought}
+          onChange={(v) => bought.mutate(v)}
+          disabled={bought.isPending}
+          label="Подарок куплен"
+          hint={me.bought ? 'Получатель увидит, что Санта уже всё купил' : 'Отметьте, когда купите — организатор увидит общий прогресс'}
+        />
+        <button className="btn btn-gold btn-block" onClick={() => setIdeas(true)}>
+          <Icon name="sparkle" size={18} /> Идеи подарка ✨
+        </button>
+      </section>
+
+      <section className="card">
+        <h2>Вишлист получателя</h2>
+        <WishlistView wishlist={r.wishlist} />
+      </section>
+      <IdeasSheet groupId={group.id} currency={group.currency} open={ideas} onClose={() => setIdeas(false)} />
+    </div>
+  );
+}
