@@ -12,8 +12,9 @@ import { ConfirmSheet } from '../components/Sheet';
 // Складчина (ADR-37): учёт и статусы без платежей. Санта ведёт сбор для своего получателя,
 // остальные вписывают, сколько готовы дать. Получатель сбор не видит до раскрытия; имена скинувшихся видит только ведущий.
 
-const usePools = (groupId: string) =>
-  useQuery({ queryKey: ['pools', groupId], queryFn: () => api<PoolList>(`/groups/${groupId}/pools`), refetchInterval: 30_000 });
+// статус группы в ключе: отмена, повторная жеребьёвка и раскрытие сразу дают свежий список у всех, а не через 30 с
+const usePools = (groupId: string, status: GroupStatus) =>
+  useQuery({ queryKey: ['pools', groupId, status], queryFn: () => api<PoolList>(`/groups/${groupId}/pools`), refetchInterval: 30_000 });
 
 function Bar({ pool }: { pool: Pool }) {
   const pct = (n: number) => `${Math.min(100, (n / pool.target) * 100)}%`;
@@ -48,7 +49,7 @@ function PoolTitle({ pool }: { pool: Pool }) {
 function MyPool({ groupId, pool, open }: { groupId: string; pool: Pool; open: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const set = (r: PoolList) => qc.setQueryData(['pools', groupId], r);
+  const set = (r: PoolList) => qc.setQueriesData({ queryKey: ['pools', groupId] }, r);
   const paid = useAct((v: { userId: string; paid: boolean }) => api<PoolList>(`/groups/${groupId}/pools/${pool.id}/paid`, { body: v }), { onSuccess: set, silent: true });
   const status = useAct((s: Pool['status']) => api<PoolList>(`/groups/${groupId}/pools/${pool.id}/status`, { body: { status: s } }), {
     onSuccess: (r) => {
@@ -125,7 +126,7 @@ function OtherPool({ groupId, pool, open, forMe }: { groupId: string; pool: Pool
   const [amount, setAmount] = useState(pool.myAmount ? String(pool.myAmount) : '');
   const pledge = useAct((n: number) => api<PoolList>(`/groups/${groupId}/pools/${pool.id}/pledge`, { body: { amount: n } }), {
     onSuccess: (r) => {
-      qc.setQueryData(['pools', groupId], r);
+      qc.setQueriesData({ queryKey: ['pools', groupId] }, r);
       const mine = r.pools.find((p) => p.id === pool.id)?.myAmount ?? 0;
       setAmount(mine ? String(mine) : '');
       toast(mine ? `Вы скидываетесь: ${money(mine)}. Ведущий сбора сам свяжется с вами, чтобы договориться о передаче денег.`: 'Вы вышли из сбора');
@@ -181,8 +182,8 @@ function NewPool({ groupId, wishlist, budget, onDone }: { groupId: string; wishl
   const big = wishlist.filter((w) => w.price != null && budget > 0 && w.price > budget).slice(0, 3);
   const create = useAct(() => api<PoolList>(`/groups/${groupId}/pools`, { body: { title: title.trim(), url, target: Math.round(Number(target)) } }), {
     onSuccess: (r) => {
-      qc.setQueryData(['pools', groupId], r);
-      toast('Сбор открыт — участники получили уведомление, кто ведёт, они не узнают');
+      qc.setQueriesData({ queryKey: ['pools', groupId] }, r);
+      toast('Сбор открыт — участники получили уведомление. Кто ведёт, в приложении не видно');
       onDone();
     },
   });
@@ -223,6 +224,9 @@ function NewPool({ groupId, wishlist, budget, onDone }: { groupId: string; wishl
         <span>Сколько нужно собрать, ₸</span>
         <input className="input" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ''))} placeholder="60000" />
       </label>
+      <p className="muted small">
+        Ваше имя в сборе не показывается. Но деньги вы будете собирать сами, и те, кто скинется, узнают, что Санта — вы. Получателю сбор не виден до раскрытия.
+      </p>
       <div className="row-gap">
         <button className="btn btn-primary" disabled={!title.trim() || !(Number(target) > 0) || create.isPending}>
           Открыть сбор
@@ -239,7 +243,7 @@ function NewPool({ groupId, wishlist, budget, onDone }: { groupId: string; wishl
  * Блок «Складчина» во «Кому я дарю». canLead — у меня есть живой получатель, могу вести сбор для него.
  */
 export function PoolsSection({ groupId, status, budget, wishlist, canLead }: { groupId: string; status: GroupStatus; budget: number; wishlist: WishItem[]; canLead: boolean }) {
-  const q = usePools(groupId);
+  const q = usePools(groupId, status);
   const [making, setMaking] = useState(false);
   if (!q.data) return null;
   const open = status === 'drawn';

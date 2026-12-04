@@ -101,6 +101,8 @@ poolsRoutes.post('/groups/:id/pools', requireAuth, async (c) => {
   await rateLimit(db, `pool:${me}`, 20, 3600, now());
   const a = await asGiver(db, group.id, me);
   if (!a) throw notFound('Сначала нужна жеребьёвка');
+  const [rm] = await db.select({ ghost: memberships.ghost }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, a.receiverId)));
+  if (!rm || rm.ghost) throw conflict('Получатель вышел из группы — собирать не для кого', 'conflict');
   await db.transaction(async (tx) => {
     const [made] = await tx
       .insert(pools)

@@ -2,9 +2,9 @@
 // open-группы: участник удаляется полностью (вишлист, исключения); организаторство передаётся.
 // drawn/revealed: участник становится «призраком», пары и чат НЕ меняются —
 // перестановка пар раскрыла бы цепочку (даритель узнал бы, кому дарил удалённый).
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
-import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks, deliveryPrefs } from '../db/schema.js';
+import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks, deliveryPrefs, pools, poolContributions } from '../db/schema.js';
 import { removeMember } from '../routes/groups.js';
 import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
@@ -46,6 +46,13 @@ export async function deleteAccount(db: DB, userId: string) {
           .set({ ghost: true, sizes: '', dontGift: '', interestDetails: {}, revealConsent: false })
           .where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
         await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, g.id), eq(wishlistItems.userId, userId)));
+        if (g.status === 'drawn') {
+          // складчина (ADR-37) до раскрытия: сбор ушедшего Санты вести некому — закрываем; его обещания денег больше не в силе
+          const giving = await asGiver(tx, g.id, userId);
+          if (giving) await tx.delete(pools).where(eq(pools.assignmentId, giving.id));
+          const ids = (await tx.select({ id: pools.id }).from(pools).where(eq(pools.groupId, g.id))).map((p) => p.id);
+          if (ids.length) await tx.delete(poolContributions).where(and(inArray(poolContributions.poolId, ids), eq(poolContributions.userId, userId)));
+        }
         if (g.organizerId === userId) {
           const [next] = await tx
             .select({ userId: memberships.userId })

@@ -96,3 +96,28 @@ describe('анонимная доставка', () => {
     expect(await env.db.select().from(deliveryPrefs).where(eq(deliveryPrefs.groupId, gid))).toHaveLength(0);
   });
 });
+
+describe('доставка и складчина: краевые состояния (ревью)', () => {
+  it('забранную посылку нельзя стереть; ушедшему получателю нельзя отправить и собрать', async () => {
+    const t = await drawn();
+    const { clients: c, S, R, gid } = t;
+    await c[S].post(`/groups/${gid}/delivery/parcel`, { place: 'Постамат', code: '1' });
+    await c[R].post(`/groups/${gid}/delivery/received`);
+    expect((await c[S].del(`/groups/${gid}/delivery/parcel`)).status).toBe(409);
+    expect((await c[R].get(`/groups/${gid}/delivery`)).json.incoming.receivedAt).not.toBeNull();
+
+    const u = await drawn();
+    expect((await u.clients[u.R].del('/me')).status).toBeLessThan(300);
+    expect((await u.clients[u.S].post(`/groups/${u.gid}/delivery/parcel`, { place: 'Постамат' })).status).toBe(409);
+    expect((await u.clients[u.S].post(`/groups/${u.gid}/pools`, { title: 'Плед', target: 1000 })).status).toBe(409);
+  });
+
+  it('удалённый Санта: его сбор закрыт, обещания удалённого участника не считаются', async () => {
+    const t = await drawn();
+    const { clients: c, S, X, gid } = t;
+    const pid = (await c[S].post(`/groups/${gid}/pools`, { title: 'Плед', target: 10000 })).json.pools[0].id;
+    expect((await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 3000 })).status).toBe(200);
+    expect((await c[S].del('/me')).status).toBeLessThan(300);
+    expect((await c[X].get(`/groups/${gid}/pools`)).json.pools).toEqual([]);
+  });
+});

@@ -10,14 +10,14 @@ import { useToast } from '../components/Toast';
 // Его видит только Санта получателя; Санта оставляет место и код получения, получатель видит посылку без имени отправителя.
 
 const key = (groupId: string) => ['delivery', groupId];
-const useDelivery = (groupId: string) =>
-  useQuery({ queryKey: key(groupId), queryFn: () => api<DeliveryState>(`/groups/${groupId}/delivery`), refetchInterval: 60_000 });
+const useDelivery = (groupId: string, status: GroupStatus) =>
+  useQuery({ queryKey: [...key(groupId), status], queryFn: () => api<DeliveryState>(`/groups/${groupId}/delivery`), refetchInterval: 60_000 });
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 
 /** «Кому я дарю»: пункт выдачи получателя и форма «отправил посылку». */
 export function GiveDelivery({ groupId, status }: { groupId: string; status: GroupStatus }) {
-  const q = useDelivery(groupId);
+  const q = useDelivery(groupId, status);
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -27,13 +27,13 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
   const [note, setNote] = useState('');
   const send = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/parcel`, { body: { place, code: code || null, note: note || null } }), {
     onSuccess: (r) => {
-      qc.setQueryData(key(groupId), r);
+      qc.setQueriesData({ queryKey: key(groupId) }, r);
       setEditing(false);
       toast('Получатель узнает, где забрать подарок, — но не от кого он');
     },
   });
   const cancel = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/parcel`, { method: 'DELETE' }), {
-    onSuccess: (r) => qc.setQueryData(key(groupId), r),
+    onSuccess: (r) => qc.setQueriesData({ queryKey: key(groupId) }, r),
   });
   if (!d) return null;
   const open = status === 'drawn';
@@ -124,7 +124,7 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
 
 /** «Мой Санта»: посылка для меня и мой пункт выдачи. */
 export function SantaDelivery({ groupId, status }: { groupId: string; status: GroupStatus }) {
-  const q = useDelivery(groupId);
+  const q = useDelivery(groupId, status);
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -133,20 +133,20 @@ export function SantaDelivery({ groupId, status }: { groupId: string; status: Gr
   const [note, setNote] = useState('');
   const save = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/me`, { method: 'PUT', body: { city, point, note: note || null } }), {
     onSuccess: (r) => {
-      qc.setQueryData(key(groupId), r);
+      qc.setQueriesData({ queryKey: key(groupId) }, r);
       setEditing(false);
       toast('Пункт выдачи увидит только ваш Санта');
     },
   });
   const drop = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/me`, { method: 'DELETE' }), {
     onSuccess: (r) => {
-      qc.setQueryData(key(groupId), r);
+      qc.setQueriesData({ queryKey: key(groupId) }, r);
       toast('Пункт выдачи удалён');
     },
   });
   const got = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/received`, { body: {} }), {
     onSuccess: (r) => {
-      qc.setQueryData(key(groupId), r);
+      qc.setQueriesData({ queryKey: key(groupId) }, r);
       qc.invalidateQueries({ queryKey: ['group', groupId] });
       toast('Санта узнает, что подарок у вас 🎉');
     },

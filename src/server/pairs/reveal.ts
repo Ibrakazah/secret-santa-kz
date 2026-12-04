@@ -18,7 +18,7 @@ export async function revealNow(db: DB, groupId: string, now: Date): Promise<boo
       .where(and(eq(groups.id, groupId), eq(groups.status, 'drawn')))
       .returning();
     if (!rows.length) return false;
-    // Пункты выдачи больше не нужны: подарки вручены, пары открыты (ADR-38). Посылки с кодами остаются до «забрал(а)».
+    // Пункты выдачи больше не нужны: подарки вручены, пары открыты (ADR-38). Код посылки остаётся до «Забрал(а)»: подарок может ещё лежать в постамате, а код — не адрес.
     await tx.delete(deliveryPrefs).where(eq(deliveryPrefs.groupId, groupId));
     const members = await tx
       .select({ userId: memberships.userId })

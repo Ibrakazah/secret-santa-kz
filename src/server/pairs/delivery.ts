@@ -25,6 +25,11 @@ async function prefOf(db: DBorTx, groupId: string, userId: string) {
   return r;
 }
 
+async function receiverGone(db: DBorTx, groupId: string, userId: string) {
+  const [m] = await db.select({ ghost: memberships.ghost }).from(memberships).where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId)));
+  return !m || m.ghost;
+}
+
 async function state(db: DBorTx, group: GroupRow, me: string): Promise<DeliveryState> {
   const mine = pref(await prefOf(db, group.id, me));
   if (group.status === 'open') return { mine, recipient: null, sent: null, incoming: null };
@@ -34,8 +39,7 @@ async function state(db: DBorTx, group: GroupRow, me: string): Promise<DeliveryS
   let sent: Parcel | null = null;
   if (give) {
     // ушедшему получателю отправлять некуда — его пункт выдачи не показываем
-    const [m] = await db.select({ ghost: memberships.ghost }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, give.receiverId)));
-    if (m && !m.ghost) recipient = pref(await prefOf(db, group.id, give.receiverId));
+    if (!(await receiverGone(db, group.id, give.receiverId))) recipient = pref(await prefOf(db, group.id, give.receiverId));
     sent = parcel((await db.select().from(parcels).where(eq(parcels.assignmentId, give.id)))[0]);
   }
   const incoming = get ? parcel((await db.select().from(parcels).where(eq(parcels.assignmentId, get.id)))[0]) : null;
@@ -55,7 +59,8 @@ deliveryRoutes.put('/groups/:id/delivery/me', requireAuth, async (c) => {
   const { db, now } = c.get('deps');
   const me = c.get('user').id;
   const input = await body(c, DeliveryPrefInput);
-  const { group } = await loadMember(db, c.req.param('id'), me);
+  const { group: loaded } = await loadMember(db, c.req.param('id'), me);
+  const group = await revealIfDue(db, loaded, now());
   if (group.status === 'revealed') throw conflict('Пары уже раскрыты — доставка больше не нужна', 'conflict');
   await rateLimit(db, `delivery:${me}`, 30, 3600, now());
   const row = { city: input.city, point: input.point, note: input.note || null, updatedAt: now() };
@@ -88,13 +93,17 @@ deliveryRoutes.post('/groups/:id/delivery/parcel', requireAuth, async (c) => {
   // в них цифры, которые маскировка приняла бы за телефон.
   const note = input.note ? (await redactForGroup(db, group.id, input.note)).text : null;
   const row = { place: input.place, code: input.code || null, note: note || null };
+  if (await receiverGone(db, group.id, a.receiverId)) throw conflict('Получатель вышел из группы — отправлять некому', 'conflict');
   await db.transaction(async (tx) => {
     const [old] = await tx.select({ at: parcels.receivedAt }).from(parcels).where(eq(parcels.assignmentId, a.id));
     if (old?.at) throw conflict('Получатель уже забрал посылку', 'conflict');
-    await tx
+    // условный upsert: если получатель успел нажать «Забрал(а)» между чтением и записью, код не вернётся
+    const done = await tx
       .insert(parcels)
       .values({ assignmentId: a.id, groupId: group.id, ...row, sentAt: now() })
-      .onConflictDoUpdate({ target: parcels.assignmentId, set: row });
+      .onConflictDoUpdate({ target: parcels.assignmentId, set: row, where: isNull(parcels.receivedAt) })
+      .returning({ id: parcels.assignmentId });
+    if (!done.length) throw conflict('Получатель уже забрал посылку', 'conflict');
     await onParcelSent(tx, group, a.receiverId, !!old);
   });
   return c.json(await state(db, group, me));
@@ -106,6 +115,9 @@ deliveryRoutes.delete('/groups/:id/delivery/parcel', requireAuth, async (c) => {
   const { group } = await loadMember(db, c.req.param('id'), me);
   const a = await asGiver(db, group.id, me);
   if (!a) throw notFound();
+  // забранную посылку не стереть: у получателя пропала бы отметка «Вы забрали», а повторная отправка дала бы второе уведомление
+  const [p] = await db.select({ at: parcels.receivedAt }).from(parcels).where(eq(parcels.assignmentId, a.id));
+  if (p?.at) throw conflict('Получатель уже забрал посылку', 'conflict');
   await db.delete(parcels).where(eq(parcels.assignmentId, a.id));
   return c.json(await state(db, group, me));
 });

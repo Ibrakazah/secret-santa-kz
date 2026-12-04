@@ -66,6 +66,9 @@ const ICONS: Record<string, { icon: string; bg: string }> = {
   reveal: { icon: 'gift', bg: '#fdefc4' },
   reminder: { icon: 'bell', bg: '#efe3c6' },
   gone: { icon: 'users', bg: '#efe3c6' },
+  pool: { icon: 'users', bg: '#fdefc4' },
+  parcel: { icon: 'gift', bg: '#f6d2d9' },
+  parcel_got: { icon: 'check', bg: '#cfe8dc' },
 };
 
 /** Эмодзи в заголовках пришли с сервера; в интерфейсе их быть не должно. */
