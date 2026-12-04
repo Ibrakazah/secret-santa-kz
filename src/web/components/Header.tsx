@@ -82,6 +82,11 @@ export function Header() {
         <div className="topbar-right">
           {me && (
             <>
+              {me.isCurator && (
+                <Link to="/curate" className="icon-btn" aria-label="Каталог подарков: очередь куратора" title="Очередь куратора">
+                  <Icon name="gift" size={22} />
+                </Link>
+              )}
               <Bell />
               <Link to="/profile" className="me-chip" aria-label={`Профиль: ${me.name}`}>
                 <Avatar id={me.avatar} size={38} />

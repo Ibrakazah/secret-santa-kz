@@ -12,6 +12,7 @@
     "tg:webhook": "tsx scripts/tg-webhook.ts",
     "relay": "tsx scripts/kz-relay.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "seed:catalog": "tsx scripts/seed-catalog.ts",
     "eval:ideas": "tsx scripts/eval-ideas.ts"
   },
   "dependencies": {

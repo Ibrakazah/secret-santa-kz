@@ -21,11 +21,13 @@ export type Env = {
   CRON_SECRET?: string;
   /** Токен агента-ретранслятора на ноутбуке; без него /api/relay/* отвечает 404. */
   RELAY_TOKEN?: string;
+  /** id кураторов каталога подарков (uuid через запятую в env CURATOR_USER_IDS). Никого не хардкодим: без переменной кураторов нет. */
+  CURATOR_USER_IDS?: string[];
 };
 
 export type TelegramClient = { send(chatId: number, text: string, link?: string | null): Promise<void> };
 export type AiClient = {
-  complete(input: { system: string; user: string; models: string[] }): Promise<string>;
+  complete(input: { system: string; user: string; models: string[]; maxTokens?: number; timeoutMs?: number }): Promise<string>;
 };
 
 export type Deps = {
@@ -151,15 +153,16 @@ export async function loadOrganizer(db: DB, groupId: string, userId: string) {
 }
 
 // ---------- лимиты (в БД: серверлесс не держит память) ----------
-export async function rateLimit(db: DB, key: string, limit: number, windowSec: number, now: Date) {
+/** cost — сколько единиц лимита занимает одно обращение (пакетная загрузка ссылок: по одной на ссылку). */
+export async function rateLimit(db: DB, key: string, limit: number, windowSec: number, now: Date, cost = 1) {
   const cutoff = new Date(now.getTime() - windowSec * 1000);
   const res = await db
     .insert(rateLimits)
-    .values({ key, windowStart: now, count: 1 })
+    .values({ key, windowStart: now, count: cost })
     .onConflictDoUpdate({
       target: rateLimits.key,
       set: {
-        count: sql`case when ${rateLimits.windowStart} < ${cutoff.toISOString()}::timestamptz then 1 else ${rateLimits.count} + 1 end`,
+        count: sql`case when ${rateLimits.windowStart} < ${cutoff.toISOString()}::timestamptz then ${cost}::int else ${rateLimits.count} + ${cost}::int end`,
         windowStart: sql`case when ${rateLimits.windowStart} < ${cutoff.toISOString()}::timestamptz then ${now.toISOString()}::timestamptz else ${rateLimits.windowStart} end`,
       },
     })
@@ -186,3 +189,14 @@ export function safeEqual(a: string | undefined, b: string) {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
+
+/**
+ * Куратор каталога: только id из env, никаких флагов в базе и ролей по имени (имя пользователь меняет сам).
+ * Демо-аккаунты куратором быть не могут: их id публичны (/auth/mock-users), а при AUTH_MODE=mock в них входит кто угодно.
+ */
+export const isCurator = (env: Env, user: { id: string; isDemo: boolean }) => !user.isDemo && !!env.CURATOR_USER_IDS?.includes(user.id);
+
+export const requireCurator: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!isCurator(c.get('deps').env, c.get('user'))) throw forbidden('Только для кураторов каталога');
+  await next();
+};

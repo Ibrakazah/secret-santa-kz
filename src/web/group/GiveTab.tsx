@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { WishlistView } from '../components/WishlistView';
 import { GiftCard } from '../components/GiftCard';
+import { CatalogFeed } from '../components/CatalogCards';
 import { Link } from 'react-router-dom';
 import { matchCategories, recommend } from '../../shared/gifts';
 import type { Wishlist } from '../../shared/api';
@@ -19,7 +20,24 @@ function CatalogPicks({ wishlist, budget, currency }: { wishlist: Wishlist; budg
   const text = wishlist.items.map((i) => `${i.title} ${i.comment ?? ''}`).join(' ');
   const cats = matchCategories(text);
   const picks = recommend({ interests: cats, budget, currency, dontGift: wishlist.dontGift, limit: 3 });
-  if (!picks.length) return null;
+  return (
+    <>
+      {picks.length > 0 && <HandPicks cats={cats} picks={picks} budget={budget} currency={currency} />}
+      <section className="card stack-sm" aria-labelledby="give-catalog">
+        <div className="card-head">
+          <h2 id="give-catalog">Из каталога</h2>
+        </div>
+        <p className="muted small">
+          {cats.length ? 'Реальные товары по интересам получателя' : 'Интересы получателя пока не видны по вишлисту — показываем свежие карточки'}
+          {budget ? ' в рамках бюджета' : ''}, с учётом «что не дарить». Имя получателя в каталог не передаётся.
+        </p>
+        <CatalogFeed tags={cats} budget={budget} currency={currency} dontGift={wishlist.dontGift} limit={6} compact hideWhenEmpty={false} emptyHint="Под интересы получателя карточек пока нет — загляните в «Идеи подарка» выше." />
+      </section>
+    </>
+  );
+}
+
+function HandPicks({ cats, picks, budget, currency }: { cats: string[]; picks: ReturnType<typeof recommend>; budget: number; currency: string }) {
   return (
     <section className="card stack-sm">
       <div className="card-head">

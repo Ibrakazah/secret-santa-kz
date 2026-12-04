@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
-import { HttpError, safeEqual, type AppEnv, type Deps, type Env } from './http.js';
+import { HttpError, isUuid, safeEqual, type AppEnv, type Deps, type Env } from './http.js';
 import { auth } from './routes/auth.js';
 import { groupsRoutes } from './routes/groups.js';
 import { wishlistRoutes } from './routes/wishlist.js';
 import { unfurlRoutes } from './routes/unfurl.js';
 import { relayRoutes } from './routes/relay.js';
+import { catalogRoutes } from './routes/catalog.js';
 import { pairsRoutes } from './pairs/routes.js';
 import { notifyRoutes } from './notify/routes.js';
 import { runAllJobs, shouldRun } from './jobs.js';
@@ -87,6 +88,7 @@ export function createApp(deps: Deps) {
   app.route('/', pairsRoutes);
   app.route('/', unfurlRoutes);
   app.route('/', relayRoutes);
+  app.route('/', catalogRoutes);
   app.route('/', notifyRoutes);
   return app;
 }
@@ -107,5 +109,9 @@ export function envFromProcess(): Env {
     CRON_SECRET: p.CRON_SECRET || undefined,
     RELAY_TOKEN: p.RELAY_TOKEN || undefined,
     DEMO_RESET: p.DEMO_RESET === '1',
+    CURATOR_USER_IDS: (p.CURATOR_USER_IDS ?? '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => isUuid(s)),
   };
 }

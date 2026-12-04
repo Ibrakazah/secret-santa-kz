@@ -119,7 +119,13 @@ export async function getCache(db: DB, url: string, now: Date): Promise<RelayRes
 
 /** Создаёт задание (или возвращает уже ожидающее для той же ссылки) и чистит мусор.
  *  null — лимит заданий пользователя или общий размер очереди исчерпан (ссылку не ставим, вызывающий отдаст запасной ответ). */
-export async function enqueue(db: DB, url: string, now: Date, userId: string | null = null): Promise<string | null> {
+export async function enqueue(
+  db: DB,
+  url: string,
+  now: Date,
+  userId: string | null = null,
+  limits: { perUser: number; total: number } = { perUser: MAX_JOBS_PER_USER, total: MAX_JOBS_TOTAL },
+): Promise<string | null> {
   const norm = normalizeUrl(url);
   await db.delete(relayJobs).where(lt(relayJobs.createdAt, new Date(now.getTime() - JUNK_TTL_SEC * 1000)));
   const fresh = new Date(now.getTime() - PENDING_TTL_SEC * 1000);
@@ -131,10 +137,10 @@ export async function enqueue(db: DB, url: string, now: Date, userId: string | n
   if (same[0]) return same[0].id;
   const live = and(gt(relayJobs.createdAt, fresh), sql`${relayJobs.status} in ('pending','claimed')`);
   const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(relayJobs).where(live);
-  if (total.n >= MAX_JOBS_TOTAL) return null;
+  if (total.n >= limits.total) return null;
   if (userId) {
     const [mine] = await db.select({ n: sql<number>`count(*)::int` }).from(relayJobs).where(and(live, eq(relayJobs.userId, userId)));
-    if (mine.n >= MAX_JOBS_PER_USER) return null;
+    if (mine.n >= limits.perUser) return null;
   }
   const [row] = await db.insert(relayJobs).values({ url: norm, createdAt: now, userId }).returning({ id: relayJobs.id });
   return row.id;

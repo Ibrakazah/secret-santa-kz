@@ -198,3 +198,53 @@ export const productCache = pgTable('product_cache', {
   result: jsonb('result').notNull(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Краудсорсный каталог подарков: карточки наполняют кураторы (пакетная загрузка ссылок), наружу отдаётся только approved.
+export const catalogItems = pgTable(
+  'catalog_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    url: text('url').notNull(),
+    /** sha256 нормализованной ссылки (market/relay.ts normalizeUrl): одна карточка на товар, как бы ни выглядела ссылка. */
+    urlHash: text('url_hash').notNull(),
+    /** Пустое название — ссылка ещё не разобрана (needsRecheck); публиковать такую карточку нельзя. */
+    title: text('title').notNull().default(''),
+    imageUrl: text('image_url'),
+    price: integer('price'),
+    currency: text('currency'),
+    /** Корзина по цене в тенге (shared/catalog.ts budgetBand), пересчитывается при каждом изменении цены. */
+    budgetBand: text('budget_band'),
+    store: text('store'),
+    /** Теги из закрытой таксономии shared/catalog.ts: интересы, кому, повод. */
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    /** pending → approved | rejected; approved с ≥3 жалобами возвращается в pending. */
+    status: text('status').notNull().default('pending'),
+    /** parse — ссылка из пакетной загрузки или сида, manual — карточка поправлена куратором. */
+    source: text('source').notNull().default('parse'),
+    /** «Разобрать позже»: не успели за бюджет времени или магазин отдал только название из адреса. */
+    needsRecheck: boolean('needs_recheck').notNull().default(false),
+    /** Кто добавил / кто проверил; null — сид-скрипт. Без внешнего ключа: аккаунт могут удалить, карточка остаётся. */
+    addedBy: uuid('added_by'),
+    reviewedBy: uuid('reviewed_by'),
+    reports: integer('reports').notNull().default(0),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('catalog_url_hash_uq').on(t.urlHash),
+    index('catalog_status_created_idx').on(t.status, t.createdAt, t.id),
+    index('catalog_tags_gin').using('gin', t.tags),
+    check('catalog_status_ck', sql`${t.status} in ('pending','approved','rejected')`),
+  ],
+);
+
+// Жалобы на карточки: одна на пользователя (первичный ключ), поэтому счётчик нельзя накрутить повторами.
+export const catalogReports = pgTable(
+  'catalog_reports',
+  {
+    itemId: uuid('item_id').notNull().references(() => catalogItems.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.userId] })],
+);

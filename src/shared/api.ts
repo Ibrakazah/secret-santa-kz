@@ -39,6 +39,8 @@ export const Me = z.object({
   avatar,
   telegramLinked: z.boolean(),
   isDemo: z.boolean(),
+  /** Куратор каталога подарков (id в env CURATOR_USER_IDS): видит очередь модерации и пакетную загрузку. */
+  isCurator: z.boolean(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -282,3 +284,91 @@ export type NotificationsPage = z.infer<typeof NotificationsPage>;
 
 export const TelegramLink = z.object({ url: z.string().nullable(), configured: z.boolean(), code: z.string().optional(), bot: z.string().optional() });
 export type TelegramLink = z.infer<typeof TelegramLink>;
+
+// ---------- каталог подарков ----------
+export const CatalogStatus = z.enum(['pending', 'approved', 'rejected']);
+export type CatalogStatus = z.infer<typeof CatalogStatus>;
+
+/** Карточка в публичной выдаче (только approved). */
+export const CatalogItem = z.object({
+  id: z.string(),
+  url: z.string(),
+  title: z.string(),
+  imageUrl: z.string().nullable(),
+  price: z.number().nullable(),
+  currency: z.string().nullable(),
+  /** корзина по цене в тенге: under5k | 5to15k | 15to30k | over30k; null — цены нет */
+  budgetBand: z.string().nullable(),
+  store: z.string().nullable(),
+  tags: z.array(z.string()),
+  /** сколько запрошенных тегов совпало (0 без фильтра по тегам) */
+  matched: z.number(),
+  checkedAt: z.string().nullable(),
+});
+export type CatalogItem = z.infer<typeof CatalogItem>;
+
+export const CatalogPage = z.object({ items: z.array(CatalogItem), nextCursor: z.string().nullable() });
+export type CatalogPage = z.infer<typeof CatalogPage>;
+
+/** Карточка для куратора: всё то же плюс статус, жалобы и пометка «разобрать позже». */
+export const CuratorItem = CatalogItem.omit({ matched: true }).extend({
+  status: CatalogStatus,
+  source: z.enum(['parse', 'manual']),
+  needsRecheck: z.boolean(),
+  reports: z.number(),
+  addedBy: z.string().nullable(),
+  reviewedBy: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type CuratorItem = z.infer<typeof CuratorItem>;
+
+export const CatalogQueuePage = z.object({
+  items: z.array(CuratorItem),
+  nextCursor: z.string().nullable(),
+  counts: z.object({ pending: z.number(), approved: z.number(), rejected: z.number() }),
+});
+export type CatalogQueuePage = z.infer<typeof CatalogQueuePage>;
+
+export const CATALOG_MAX_IMPORT = 50;
+export const CatalogImportInput = z.object({
+  urls: z.array(z.string().max(2000)).min(1, 'Вставьте хотя бы одну ссылку').max(CATALOG_MAX_IMPORT, `Не больше ${CATALOG_MAX_IMPORT} ссылок за раз`),
+});
+export type CatalogImportInput = z.infer<typeof CatalogImportInput>;
+
+export const CatalogImportRow = z.object({
+  /** ссылка как её прислали */
+  url: z.string(),
+  /** created — карточка создана (pending); duplicate — такая уже есть (item — существующая); invalid — не ссылка/не https/внутренний адрес/не удалось разобрать; later — создана без данных, разобрать позже */
+  result: z.enum(['created', 'duplicate', 'invalid', 'later']),
+  reason: z.string().optional(),
+  item: CuratorItem.optional(),
+  /** откуда теги: ai — ИИ, keywords — словарь, cache — ИИ-ответ из кеша */
+  tagSource: z.enum(['ai', 'cache', 'keywords']).optional(),
+});
+export type CatalogImportRow = z.infer<typeof CatalogImportRow>;
+
+export const CatalogImportResult = z.object({
+  rows: z.array(CatalogImportRow),
+  counts: z.object({ created: z.number(), duplicate: z.number(), invalid: z.number(), later: z.number() }),
+});
+export type CatalogImportResult = z.infer<typeof CatalogImportResult>;
+
+export const CatalogPatchInput = z.object({
+  title: z.string().trim().min(1, 'Введите название').max(120).optional(),
+  price: z.number().int().min(0).max(100_000_000).nullable().optional(),
+  currency: z.enum(['KZT', 'RUB', 'USD', 'EUR']).nullable().optional(),
+  imageUrl: z.string().trim().max(2000).nullable().optional(),
+  tags: z.array(z.string().max(40)).max(20).optional(),
+  status: CatalogStatus.optional(),
+});
+export type CatalogPatchInput = z.infer<typeof CatalogPatchInput>;
+
+export const CatalogRecheckResult = z.object({ item: CuratorItem, refreshed: z.boolean() });
+export type CatalogRecheckResult = z.infer<typeof CatalogRecheckResult>;
+
+export const CatalogBatchRecheckInput = z.object({ ids: z.array(z.string().uuid()).min(1).max(CATALOG_MAX_IMPORT) });
+export const CatalogBatchRecheckResult = z.object({ items: z.array(CuratorItem), refreshed: z.number(), left: z.number() });
+export type CatalogBatchRecheckResult = z.infer<typeof CatalogBatchRecheckResult>;
+
+export const CatalogReportResult = z.object({ ok: z.literal(true), already: z.boolean(), hidden: z.boolean() });
+export type CatalogReportResult = z.infer<typeof CatalogReportResult>;

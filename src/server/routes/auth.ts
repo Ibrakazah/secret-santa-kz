@@ -4,7 +4,7 @@ import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, type Me, type AuthConfig } from '../../shared/api.js';
 import { users, tgLinkTokens } from '../db/schema.js';
-import { body, createSession, destroySession, requireAuth, notFound, rateLimit, clientIp, HttpError, type AppEnv, type SessionUser } from '../http.js';
+import { body, createSession, destroySession, requireAuth, notFound, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
 
 export const DEMO_USERS = [
@@ -16,12 +16,13 @@ export const DEMO_USERS = [
   { name: 'Тимур', avatar: 'penguin' },
 ] as const;
 
-export const toMe = (u: SessionUser): Me => ({
+export const toMe = (u: SessionUser, env: Env): Me => ({
   id: u.id,
   name: u.name,
   avatar: u.avatar as Me['avatar'],
   telegramLinked: u.tgChatId != null,
   isDemo: u.isDemo,
+  isCurator: isCurator(env, u),
 });
 
 export const auth = new Hono<AppEnv>();
@@ -49,7 +50,7 @@ auth.post('/auth/mock-login', async (c) => {
   const [u] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.isDemo, true), isNull(users.deletedAt)));
   if (!u) throw notFound('Пользователь не найден');
   await createSession(c, u.id);
-  return c.json(toMe(u));
+  return c.json(toMe(u, c.get('deps').env));
 });
 
 auth.post('/auth/mock-register', async (c) => {
@@ -59,7 +60,7 @@ auth.post('/auth/mock-register', async (c) => {
   await rateLimit(db, `register:${clientIp(c)}`, 20, 3600, now());
   const [u] = await db.insert(users).values({ name: input.name, avatar: input.avatar }).returning();
   await createSession(c, u.id);
-  return c.json(toMe(u));
+  return c.json(toMe(u, c.get('deps').env));
 });
 
 // ---------- вход по почте и паролю ----------
@@ -96,7 +97,7 @@ auth.post('/auth/register', async (c) => {
     .values({ email: input.email, passwordHash: await hashPassword(input.password), name: input.name, avatar: input.avatar })
     .returning();
   await createSession(c, u.id);
-  return c.json(toMe(u));
+  return c.json(toMe(u, c.get('deps').env));
 });
 
 auth.post('/auth/login', async (c) => {
@@ -109,7 +110,7 @@ auth.post('/auth/login', async (c) => {
     throw new HttpError(401, 'unauthorized', 'Неверная почта или пароль');
   }
   await createSession(c, u.id);
-  return c.json(toMe(u));
+  return c.json(toMe(u, c.get('deps').env));
 });
 
 auth.post('/auth/logout', async (c) => {
@@ -117,13 +118,13 @@ auth.post('/auth/logout', async (c) => {
   return c.body(null, 204);
 });
 
-auth.get('/me', requireAuth, (c) => c.json(toMe(c.get('user'))));
+auth.get('/me', requireAuth, (c) => c.json(toMe(c.get('user'), c.get('deps').env)));
 
 auth.patch('/me', requireAuth, async (c) => {
   const input = await body(c, PatchMeInput);
   const { db } = c.get('deps');
   const [u] = await db.update(users).set(input).where(eq(users.id, c.get('user').id)).returning();
-  return c.json(toMe(u));
+  return c.json(toMe(u, c.get('deps').env));
 });
 
 auth.delete('/me', requireAuth, async (c) => {

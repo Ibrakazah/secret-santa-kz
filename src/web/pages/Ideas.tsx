@@ -6,6 +6,8 @@ import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { money, plural } from '../lib/format';
 import { GiftCard } from '../components/GiftCard';
+import { CatalogFeed } from '../components/CatalogCards';
+import type { CatalogItem } from '../../shared/api';
 import { Icon } from '../components/Icon';
 
 const BUDGETS_KZT = [5000, 10000, 20000, 50000, 0];
@@ -35,6 +37,13 @@ export function IdeasPage() {
     (r: (typeof list)[number]) =>
       api(`/groups/${groupId}/wishlist/items`, { body: { title: r.title, comment: r.why, price: r.priceMax, currency } }).then(() => r.id),
     { invalidate: groupId ? [['wishlist', groupId]] : [], onSuccess: (id) => setAdded((s) => new Set(s).add(id)) },
+  );
+
+  // карточки из общего каталога добавляем в вишлист вместе со ссылкой, фото и ценой
+  const addCat = useAct(
+    (it: CatalogItem) =>
+      api(`/groups/${groupId}/wishlist/items`, { body: { title: it.title.slice(0, 120), url: it.url, imageUrl: it.imageUrl, price: it.price, currency: it.currency } }).then(() => it.id),
+    { invalidate: groupId ? [['wishlist', groupId]] : [], onSuccess: (id) => setAdded((s) => new Set(s).add(`cat:${id}`)) },
   );
 
   const toggle = (id: string) => {
@@ -125,6 +134,27 @@ export function IdeasPage() {
           Показать ещё {Math.min(12, list.length - shown)} из {list.length - shown}
         </button>
       )}
+      <section className="stack-sm" aria-labelledby="from-catalog">
+        <h2 className="section-title" id="from-catalog">Из каталога</h2>
+        <p className="hint-dark cat-lead">Реальные товары с ценой и ссылкой — их проверили кураторы{picked.length ? ' под выбранные интересы' : ''}.</p>
+        <CatalogFeed
+          tags={picked}
+          budget={budget}
+          currency={currency}
+          renderAction={
+            groupId
+              ? (it) => {
+                  const done = added.has(`cat:${it.id}`);
+                  return (
+                    <button type="button" className="btn btn-sm btn-primary" disabled={done || addCat.isPending} onClick={() => addCat.mutate(it)} aria-label={done ? `В вишлисте: ${it.title}` : `Добавить в вишлист: ${it.title}`}>
+                      {done ? <><Icon name="check" size={16} /> В вишлисте</> : <><Icon name="plus" size={16} /> В вишлист</>}
+                    </button>
+                  );
+                }
+              : undefined
+          }
+        />
+      </section>
       <p className="hint-dark">Цены — ориентир по Казахстану. Ссылка ведёт на поиск в Kaspi: конкретный товар и продавца выбираете вы.</p>
     </div>
   );

@@ -6,6 +6,8 @@ import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { Sheet } from '../components/Sheet';
 import { GiftCard } from '../components/GiftCard';
+import { CatalogFeed } from '../components/CatalogCards';
+import type { CatalogItem } from '../../shared/api';
 import { Icon } from '../components/Icon';
 
 const DONT = ['сладкое', 'алкоголь', 'косметику', 'парфюм', 'свечи', 'одежду', 'кружки', 'игрушки', 'носки', 'книги'];
@@ -33,6 +35,8 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
   const [clothes, setClothes] = useState('');
   const [shoes, setShoes] = useState('');
   const [chosen, setChosen] = useState<Set<string> | null>(null);
+  // карточки из общего каталога, отмеченные в конце опросника (id → карточка, чтобы сохранить без повторного запроса)
+  const [catSel, setCatSel] = useState<Map<string, CatalogItem>>(new Map());
   const qc = useQueryClient();
 
   const dontText = mergeList(wishlist.dontGift, [...dont, ...dontOther.split(',')]);
@@ -60,6 +64,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
   const reset = () => {
     setStep(0);
     setChosen(null);
+    setCatSel(new Map());
   };
   const close = () => {
     onClose();
@@ -71,6 +76,10 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
       const titles = new Set(wishlist.items.map((i) => i.title.toLowerCase()));
       for (const r of ideas.filter((i) => sel.has(i.id) && !titles.has(i.title.toLowerCase()))) {
         await api(`/groups/${groupId}/wishlist/items`, { body: { title: r.title, comment: r.why, price: r.priceMax, currency } });
+      }
+      for (const it of catSel.values()) {
+        if (titles.has(it.title.toLowerCase())) continue;
+        await api(`/groups/${groupId}/wishlist/items`, { body: { title: it.title.slice(0, 120), url: it.url, imageUrl: it.imageUrl, price: it.price, currency: it.currency } });
       }
       const sizes = mergeList(wishlist.sizes, [clothes && `одежда ${clothes}`, shoes && `обувь ${shoes}`].filter(Boolean) as string[]);
       if (dontText !== wishlist.dontGift || sizes !== wishlist.sizes) {
@@ -104,7 +113,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
           )}
           {last ? (
             <button className="btn btn-primary" onClick={() => save.mutate()} disabled={save.isPending}>
-              {save.isPending ? 'Сохраняем…' : sel.size ? `В вишлист: ${sel.size}` : 'Сохранить ответы'}
+              {save.isPending ? 'Сохраняем…' : sel.size + catSel.size ? `В вишлист: ${sel.size + catSel.size}` : 'Сохранить ответы'}
             </button>
           ) : (
             <button className="btn btn-primary" onClick={() => setStep(step + 1)}>
@@ -232,6 +241,40 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
                 );
               })}
             </ul>
+            <div className="stack-sm quiz-catalog">
+              <h3>Из каталога</h3>
+              <p className="muted small">Настоящие товары со ссылкой и ценой — их проверили кураторы.</p>
+              <CatalogFeed
+                tags={interests}
+                budget={budget}
+                currency={currency}
+                dontGift={dontText}
+                limit={6}
+                compact
+                hideWhenEmpty
+                renderAction={(it) => {
+                  const on = catSel.has(it.id);
+                  return (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${on ? 'btn-gold' : 'btn-primary'}`}
+                      aria-pressed={on}
+                      aria-label={on ? `Убрать из вишлиста: ${it.title}` : `Добавить в вишлист: ${it.title}`}
+                      onClick={() =>
+                        setCatSel((m) => {
+                          const n = new Map(m);
+                          if (on) n.delete(it.id);
+                          else n.set(it.id, it);
+                          return n;
+                        })
+                      }
+                    >
+                      {on ? <><Icon name="check" size={16} /> Выбрано</> : <><Icon name="plus" size={16} /> В вишлист</>}
+                    </button>
+                  );
+                }}
+              />
+            </div>
             {(dont.length > 0 || dontOther || clothes || shoes) && (
               <p className="notice notice-info small">
                 Также сохраним: {[dont.length || dontOther ? 'что не дарить' : '', clothes || shoes ? 'размеры' : ''].filter(Boolean).join(' и ')}.

@@ -115,9 +115,9 @@ export async function giftIdeas(
 /** Реальный клиент OpenRouter (OpenAI-совместимый). */
 export function openRouterClient(apiKey: string, publicUrl: string) {
   return {
-    async complete({ system, user, models }: { system: string; user: string; models: string[] }) {
+    async complete({ system, user, models, maxTokens, timeoutMs }: { system: string; user: string; models: string[]; maxTokens?: number; timeoutMs?: number }) {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 20_000);
+      const t = setTimeout(() => ctrl.abort(), timeoutMs ?? 20_000);
       try {
         const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
@@ -136,7 +136,7 @@ export function openRouterClient(apiKey: string, publicUrl: string) {
             ],
             response_format: { type: 'json_object' },
             reasoning: { effort: 'low', exclude: true },
-            max_tokens: 1500,
+            max_tokens: maxTokens ?? 1500,
             temperature: 0.8,
           }),
         });
