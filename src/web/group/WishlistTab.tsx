@@ -144,17 +144,19 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
   };
 
   // ссылку набрали руками: разбираем после паузы в наборе, не дожидаясь ухода из поля
+  // (только ссылка на страницу, а не голый домен: каждый запрос тратит часовой лимит разбора)
   useEffect(() => {
     const u = url.trim();
-    if (!isHttp(u) || u === lastFetched.current) return;
+    if (!item || !isHttp(u) || u === lastFetched.current) return;
     try {
-      if (!new URL(u).hostname.includes('.')) return;
+      const p = new URL(u);
+      if (!p.hostname.includes('.') || p.pathname.replace(/\/+$/, '').length < 4) return;
     } catch {
       return;
     }
-    const t = setTimeout(() => unfurl(u), 900);
+    const t = setTimeout(() => unfurl(u), 1500);
     return () => clearTimeout(t);
-  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [url, item]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasPreview = !fetching && !!(found || imageUrl);
 

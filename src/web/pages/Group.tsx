@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useGroup, useNotifications } from '../lib/hooks';
-import { api } from '../lib/api';
+import { useGroup } from '../lib/hooks';
+import { noteTab, useMarkNotesRead } from '../lib/notes';
 import { budgetText, dateRu, daysUntil, plural } from '../lib/format';
 import { Illu, IlluEnvelope } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
@@ -64,16 +63,6 @@ function GroupSkeleton() {
   );
 }
 
-/** На какую вкладку группы ведёт ссылка уведомления: null — на группу вообще, undefined — не на эту группу. */
-function noteTab(link: string, groupId: string): string | null | undefined {
-  const u = new URL(link, 'http://x');
-  const m = u.pathname.match(/^\/g\/([^/]+)(?:\/([^/]+))?\/?$/);
-  if (!m || m[1] !== groupId) return undefined;
-  if (!m[2]) return null;
-  if (m[2] === 'chat') return u.searchParams.get('side') === 'santa' ? 'santa' : 'give';
-  return m[2];
-}
-
 export function GroupPage() {
   const { id = '', tab } = useParams();
   const nav = useNavigate();
@@ -84,10 +73,13 @@ export function GroupPage() {
   const loc = useLocation();
   // Чат с получателем живёт во «Кому я дарю» (виден после распаковки коробки), с Сантой — в «Мой Санта».
   // Бейдж открытого на экране треда не показываем: он уже читается.
-  const unread = useChatUnread(id, drawn, tab === 'santa' ? 'santa' : tab === 'give' && isUnwrapped(id) ? 'recipient' : null);
+  const isOrg = q.data?.me.isOrganizer ?? false;
+  const allowed = (t?: string): t is TabId =>
+    !!t && (['wishlist', 'people'].includes(t) || (drawn && ['give', 'santa', 'reveal'].includes(t)) || (isOrg && t === 'manage'));
+  const shown: TabId = allowed(tab) ? tab : status === 'revealed' ? 'reveal' : status === 'drawn' ? 'give' : 'people';
+  const unread = useChatUnread(id, drawn, shown === 'santa' ? 'santa' : shown === 'give' && isUnwrapped(id) ? 'recipient' : null);
   const barRef = useRef<HTMLDivElement>(null);
 
-  const isOrg = q.data?.me.isOrganizer ?? false;
   // Порядок вкладок фиксирован: недоступные скрываются, остальные не переставляются.
   const tabs: { id: TabId; label: string; badge?: number; fresh?: boolean }[] = [];
   if (drawn) {
@@ -99,27 +91,16 @@ export function GroupPage() {
   if (drawn) tabs.push({ id: 'reveal', label: 'Раскрытие', fresh: status === 'revealed' });
   if (isOrg) tabs.push({ id: 'manage', label: 'Управление' });
 
-  const def: TabId = status === 'revealed' ? 'reveal' : status === 'drawn' ? 'give' : 'people';
-  const active: TabId = (tabs.find((t) => t.id === tab)?.id ?? def) as TabId;
+  const active: TabId = shown;
 
   // Уведомления этой группы, которые ведут на открытый сейчас экран, считаем прочитанными:
   // человек и так видит то, о чём они сообщают, а счётчик на колокольчике не должен висеть.
-  const qc = useQueryClient();
-  const notes = useNotifications(!!q.data).data;
-  useEffect(() => {
-    if (!q.data || !notes) return;
-    const ids = notes.items
-      .filter((n) => !n.read && n.link && noteTab(n.link, id) !== undefined)
-      .filter((n) => {
-        const t = noteTab(n.link!, id);
-        return t === null || t === active;
-      })
-      .map((n) => n.id);
-    if (!ids.length) return;
-    api('/notifications/read', { body: { ids } })
-      .then(() => qc.invalidateQueries({ queryKey: ['notifications'] }))
-      .catch(() => {});
-  }, [notes, active, id, q.data !== undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Сообщения чата — нет: чат может быть ещё скрыт (коробка не распакована), их гасит сам блок чата.
+  useMarkNotesRead(!!q.data, (n) => {
+    if (n.kind === 'message') return false;
+    const t = noteTab(n.link!, id);
+    return t === null || (t !== undefined && t === active);
+  }, [active, id]);
 
   const activeLabel = tabs.find((t) => t.id === active)?.label;
   useTitle(q.data ? `${activeLabel} · ${q.data.group.name}` : 'Группа');

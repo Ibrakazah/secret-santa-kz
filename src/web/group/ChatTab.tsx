@@ -8,6 +8,7 @@ import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
+import { noteTab, useMarkNotesRead } from '../lib/notes';
 
 /** Текст сообщения: скрытые сервером фрагменты (▒▒▒) выделены и поясняют, почему скрыты. */
 function MessageText({ m }: { m: Message }) {
@@ -54,7 +55,9 @@ type Unread = { total: number; recipient: number; santa: number };
 export function useChatUnread(groupId: string, enabled: boolean, activeSide: ChatSide | null): Unread {
   const r = useChat(groupId, 'recipient', false, enabled);
   const s = useChat(groupId, 'santa', false, enabled);
-  const rec = activeSide === 'recipient' ? 0 : (r.data?.unread ?? 0);
+  // получатель удалил аккаунт — чат с ним не показывается, значит и бейдж не погасить: не считаем
+  const who = useRecipient(groupId, enabled);
+  const rec = activeSide === 'recipient' || who.data?.gone ? 0 : (r.data?.unread ?? 0);
   const san = activeSide === 'santa' ? 0 : (s.data?.unread ?? 0);
   return { total: rec + san, recipient: rec, santa: san };
 }
@@ -248,6 +251,8 @@ function Conversation({
 export function ChatSection({ groupId, side, jump }: { groupId: string; side: ChatSide; jump: boolean }) {
   const rec = useRecipient(groupId, side === 'recipient');
   const hid = `chat-title-${side}`;
+  // чат на экране — уведомления о его сообщениях прочитаны
+  useMarkNotesRead(true, (n) => n.kind === 'message' && noteTab(n.link!, groupId) === (side === 'santa' ? 'santa' : 'give'), [groupId, side]);
   return (
     <section className="chat-section stack-sm" id="chat" aria-labelledby={hid}>
       <div className="chat-section-head">

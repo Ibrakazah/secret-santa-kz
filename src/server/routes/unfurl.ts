@@ -291,7 +291,7 @@ export function toTenge(r: UnfurlResult): UnfurlResult {
 unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   const { url } = await body(c, UnfurlInput);
   const { db, now, fetchPage } = c.get('deps');
-  await rateLimit(db, `unfurl:${c.get('user').id}`, 30, 3600, now());
+  await rateLimit(db, `unfurl:${c.get('user').id}`, 60, 3600, now());
   // ссылка WB может стоить до 40 запросов к CDN — для неё отдельный, более строгий лимит
   if (storeOf(url)?.id === 'wildberries') await rateLimit(db, `unfurl-wb:${c.get('user').id}`, 15, 3600, now());
   const started = Date.now();

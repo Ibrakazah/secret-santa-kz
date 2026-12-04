@@ -22,7 +22,12 @@ async function decode(file: File): Promise<{ src: CanvasImageSource; w: number; 
     const img = new Image();
     img.decoding = 'async';
     img.src = url;
-    await img.decode();
+    try {
+      await img.decode();
+    } catch {
+      // браузер не умеет этот формат (чаще всего HEIC с iPhone в Chrome на компьютере) — сообщение браузера английское
+      throw new Error('Не получилось открыть фото. Попробуйте JPG или PNG — на iPhone можно сделать скриншот снимка');
+    }
     return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: () => {} };
   } finally {
     URL.revokeObjectURL(url);

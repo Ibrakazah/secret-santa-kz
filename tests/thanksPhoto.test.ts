@@ -7,10 +7,11 @@ import { thanks } from '../src/server/db/schema';
 const T0 = new Date('2026-12-20T05:00:00Z');
 const NAMES = ['Алия', 'Бекзат', 'Дана', 'Ерлан', 'Жанар'];
 
-/** Похожий на JPEG буфер: SOI + APP0 + «тело» + EOI. Сервер проверяет только сигнатуру и размер. */
-function fakeJpeg(size = 2048) {
+/** Похожий на JPEG буфер: SOI + APP0 (JFIF) + SOS + «данные скана» + EOI. Сервер проверяет сигнатуру, маркеры и размер. */
+function fakeJpeg(size = 2048, extra: number[] = []) {
+  const head = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 1, 1, 0, 0, 1, 0, 1, 0, 0, ...extra, 0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0];
   const b = Buffer.alloc(size, 0x42);
-  b.set([0xff, 0xd8, 0xff, 0xe0], 0);
+  b.set(head, 0);
   b.set([0xff, 0xd9], size - 2);
   return b;
 }
@@ -65,7 +66,7 @@ describe('фото к благодарности', () => {
     expect(rv.text).not.toContain(b64(jpeg).slice(0, 40)); // байтов фото в JSON нет
     const pair = rv.json.pairs.find((p: any) => p.receiver.name === 'Дана');
     expect(pair.thanks).toBe('Спасибо, Санта!');
-    expect(pair.thanksPhotoUrl).toMatch(new RegExp(`^/api/groups/${group.id}/thanks/[0-9a-f-]{36}/photo\\?v=4096$`));
+    expect(pair.thanksPhotoUrl).toMatch(new RegExp(`^/api/groups/${group.id}/thanks/[0-9a-f-]{36}/photo\\?v=[0-9a-f]{12}$`));
     for (const p of rv.json.pairs.filter((p: any) => p !== pair)) expect(p.thanksPhotoUrl).toBeNull();
 
     for (const c of clients) {
@@ -138,5 +139,24 @@ describe('фото к благодарности', () => {
     expect((await clients[2].del('/me')).status).toBe(204);
     [row] = await db.select().from(thanks).where(eq(thanks.text, 'Четыре'));
     expect(row.photo).toBeNull();
+  });
+
+  it('сервер вырезает EXIF и комментарии (геометка автора не уходит группе), JFIF оставляет', async () => {
+    const { clients, group, db } = await drawn();
+    await clients[0].post(`/groups/${group.id}/reveal/open`, { confirmEarly: true });
+    const gps = [...Buffer.from('Exif\0\0GPSLatitude=43.2')];
+    const exif = [0xff, 0xe1, 0, gps.length + 2, ...gps];
+    const com = [0xff, 0xfe, 0, 7, ...Buffer.from('hello')];
+    const r = await clients[2].post(`/groups/${group.id}/thanks`, { text: 'Спасибо', photo: b64(fakeJpeg(2048, [...exif, ...com])) });
+    expect(r.status).toBe(204);
+    const [row] = await db.select().from(thanks);
+    const saved = Buffer.from(row.photo as Uint8Array);
+    expect(saved.includes(Buffer.from('GPSLatitude'))).toBe(false);
+    expect(saved.includes(Buffer.from('hello'))).toBe(false);
+    expect(saved.includes(Buffer.from('JFIF'))).toBe(true);
+    expect(saved.length).toBe(2048 - exif.length - com.length);
+    // обрыв внутри сегмента — 400, а не сохранение мусора
+    const broken = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x7f, 0xff, 0x00, 0xff, 0xd9]);
+    expect((await clients[2].post(`/groups/${group.id}/thanks`, { text: 'x', photo: b64(broken) })).status).toBe(400);
   });
 });

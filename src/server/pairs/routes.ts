@@ -262,7 +262,7 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
   // Раскрыто всё сразу: вся цепочка «Санта → получатель» одним списком — в этом и смысл раскрытия.
   // Само фото не читаем: только признак и длину (как версию адреса, чтобы замена фото не застряла в кеше браузера).
   const rows = await db
-    .select({ a: assignments, thanks: thanks.text, photoLen: sql<number | null>`octet_length(${thanks.photo})` })
+    .select({ a: assignments, thanks: thanks.text, photoVer: sql<string | null>`left(md5(${thanks.photo}), 12)` })
     .from(assignments)
     .leftJoin(thanks, eq(thanks.assignmentId, assignments.id))
     .where(eq(assignments.groupId, group.id));
@@ -278,11 +278,11 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     const x = cards.get(id);
     return { name: x?.name ?? GONE_NAME, avatar: (x?.avatar ?? 'gift') as any };
   };
-  const pairs: RevealResult['pairs'] = rows.map(({ a, thanks: t, photoLen }) => ({
+  const pairs: RevealResult['pairs'] = rows.map(({ a, thanks: t, photoVer }) => ({
     giver: card(a.giverId),
     receiver: card(a.receiverId),
     thanks: t ?? null,
-    thanksPhotoUrl: t != null && photoLen != null ? `/api/groups/${group.id}/thanks/${a.id}/photo?v=${Number(photoLen)}` : null,
+    thanksPhotoUrl: t != null && photoVer != null ? `/api/groups/${group.id}/thanks/${a.id}/photo?v=${photoVer}` : null,
     toMe: a.receiverId === meId,
   }));
   pairs.sort((x, y) => x.giver.name.localeCompare(y.giver.name, 'ru'));
@@ -301,7 +301,38 @@ function decodeThanksPhoto(b64: string): Uint8Array {
   const n = bytes.length;
   const jpeg = n >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[n - 2] === 0xff && bytes[n - 1] === 0xd9;
   if (!jpeg) throw new HttpError(400, 'validation', 'Подходит только фото в формате JPEG');
-  return bytes;
+  return stripJpegMeta(bytes);
+}
+
+/**
+ * Убирает из JPEG метаданные: EXIF и XMP (APP1, там геометка и модель телефона), прочие APPn и комментарии.
+ * Браузер и так перекодирует фото через canvas, но сервер не полагается на клиента: геометка автора не должна уйти группе.
+ * Оставляем APP0 (JFIF) и APP14 (Adobe: от него зависят цвета). После начала скана (SOS) байты копируются как есть.
+ */
+export function stripJpegMeta(b: Uint8Array): Uint8Array {
+  const bad = () => new HttpError(400, 'validation', 'Фото повреждено: ожидается JPEG');
+  const out: Uint8Array[] = [b.subarray(0, 2)];
+  let i = 2;
+  while (i < b.length) {
+    if (b[i] !== 0xff) throw bad();
+    const m = b[i + 1];
+    if (m === 0xff) { i++; continue; } // заполняющие байты перед маркером
+    if (m === 0xd9) { out.push(b.subarray(i)); break; }
+    if (m >= 0xd0 && m <= 0xd7) throw bad(); // RSTn вне скана
+    if (i + 4 > b.length) throw bad();
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) throw bad();
+    const end = i + 2 + len;
+    if (m === 0xda) { out.push(b.subarray(i)); break; } // SOS: дальше данные скана до конца файла
+    const meta = (m >= 0xe1 && m <= 0xef && m !== 0xee) || m === 0xfe;
+    if (!meta) out.push(b.subarray(i, end));
+    i = end;
+  }
+  const total = out.reduce((n, x) => n + x.length, 0);
+  const res = new Uint8Array(total);
+  let at = 0;
+  for (const x of out) { res.set(x, at); at += x.length; }
+  return res;
 }
 
 pairsRoutes.post('/groups/:id/thanks', requireAuth, async (c) => {
