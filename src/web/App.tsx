@@ -1,4 +1,4 @@
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
 import { OfflineBar } from './components/OfflineBar';
@@ -10,12 +10,12 @@ import { useMe } from './lib/hooks';
 import { useTitle } from './lib/title';
 import { AuthPage } from './pages/Auth';
 import { HomePage } from './pages/Home';
-import { NewGroupPage } from './pages/NewGroup';
 import { JoinPage } from './pages/Join';
-import { GroupPage } from './pages/Group';
-import { ProfilePage } from './pages/Profile';
-import { IdeasPage } from './pages/Ideas';
-import { CuratePage } from './pages/Curate';
+const CuratePage = lazy(() => import('./pages/Curate').then((m) => ({ default: m.CuratePage })));
+const IdeasPage = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.IdeasPage })));
+const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
+const GroupPage = lazy(() => import('./pages/Group').then((m) => ({ default: m.GroupPage })));
+const NewGroupPage = lazy(() => import('./pages/NewGroup').then((m) => ({ default: m.NewGroupPage })));
 
 export class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
   state = { err: false };
@@ -63,7 +63,9 @@ function Shell() {
       <main className="page" id="main" tabIndex={-1}>
         {/* key: ошибка рендера на одном экране не должна «залипать» на всех остальных */}
         <Boundary key={pathname}>
-          <Outlet />
+          <Suspense fallback={<Spinner label="Загружаем…" />}>
+            <Outlet />
+          </Suspense>
         </Boundary>
       </main>
       <footer className="foot">С Новым годом! Пары знает только Санта.</footer>
