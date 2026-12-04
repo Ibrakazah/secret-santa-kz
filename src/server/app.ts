@@ -9,6 +9,7 @@ import { pairsRoutes } from './pairs/routes.js';
 import { notifyRoutes } from './notify/routes.js';
 import { runAllJobs, shouldRun } from './jobs.js';
 import { resetDemo } from './demo.js';
+import { flushOutbox } from './notify/events.js';
 
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>().basePath('/api');
@@ -25,6 +26,12 @@ export function createApp(deps: Deps) {
   app.use('*', async (c, next) => {
     await next();
     if (c.req.path === '/api/cron' || c.req.path === '/api/health') return;
+    // Изменяющий запрос мог создать уведомления — досылаем их в Telegram сразу, не дожидаясь тика.
+    if (c.req.method !== 'GET' && deps.telegram) {
+      deps.defer(
+        flushOutbox(deps.db, (id, t, l) => deps.telegram!.send(id, t, l), deps.env.PUBLIC_URL).catch((e) => console.error('tg flush failed', e?.message)),
+      );
+    }
     deps.defer(
       (async () => {
         if (await shouldRun(deps.db, 'tick', 60, deps.now())) await runAllJobs(deps);

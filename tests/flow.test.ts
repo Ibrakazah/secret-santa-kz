@@ -357,3 +357,28 @@ describe('отмена жеребьёвки', () => {
     expect((await clients[0].post(`/groups/${group.id}/draw/cancel`)).status).toBe(409);
   });
 });
+
+describe('доставка в Telegram', () => {
+  it('сообщение в чате уходит в Telegram сразу после запроса, параллельные досылки не дублируют', async () => {
+    const { users: usersTable } = await import('../src/server/db/schema');
+    const { flushOutbox } = await import('../src/server/notify/events');
+    const { eq } = await import('drizzle-orm');
+    const env = await setup();
+    const { clients, users, group } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    for (let i = 0; i < users.length; i++) await env.db.update(usersTable).set({ tgChatId: 500 + i }).where(eq(usersTable.id, users[i].id));
+    await clients[0].post(`/groups/${group.id}/draw`);
+    await env.settle();
+    const before = env.sent.length;
+    expect(before).toBe(3); // «жеребьёвка прошла» каждому — без cron
+
+    await clients[0].post(`/groups/${group.id}/chat/recipient`, { text: 'привет' });
+    await env.settle();
+    expect(env.sent.length).toBe(before + 1);
+    expect(env.sent.at(-1)!.text).toContain('Тайный Санта написал вам');
+
+    // гонка досылок: три параллельных прогона не отправят ничего повторно
+    const send = (id: number, t: string, l: string | null) => env.deps.telegram!.send(id, t, l);
+    await Promise.all([1, 2, 3].map(() => flushOutbox(env.db, send, 'https://santa.test')));
+    expect(env.sent.length).toBe(before + 1);
+  });
+});

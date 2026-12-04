@@ -161,12 +161,18 @@ export async function flushOutbox(db: DB, send: ((chatId: number, text: string, 
     .limit(50);
   let sent = 0;
   for (const { n, chat } of pending) {
+    // Сначала «забираем» уведомление атомарно: параллельные досылки (после запроса, ленивый тик, cron) не отправят его дважды.
+    const claimed = await db
+      .update(notifications)
+      .set({ tgSentAt: new Date() })
+      .where(and(eq(notifications.id, n.id), isNull(notifications.tgSentAt)))
+      .returning({ id: notifications.id });
+    if (!claimed.length) continue;
     try {
       await send(chat!, `<b>${escapeHtml(n.title)}</b>\n${escapeHtml(n.body)}`, n.link ? publicUrl + n.link : null);
-      await db.update(notifications).set({ tgSentAt: new Date() }).where(eq(notifications.id, n.id));
       sent++;
     } catch {
-      await db.update(notifications).set({ tgAttempts: sql`${notifications.tgAttempts} + 1` }).where(eq(notifications.id, n.id));
+      await db.update(notifications).set({ tgSentAt: null, tgAttempts: sql`${notifications.tgAttempts} + 1` }).where(eq(notifications.id, n.id));
     }
   }
   return sent;
