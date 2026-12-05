@@ -127,25 +127,34 @@ export async function translateIdeas(deps: Deps, userId: string, input: IdeasInp
     throw e;
   }
   const src = ru.ideas as GiftIdea[];
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const raw = await Promise.race([
-      ai.complete({ system: TRANSLATE_PROMPT[input.lang], user: JSON.stringify({ items: src.map((i) => ({ title: i.title, why: i.why })) }), models: TRANSLATE_MODELS[input.lang].length ? TRANSLATE_MODELS[input.lang] : env.AI_MODELS, timeoutMs }),
-      new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error('ai timeout')), timeoutMs + 200))),
-    ]);
-    const a = raw.indexOf('{');
-    const b = raw.lastIndexOf('}');
-    const out = Translated.parse(JSON.parse(raw.slice(a, b + 1))).items;
-    if (out.length !== src.length || out.some((o) => MIXED.test(`${o.title} ${o.why}`))) return null;
-    // цены и поисковый запрос — из русской подборки: модель перевода их не трогает
-    const ideas = src.map((i, n) => ({ ...i, title: out[n].title.slice(0, 80), why: (out[n].why || i.why).slice(0, 160) }));
-    await db.insert(aiCache).values({ hash: keyL, ideas }).onConflictDoNothing();
-    return { ideas, source: 'ai' };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  const user = JSON.stringify({ items: src.map((i) => ({ title: i.title, why: i.why })) });
+  // Каждая модель — отдельный вызов со своим таймаутом; ответ без нужного числа пунктов или с латиницей внутри слов — брак.
+  const attempt = async (models: string[], ms: number) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const raw = await Promise.race([
+        ai.complete({ system: TRANSLATE_PROMPT[input.lang], user, models, timeoutMs: ms }),
+        new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error('ai timeout')), ms + 200))),
+      ]);
+      const out = Translated.parse(JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1))).items;
+      if (out.length !== src.length || out.some((o) => MIXED.test(`${o.title} ${o.why}`))) return null;
+      return out;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  // kk: DeepSeek переводит лучше, но бывает дольше 7 с; параллельно запасной быстрый перевод основной цепочкой.
+  const [best, spare] = TRANSLATE_MODELS[input.lang].length
+    ? [attempt(TRANSLATE_MODELS[input.lang], timeoutMs - 1000), attempt(env.AI_MODELS, timeoutMs - 1000)]
+    : [attempt(env.AI_MODELS, timeoutMs), Promise.resolve(null)];
+  const out = (await best) ?? (await spare);
+  if (!out) return null;
+  // цены и поисковый запрос — из русской подборки: модель перевода их не трогает
+  const ideas = src.map((i, n) => ({ ...i, title: out[n].title.slice(0, 80), why: (out[n].why || i.why).slice(0, 160) }));
+  await db.insert(aiCache).values({ hash: keyL, ideas }).onConflictDoNothing();
+  return { ideas, source: 'ai' };
 }
 
 async function generateRu(deps: Deps, userId: string, input: IdeasInput, timeoutMs: number): Promise<IdeasResult> {

@@ -67,7 +67,7 @@ describe('ИИ-идеи на языке Санты', () => {
     expect(again).toMatchObject({ source: 'cache' });
     expect(again.translate).toBeUndefined();
     expect(again.ideas[0].title).toBe('Тау картасы');
-    expect(systems).toHaveLength(2);
+    expect(systems).toHaveLength(3); // подборка + два параллельных перевода (DeepSeek и запасной)
     // русскому Санте перевод не нужен
     expect((await g.clients[1].post(`/groups/${g.group.id}/recipient/ideas/translate`)).status).toBe(409);
   });
