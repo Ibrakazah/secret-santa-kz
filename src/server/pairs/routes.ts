@@ -21,6 +21,7 @@ import { botReceives, botReply, botSantaBuys } from './bots.js';
 import { groupNames } from './redact.js';
 import { revealIfDue, revealNow, revealStatus } from './reveal.js';
 import { suggestForRequest } from '../ideas/service.js';
+import { asLang } from '../i18n.js';
 
 export const pairsRoutes = new Hono<AppEnv>();
 
@@ -404,7 +405,7 @@ pairsRoutes.post('/groups/:id/recipient/ideas', requireAuth, async (c) => {
   if (!a) throw notFound('Жеребьёвка ещё не проведена');
   const wl = await loadWishlist(deps.db, group.id, a.receiverId);
   // В модель — только вишлист и бюджет, без имён (инвариант приватности).
-  return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT' }));
+  return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT', lang: asLang(c.get('user').lang) }));
 });
 
 // ---------- идеи по ответам опросника ----------

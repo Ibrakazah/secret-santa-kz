@@ -47,3 +47,21 @@ describe('язык пользователя на сервере', () => {
     expect([...used].filter((k) => !en.includes(k))).toEqual([]);
   });
 });
+
+describe('ИИ-идеи на языке Санты', () => {
+  it('kk: модель просят писать по-казахски, кэш отдельный от русского', async () => {
+    const systems: string[] = [];
+    const answer = JSON.stringify({ ideas: [{ title: 'Тау туралы кітап', why: 'Тауды жақсы көреді', priceMin: 3000, priceMax: 5000, searchQuery: 'книга про горы' }] });
+    const env = await setup({ ai: { complete: async ({ system }) => (systems.push(system), answer) } });
+    const g = await makeGroup(env.app, NAMES);
+    for (const c of g.clients) await c.post(`/groups/${g.group.id}/wishlist/items`, { title: 'Книга про горы' });
+    await g.clients[0].post(`/groups/${g.group.id}/draw`);
+    expect((await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`)).json.source).toBe('ai');
+    expect(systems[0]).not.toMatch(/казахском/);
+    await g.clients[0].patch('/me', { lang: 'kk' });
+    const r = await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`);
+    expect(r.json.source).toBe('ai'); // не русский кэш
+    expect(systems[1]).toMatch(/на казахском языке/);
+    expect(systems[1]).toMatch(/searchQuery — по-русски/);
+  });
+});
