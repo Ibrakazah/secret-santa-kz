@@ -45,7 +45,8 @@ export function useMe() {
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     refetchIntervalInBackground: false,
-    staleTime: 0,
+    // шапка и страница монтируют useMe одновременно — не дублируем запрос; смену аккаунта ловят интервал и фокус окна
+    staleTime: 3000,
   });
   useEffect(() => {
     if (q.data === undefined) return;
