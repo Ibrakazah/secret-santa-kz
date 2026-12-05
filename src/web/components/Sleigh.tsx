@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SLEIGH_EVENT } from '../lib/easter';
+import { SLEIGH_EVENT, matchesSecret } from '../lib/easter';
 import { jingle } from '../lib/sound';
 import { haptic } from '../lib/telegram';
 import { prefersReducedMotion } from './RevealFx';
@@ -15,13 +15,29 @@ export function Sleigh() {
   const toast = useToast();
   useEffect(() => {
     const go = () => {
-      toast(t('Хо-хо-хо! Санта пролетел над вашей гирляндой — вы нашли пасхалку.'), 'info');
+      toast(t('Хо-хо-хо! Санта пролетел над страницей — вы нашли пасхалку.'), 'info');
       haptic('success');
       jingle();
       if (!prefersReducedMotion()) setRun((n) => n + 1);
     };
+    // жюри за ноутбуком: набрать «santa», «санта» или «хохохо» вне полей ввода — тоже сани
+    let typed = '';
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      typed = (typed + e.key.toLowerCase()).slice(-8);
+      if (matchesSecret(typed)) {
+        typed = '';
+        window.dispatchEvent(new Event(SLEIGH_EVENT));
+      }
+    };
     window.addEventListener(SLEIGH_EVENT, go);
-    return () => window.removeEventListener(SLEIGH_EVENT, go);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener(SLEIGH_EVENT, go);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [toast]);
   if (!run) return null;
   return (

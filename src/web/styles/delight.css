@@ -100,3 +100,9 @@
 @keyframes sleigh-gallop { to { transform: translateY(-2px); } }
 @keyframes sleigh-nose { 50% { opacity: .35; } }
 @keyframes sleigh-dust { to { background-position: -18px 0, -9px 7px; } }
+
+/* код группы скопирован — буквы пробегают волной */
+@media (prefers-reduced-motion: no-preference) {
+  .code-wave > span { display: inline-block; animation: code-wave .5s var(--ease-spring) backwards; animation-delay: calc(var(--i) * 55ms); }
+  @keyframes code-wave { 40% { transform: translateY(-9px) scale(1.15); color: var(--gold-deep, #c99a2a); } }
+}

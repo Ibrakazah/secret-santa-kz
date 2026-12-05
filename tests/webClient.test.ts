@@ -162,3 +162,14 @@ describe('мелочи: пасхалка с санями и счётчики в�
     expect(mid).toBeLessThan(12);
   });
 });
+
+describe('мелочи: пароль для саней с клавиатуры', () => {
+  it('«santa», «санта», «хохохо» в конце набранного — да; посторонние буквы — нет', async () => {
+    const { matchesSecret } = await import('../src/web/lib/easter');
+    expect(matchesSecret('xxsanta')).toBe(true);
+    expect(matchesSecret('санта')).toBe(true);
+    expect(matchesSecret('ахохохо')).toBe(true);
+    expect(matchesSecret('santas')).toBe(false);
+    expect(matchesSecret('sant')).toBe(false);
+  });
+});

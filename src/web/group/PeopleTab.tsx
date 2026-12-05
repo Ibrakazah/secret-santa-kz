@@ -64,6 +64,8 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
   };
   const [qrOpen, setQrOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  // код скопирован — буквы пробегают волной: видно, что нажатие сработало, даже если тост ушёл за край
+  const [codeWave, setCodeWave] = useState(0);
   const copyLink = async () => {
     const ok = await copyText(link);
     toast(ok ? t('Ссылка скопирована') : t('Не удалось скопировать — выделите ссылку вручную'));
@@ -85,9 +87,19 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
           <button
             className="big-code"
             aria-label={t('Код {code}. Нажмите, чтобы скопировать', { code: code.split('').join(' ') })}
-            onClick={async () => toast((await copyText(code)) ? t('Код скопирован') : t('Не удалось скопировать'))}
+            onClick={async () => {
+              const ok = await copyText(code);
+              toast(ok ? t('Код скопирован') : t('Не удалось скопировать'));
+              if (ok) setCodeWave((n) => n + 1);
+            }}
           >
-            {code}
+            <span key={codeWave} className={codeWave ? 'code-wave' : undefined} aria-hidden="true">
+              {code.split('').map((ch, i) => (
+                <span key={i} style={{ ['--i' as string]: i }}>
+                  {ch}
+                </span>
+              ))}
+            </span>
           </button>
         </div>
       </div>

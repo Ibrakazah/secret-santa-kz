@@ -30,3 +30,7 @@ export function countStep(target: number, progress: number) {
   const p = Math.min(1, Math.max(0, progress));
   return Math.round(target * (1 - Math.pow(1 - p, 3)));
 }
+
+/** Слова-пароли для саней с клавиатуры (последние набранные буквы, регистр не важен). */
+export const SECRET_WORDS = ['santa', 'санта', 'хохохо', 'hohoho'];
+export const matchesSecret = (typed: string) => SECRET_WORDS.some((w) => typed.endsWith(w));

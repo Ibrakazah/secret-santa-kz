@@ -14,6 +14,7 @@ import { SOUND_EVENT, chime, isSoundOn, setSoundOn, unlockAudio } from '../lib/s
 import { SLEIGH_EVENT, makeTapCounter } from '../lib/easter';
 import { haptic } from '../lib/telegram';
 import { Sleigh } from './Sleigh';
+import { setTitleUnread } from '../lib/title';
 
 import { t } from '../i18n';
 /* ---------- гирлянда ---------- */
@@ -205,6 +206,10 @@ function Bell() {
     silent: true,
   });
   const unread = data?.unread ?? 0;
+  useEffect(() => {
+    setTitleUnread(unread);
+    return () => setTitleUnread(0); // вышли из аккаунта — колокольчика нет, и счётчика в заголовке тоже
+  }, [unread]);
   const close = useCallback(() => setOpen(false), []);
   const pick = (n: NotificationDTO) => {
     if (!n.read) read.mutate([n.id]);

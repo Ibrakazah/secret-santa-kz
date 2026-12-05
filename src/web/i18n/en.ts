@@ -54,7 +54,7 @@ export const en: Record<string, string> = {
   'Ждём ещё {n} {unit}': 'Waiting for {n} more {unit}',
   'участника': 'member',
   'людей + ботов': 'people + bots',
-  'Хо-хо-хо! Санта пролетел над вашей гирляндой — вы нашли пасхалку.': 'Ho-ho-ho! Santa just flew over your garland. You found an easter egg.',
+  'Хо-хо-хо! Санта пролетел над страницей — вы нашли пасхалку.': 'Ho-ho-ho! Santa just flew over the page. You found an easter egg.',
   'участников': 'members',
   'участник': 'member',
   'Можно проводить жеребьёвку': 'Ready for the draw',
