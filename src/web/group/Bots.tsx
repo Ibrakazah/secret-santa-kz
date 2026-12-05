@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BOTS_MAX, type GroupDetail, type Member } from '../../shared/api';
+import type { GroupDetail, Member } from '../../shared/api';
+import { BOTS_MAX } from '../../shared/limits';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { Avatar } from '../components/Avatar';

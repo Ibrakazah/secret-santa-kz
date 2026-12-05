@@ -1,6 +1,8 @@
 // Единый контракт между фронтом и бэком. Меняется только вместе на обеих сторонах.
 import { z } from 'zod';
-import { InterestDetailsSchema } from './quiz.js';
+import { ANSWER_MAX, CHIPS_MAX, INTERESTS_MAX } from './quiz.js';
+import { ASBOT_PARAM, BOTS_MAX, CATALOG_MAX_IMPORT, INVITES_MAX } from './limits.js';
+export { ASBOT_PARAM, BOTS_MAX, CATALOG_MAX_IMPORT, INVITES_MAX };
 
 // Умный опросник (вопросы по интересам, ответы, шаблоны идей) и скрытие имён в чате живут в отдельных модулях — фронт импортирует их напрямую:
 //   shared/quiz.ts            INTEREST_QUESTIONS, interestQuestions(id), cleanInterestDetails, describeAnswers
@@ -149,8 +151,6 @@ export const Member = z.object({
 export type Member = z.infer<typeof Member>;
 
 // ---------- боты (только организатор, только до жеребьёвки) ----------
-/** Не больше стольких ботов на группу. */
-export const BOTS_MAX = 6;
 /**
  * POST   /api/groups/:id/bots            {name?}  → 201 Member (isBot: true). Без name — имя из встроенного списка. 409 conflict при лимите, 409 already_drawn после жеребьёвки.
  * DELETE /api/groups/:id/bots/:botId              → 204 (только до жеребьёвки).
@@ -162,7 +162,6 @@ export const BOTS_MAX = 6;
  */
 export const BotInput = z.object({ name: name.optional() });
 export type BotInput = z.infer<typeof BotInput>;
-export const ASBOT_PARAM = 'asBot';
 
 export const GroupDetail = z.object({
   group: Group,
@@ -225,8 +224,6 @@ export const InviteList = z.object({
   skipped: z.number().optional(),
 });
 export type InviteList = z.infer<typeof InviteList>;
-/** Больше строк в одной группе не импортируем: жеребьёвка и экраны рассчитаны на сотни, не тысячи. */
-export const INVITES_MAX = 500;
 
 // ---------- складчина (ADR-37) ----------
 export const PoolInput = z.object({
@@ -337,6 +334,13 @@ export type WishItem = z.infer<typeof WishItem>;
  * Ключ интереса есть — значит интерес выбран (может быть с пустыми ответами). Вопросы и варианты — shared/quiz.ts.
  * Текст ≤ 120 знаков, chips — массив id вариантов, choice — один id. Неизвестные интересы/вопросы/варианты сервер молча отбрасывает.
  */
+/** Форма ответа для zod: размеры и числа ключей; смысл (известные вопросы и варианты) проверяет cleanInterestDetails. */
+const InterestDetailsSchema = z
+  .record(
+    z.string().min(1).max(40),
+    z.record(z.string().min(1).max(40), z.union([z.string().trim().max(ANSWER_MAX), z.array(z.string().trim().max(ANSWER_MAX)).max(CHIPS_MAX)])),
+  )
+  .refine((v) => Object.keys(v).length <= INTERESTS_MAX, `Не больше ${INTERESTS_MAX} интересов`);
 export const InterestDetails = InterestDetailsSchema;
 export type InterestDetails = z.infer<typeof InterestDetails>;
 
@@ -584,7 +588,6 @@ export const CatalogQueuePage = z.object({
 });
 export type CatalogQueuePage = z.infer<typeof CatalogQueuePage>;
 
-export const CATALOG_MAX_IMPORT = 50;
 export const CatalogImportInput = z.object({
   urls: z.array(z.string().max(2000)).min(1, 'Вставьте хотя бы одну ссылку').max(CATALOG_MAX_IMPORT, `Не больше ${CATALOG_MAX_IMPORT} ссылок за раз`),
 });

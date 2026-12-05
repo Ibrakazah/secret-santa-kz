@@ -5,7 +5,8 @@ import { api } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
 import { useToast } from '../Toast';
 import { Icon } from '../Icon';
-import { ASBOT_PARAM, type GroupDetail, type Member } from '../../../shared/api';
+import type { GroupDetail, Member } from '../../../shared/api';
+import { ASBOT_PARAM } from '../../../shared/limits';
 
 import { t } from '../../i18n';
 // Личная пробная группа: вы + 5 ботов с готовыми вишлистами. Общие демо-группы делят все проверяющие,

@@ -1,7 +1,6 @@
 // Умный опросник: уточняющие вопросы по каждому интересу (id интереса = id категории из gifts.ts).
 // Ответы хранятся у получателя структурно (interestDetails) и видны его Санте вместе с вишлистом; по ним шаблоны в ideaTemplates.ts
 // строят конкретные идеи («Виниловая пластинка Queen»). Без ИИ: всё детерминировано и живёт в коде.
-import { z } from 'zod';
 
 export type QuestionType = 'chips' | 'text' | 'choice';
 export type QuestionOption = { id: string; label: string };
@@ -118,13 +117,8 @@ export type AnswerValue = string | string[];
 export type InterestAnswers = Record<string, AnswerValue>;
 export type InterestDetails = Record<string, InterestAnswers>;
 
-/** Форма ответа для zod: размеры и числа ключей; смысл (известные вопросы и варианты) проверяет cleanInterestDetails. */
-export const InterestDetailsSchema = z
-  .record(
-    z.string().min(1).max(40),
-    z.record(z.string().min(1).max(40), z.union([z.string().trim().max(ANSWER_MAX), z.array(z.string().trim().max(ANSWER_MAX)).max(CHIPS_MAX)])),
-  )
-  .refine((v) => Object.keys(v).length <= INTERESTS_MAX, `Не больше ${INTERESTS_MAX} интересов`);
+// Zod-схема ответов — в shared/api.ts: этот модуль грузит и клиент, zod ему не нужен (−~100 КБ бандла).
+
 
 const oneLine = (s: string) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, ANSWER_MAX);
 

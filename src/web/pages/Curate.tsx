@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CatalogBatchRecheckResult, CatalogImportResult, CatalogRecheckResult, CuratorItem } from '../../shared/api';
-import { CATALOG_MAX_IMPORT } from '../../shared/api';
+import { CATALOG_MAX_IMPORT } from '../../shared/limits';
 import { BUDGET_BANDS, budgetBand, INTEREST_TAGS, OCCASION_TAGS, RECIPIENT_TAGS, tagsReadyToPublish, tagTitle, type TagInfo } from '../../shared/catalog';
 import { storeOf } from '../../shared/stores';
 import { api, errMsg } from '../lib/api';

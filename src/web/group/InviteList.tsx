@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InviteList as InviteListDTO, PersonalInvite } from '../../shared/api';
-import { INVITES_MAX } from '../../shared/api';
+import { INVITES_MAX } from '../../shared/limits';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { copyText } from '../lib/format';
