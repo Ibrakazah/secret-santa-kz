@@ -29,6 +29,8 @@ const KK_WD = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сб'];
 
 /** Дата/время на языке интерфейса — замена toLocaleString(locale(), opts). */
 export function dfmt(dt: Date, opts: Intl.DateTimeFormatOptions): string {
+  // битая дата с сервера не должна ронять экран (formatToParts бросает RangeError) и не должна показывать «Invalid Date»
+  if (Number.isNaN(dt.getTime())) return '—';
   if (lang() !== 'kk') return dt.toLocaleString(locale(), opts).replace(/\s?г\.$/, '');
   const p = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', { timeZone: opts.timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -75,7 +77,9 @@ export function dateTimeRu(iso: string, tz?: string) {
 }
 
 export function timeRu(iso: string) {
-  return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '—';
+  return dt.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function relTime(iso: string) {
