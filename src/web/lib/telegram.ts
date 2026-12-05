@@ -43,9 +43,19 @@ export function tgApp(): TgWebApp | null {
   }
 }
 
-/** Mini App — только если Telegram передал подписанную initData. */
+/**
+ * Mini App — только если Telegram передал подписанную initData И страница реально открыта клиентом Telegram:
+ * мобильные клиенты дают TelegramWebviewProxy, веб и десктоп открывают приложение во фрейме. Иначе ссылка
+ * вида https://сайт/#tgWebAppData=… в обычном браузере молча входила бы в аккаунт того, чью initData подставили.
+ */
 export function isMiniApp(): boolean {
-  return !!tgApp()?.initData;
+  if (!tgApp()?.initData) return false;
+  try {
+    const w = window as unknown as { TelegramWebviewProxy?: unknown; external?: { notify?: unknown } };
+    return !!w.TelegramWebviewProxy || window.parent !== window || typeof w.external?.notify === 'function';
+  } catch {
+    return true; // доступ к parent запрещён — значит, мы во фрейме чужого источника, то есть у Telegram
+  }
 }
 
 export function haptic(kind: 'success' | 'error' | 'warning' | 'light' | 'medium' = 'success') {

@@ -200,7 +200,7 @@ describe('бот: /start для Mini App', () => {
     app.request('/api/telegram/webhook', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'hook-secret' },
-      body: JSON.stringify({ message: { chat: { id: chatId }, text } }),
+      body: JSON.stringify({ message: { chat: { id: chatId, type: "private" }, from: { id: chatId }, text } }),
     });
   const capture = (deps: any) => {
     const out: { chatId: number; text: string; link?: string | null; button?: string }[] = [];
@@ -227,7 +227,10 @@ describe('бот: /start для Mini App', () => {
     await a.register('Алия');
     const out = capture(deps);
     const code = (await a.post('/me/telegram')).json.code as string;
+    // ссылка из нового чата — сначала вопрос «к аккаунту «Алия»?», привязка — по коду сообщением
     await hook(app, '/start ' + code, 777);
+    expect(out.at(-1)?.text).toContain('«Алия»');
+    await hook(app, code, 777);
     expect(out.at(-1)?.text).toContain('Готово');
     expect((await a.get('/me')).json.telegramLinked).toBe(true);
     const code2 = (await a.post('/me/telegram')).json.code as string;
@@ -249,7 +252,7 @@ describe('безопасность входа и привязки', () => {
     app.request('/api/telegram/webhook', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'hook-secret' },
-      body: JSON.stringify({ message: { chat: { id: chatId }, text } }),
+      body: JSON.stringify({ message: { chat: { id: chatId, type: "private" }, from: { id: chatId }, text } }),
     });
   const capture = (deps: any) => {
     const out: { chatId: number; text: string }[] = [];
@@ -282,6 +285,51 @@ describe('безопасность входа и привязки', () => {
     const code = (await b.post('/me/telegram')).json.code as string;
     await hook(app, code, 556);
     expect((await new Client(app).post('/auth/telegram', { initData: initData(tgUser(556)) })).json.id).toBe(first.id);
+  });
+
+  it('раунд атак №30: ссылка с чужим кодом из нового чата не привязывает его — только код, присланный сообщением', async () => {
+    const { app, deps } = await env();
+    const out = capture(deps);
+    const attacker = new Client(app);
+    await attacker.register('Attacker');
+    const code = (await attacker.post('/me/telegram')).json.code as string;
+    await hook(app, '/start ' + code, 424242);
+    expect(out.at(-1)?.text).toContain('«Attacker»');
+    expect((await attacker.get('/me')).json.telegramLinked).toBe(false);
+    // жертва открывает Mini App — свой новый аккаунт, а не аккаунт автора ссылки
+    const victim = (await new Client(app).post('/auth/telegram', { initData: initData(tgUser(424242)) })).json;
+    expect(victim.id).not.toBe((await attacker.get('/me')).json.id);
+    // осознанное «да» своего аккаунта: код обычным сообщением
+    const own = new Client(app);
+    await own.register('Сам');
+    const c2 = (await own.post('/me/telegram')).json.code as string;
+    await hook(app, '/start ' + c2, 424243);
+    await hook(app, c2, 424243);
+    expect((await own.get('/me')).json.telegramLinked).toBe(true);
+  });
+
+  it('раунд атак №30: группа не становится адресом уведомлений, кривые обновления — 200', async () => {
+    const { app, deps } = await env();
+    capture(deps);
+    const a = new Client(app);
+    await a.register('Алия');
+    const code = (await a.post('/me/telegram')).json.code as string;
+    const send = (message: unknown) =>
+      app.request('/api/telegram/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'hook-secret' },
+        body: JSON.stringify({ message }),
+      });
+    expect((await send({ chat: { id: -100123456, type: 'supergroup' }, from: { id: 1 }, text: code })).status).toBe(200);
+    expect((await a.get('/me')).json.telegramLinked).toBe(false);
+    for (const m of [
+      { chat: { id: 5, type: 'private' }, from: { id: 5 }, text: 42 },
+      { chat: { id: 5, type: 'private' }, from: { id: 5 }, text: { x: 1 } },
+      { chat: { id: '5', type: 'private' }, from: { id: '5' }, text: 'hi' },
+      { chat: { id: 1e30, type: 'private' }, from: { id: 1e30 }, text: 'hi' },
+      { chat: { id: 1.5, type: 'private' }, from: { id: 1.5 }, text: 'hi' },
+    ])
+      expect((await send(m)).status).toBe(200);
   });
 
   it('повторная привязка своего же чата проходит', async () => {

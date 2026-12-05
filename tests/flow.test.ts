@@ -403,7 +403,7 @@ describe('привязка Telegram', () => {
     app.request('/api/telegram/webhook', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'hook-secret' },
-      body: JSON.stringify({ message: { chat: { id: chatId }, text } }),
+      body: JSON.stringify({ message: { chat: { id: chatId, type: "private" }, from: { id: chatId }, text } }),
     });
 
   it('код принимается и через /start, и обычным сообщением; пробное сообщение доходит', async () => {
@@ -423,9 +423,11 @@ describe('привязка Telegram', () => {
     await hook(env.app, l1.code, 778);
     expect(env.sent.at(-1)?.text).toMatch(/не подошёл/);
 
-    // deep link тоже работает
+    // deep link из нового чата: сначала подтверждение с именем аккаунта, привязка — когда код пришлют сообщением
     const l2 = (await a.post('/me/telegram')).json;
     await hook(env.app, `/start ${l2.code}`, 779);
+    expect(env.sent.at(-1)?.text).toMatch(/«Алия»/);
+    await hook(env.app, l2.code, 779);
     expect(env.sent.at(-1)?.text).toMatch(/Готово/);
 
     // просто /start — подсказка, без привязки

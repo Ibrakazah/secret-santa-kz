@@ -51,8 +51,12 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   }
   const update: any = await c.req.json().catch(() => ({}));
   const msg = update?.message;
-  const chatId: number | undefined = msg?.chat?.id;
-  const text: string = msg?.text ?? '';
+  // Только личный чат с самим пользователем: группа как адрес уведомлений разослала бы пары всем её участникам.
+  // Кривые поля (id строкой, text объектом) — молча 200: Telegram повторял бы «упавшее» обновление и копил очередь.
+  const rawChat = msg?.chat?.id;
+  const privateChat = msg?.chat?.type === 'private' && Number.isSafeInteger(rawChat) && rawChat > 0 && msg?.from?.id === rawChat;
+  const chatId: number | undefined = privateChat ? rawChat : undefined;
+  const text: string = typeof msg?.text === 'string' ? msg.text : '';
   // язык ответа: у привязанного — из профиля, иначе язык Telegram-клиента
   const [owner] = chatId ? await db.select({ lang: users.lang }).from(users).where(and(eq(users.tgChatId, chatId), isNull(users.deletedAt))).limit(1) : [];
   const L = owner ? (owner.lang as 'ru' | 'kk' | 'en') : tgLang(msg?.from?.language_code);
@@ -83,6 +87,19 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   if (!tok) {
     await telegram?.send(chatId, sx(L, 'Код не подошёл или устарел (он действует 30 минут). Откройте профиль в приложении и нажмите «Подключить Telegram» ещё раз.')).catch(() => {});
     return c.json({ ok: true });
+  }
+  // Код по ссылке t.me/бот?start=КОД из чата, за которым ещё нет аккаунта, сразу не привязываем: tgChatId — ключ входа
+  // в Mini App, и чужая ссылка сделала бы так, что открывший её потом входил бы в аккаунт автора ссылки.
+  // Показываем, к чьему аккаунту привязка, и просим прислать код сообщением — это осознанное «да».
+  if (/^\/start\s/.test(t)) {
+    const [mine] = await db.select({ id: users.id }).from(users).where(and(eq(users.tgChatId, chatId), isNull(users.deletedAt))).limit(1);
+    if (!mine) {
+      const [acc] = await db.select({ name: users.name }).from(users).where(eq(users.id, tok.userId));
+      await telegram
+        ?.send(chatId, sx(L, 'Подключить уведомления к аккаунту «{name}»? Если это ваш аккаунт, отправьте сюда код ещё раз обычным сообщением: {code}', { name: acc?.name ?? '', code: tok.token }))
+        .catch(() => {});
+      return c.json({ ok: true });
+    }
   }
   // Чат, который уже принадлежит другому живому аккаунту, не отбираем: tgChatId — ключ входа из Mini App,
   // и иначе чужая ссылка t.me/бот?start=КОД подменила бы личность владельца чата.

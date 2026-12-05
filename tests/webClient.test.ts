@@ -116,3 +116,27 @@ describe('сервер просыпается (холодный старт)', ()
     vi.useRealTimers();
   });
 });
+
+describe('раунд атак №30: initData в обычном браузере', () => {
+  const withWindow = async (w: Record<string, unknown>, fn: (isMiniApp: () => boolean) => void) => {
+    const g = globalThis as unknown as { window?: unknown };
+    const prev = g.window;
+    g.window = w;
+    try {
+      const { isMiniApp } = await import('../src/web/lib/telegram');
+      fn(isMiniApp);
+    } finally {
+      g.window = prev;
+    }
+  };
+  it('#tgWebAppData=… в обычной вкладке не делает её Mini App, в клиенте Telegram — делает', async () => {
+    const tg = { Telegram: { WebApp: { initData: 'user=%7B%7D&hash=x' } } };
+    const plain: Record<string, unknown> = { ...tg };
+    plain.parent = plain;
+    await withWindow(plain, (isMiniApp) => expect(isMiniApp()).toBe(false));
+    const mobile: Record<string, unknown> = { ...tg, TelegramWebviewProxy: {} };
+    mobile.parent = mobile;
+    await withWindow(mobile, (isMiniApp) => expect(isMiniApp()).toBe(true));
+    await withWindow({ ...tg, parent: {} }, (isMiniApp) => expect(isMiniApp()).toBe(true));
+  });
+});
