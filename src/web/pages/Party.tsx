@@ -105,6 +105,8 @@ export function PartyPage() {
     );
   const { group, members } = g.data;
   const people = members.filter((m) => !m.gone).length;
+  // счётчики «гадают / куплено / вручено» считают только людей: при 5 ботах «6 участников» рядом с «0/1» выглядело ошибкой
+  const bots = members.filter((m) => !m.gone && m.isBot).length;
 
   return (
     <div className="party">
@@ -133,7 +135,7 @@ export function PartyPage() {
           <p className="pt-sub">{t('До раскрытия пар')}</p>
           {left !== undefined && <Countdown seconds={left} />}
           <div className="pt-stats">
-            <Stat value={people} label={t('участников')} />
+            <Stat value={bots ? `${people - bots} + ${bots}` : people} label={bots ? t('людей + ботов') : t('участников')} />
             {guess.data && <Stat value={`${guess.data.guessed}/${guess.data.total}`} label={t('уже гадают, кто их Санта')} />}
             {progress.data && <Stat value={`${progress.data.bought}/${progress.data.total}`} label={t('подарков куплено')} />}
             {progress.data && <Stat value={`${progress.data.received}/${progress.data.total}`} label={t('подарков вручено')} />}

@@ -5,7 +5,9 @@
 .guess-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; min-height: 96px;
   border-radius: var(--r-md); border: 2px solid var(--paper-edge); background: var(--paper-2); color: var(--ink); font: 700 .85rem/1.15 var(--font-body);
   cursor: pointer; transition: transform var(--d-fast), border-color var(--d-fast), box-shadow var(--d-fast); }
-.guess-opt span:not(.guess-mark) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guess-opt span:not(.guess-mark) { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere;
+  /* имя целиком в две строки, а не «Бот Айгер…»: на 375 px в три колонки длинные имена обрезались */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .guess-opt:hover { transform: translateY(-2px); border-color: var(--sky); }
 .guess-opt.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242, 193, 78, .35), 0 6px 16px -8px rgba(201, 154, 42, .8); }
 .guess-opt:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }

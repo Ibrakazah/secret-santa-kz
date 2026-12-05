@@ -53,6 +53,7 @@ export const en: Record<string, string> = {
   'Вступить': 'Join',
   'Ждём ещё {n} {unit}': 'Waiting for {n} more {unit}',
   'участника': 'member',
+  'людей + ботов': 'people + bots',
   'участников': 'members',
   'участник': 'member',
   'Можно проводить жеребьёвку': 'Ready for the draw',
