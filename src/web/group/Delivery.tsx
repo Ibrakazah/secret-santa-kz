@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 
 import { locale, t } from '../i18n';
+import { dfmt } from '../lib/format';
 // Анонимная доставка (ADR-38). Получатель указывает пункт выдачи или постамат — не домашний адрес.
 // Его видит только Санта получателя; Санта оставляет место и код получения, получатель видит посылку без имени отправителя.
 
@@ -14,7 +15,7 @@ const key = (groupId: string) => ['delivery', groupId];
 const useDelivery = (groupId: string, status: GroupStatus) =>
   useQuery({ queryKey: [...key(groupId), status], queryFn: () => api<DeliveryState>(`/groups/${groupId}/delivery`), refetchInterval: 60_000 });
 
-const when = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+const when = (iso: string) => dfmt(new Date(iso), { day: 'numeric', month: 'long' });
 
 /** «Кому я дарю»: пункт выдачи получателя и форма «отправил посылку». */
 export function GiveDelivery({ groupId, status }: { groupId: string; status: GroupStatus }) {

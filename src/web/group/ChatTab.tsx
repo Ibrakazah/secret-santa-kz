@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { draftKey, readDraft, writeDraft } from '../lib/drafts';
 import type { ChatSide, Message } from '../../shared/api';
 import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
-import { timeRu } from '../lib/format';
+import { dfmt, timeRu } from '../lib/format';
 import { Avatar, SantaSilhouette } from '../components/Avatar';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
@@ -44,7 +44,7 @@ function dayLabel(iso: string): string {
   const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   if (dayKey(iso) === dayKey(now.toISOString())) return t('Сегодня');
   if (dayKey(iso) === dayKey(yest.toISOString())) return t('Вчера');
-  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }).replace(/\s?г\.$/, '');
+  return dfmt(d, { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
 const STARTERS = [t('Какой у тебя любимый цвет?'), t('Есть ли аллергия?'), t('Что ты давно хочешь?')];

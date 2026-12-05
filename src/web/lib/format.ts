@@ -21,17 +21,34 @@ export function budgetText(amount: number, currency?: string | null) {
   return amount > 0 ? t('до {sum}', { sum: money(amount, currency) }) : t('без ограничения бюджета');
 }
 
+
+// Казахских названий месяцев нет в урезанных ICU (Electron, часть Android-браузеров: «M12 11»),
+// поэтому для kk дату собираем сами; числа и часовой пояс берём из Intl.
+const KK_MONTHS = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан'];
+const KK_WD = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сб'];
+
+/** Дата/время на языке интерфейса — замена toLocaleString(locale(), opts). */
+export function dfmt(dt: Date, opts: Intl.DateTimeFormatOptions): string {
+  if (lang() !== 'kk') return dt.toLocaleString(locale(), opts).replace(/\s?г\.$/, '');
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: opts.timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(dt)
+      .map((x) => [x.type, x.value]),
+  );
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
+  const mon = KK_MONTHS[Number(p.month) - 1];
+  let out = opts.month ? `${Number(p.day)} ${opts.month === 'short' ? mon.slice(0, 3) : mon}` : '';
+  if (opts.year) out += ` ${p.year} ж.`;
+  if (opts.weekday && wd >= 0) out += `${out ? ', ' : ''}${KK_WD[wd]}`;
+  if (opts.hour) out += `${out ? ', ' : ''}${p.hour}:${p.minute}`;
+  return out;
+}
+
 /** 'YYYY-MM-DD' → «25 декабря 2026» */
 export function dateRu(iso: string, withYear = true) {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d)
-    .toLocaleDateString(locale(), {
-      day: 'numeric',
-      month: 'long',
-      ...(withYear ? { year: 'numeric' } : {}),
-    })
-    .replace(/\s?г\.$/, '');
+  return dfmt(new Date(y, m - 1, d), { day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
 }
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -44,20 +61,14 @@ export function dateLong(iso: string) {
   const dt = new Date(y, m - 1, d);
   const yr = y === new Date().getFullYear() ? '' : ` ${y}`;
   if (lang() !== 'ru') {
-    return dt.toLocaleDateString(locale(), { day: 'numeric', month: 'long', weekday: 'short', ...(yr ? { year: 'numeric' } : {}) });
+    return dfmt(dt, { day: 'numeric', month: 'long', weekday: 'short', ...(yr ? { year: 'numeric' } : {}) });
   }
   return `${d} ${MONTHS_GEN[m - 1]}${yr}, ${WD[dt.getDay()]}`;
 }
 
 export function dateTimeRu(iso: string, tz?: string) {
   try {
-    return new Date(iso).toLocaleString(locale(), {
-      day: 'numeric',
-      month: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: tz,
-    });
+    return dfmt(new Date(iso), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
   } catch {
     return iso;
   }
@@ -74,7 +85,7 @@ export function relTime(iso: string) {
   if (min < 60) return t('{n} мин назад', { n: min });
   const h = Math.round(min / 60);
   if (h < 24) return t('{n} ч назад', { n: h });
-  return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  return dfmt(new Date(iso), { day: 'numeric', month: 'short' });
 }
 
 /** Сегодняшняя дата в часовом поясе группы, 'YYYY-MM-DD'. */

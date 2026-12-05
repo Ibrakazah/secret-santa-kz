@@ -34,7 +34,9 @@ if (typeof document !== 'undefined') document.documentElement.lang = current;
 export const lang = () => current;
 
 /** Локаль для Intl (даты, числа). */
-export const locale = () => (current === 'kk' ? 'kk-KZ' : current === 'en' ? 'en-GB' : 'ru-RU');
+// Для kk — 'ru-RU': числа в Казахстане пишут так же (20 000), а казахских данных Intl во многих браузерах нет
+// («20,000», «M12 11»); даты для kk собирает lib/format.ts dfmt().
+export const locale = () => (current === 'en' ? 'en-GB' : 'ru-RU');
 
 export function setLang(l: Lang) {
   try {
