@@ -383,7 +383,8 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
         <h2>{t('Открываем конверт…')}</h2>
       </div>
     );
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  // фоновый перезапрос упал, а данные есть — экран (и открытая форма с набранным текстом) остаётся
+  if (q.isError && !q.data) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
   const pairs = q.data.pairs;
   const toMe = pairs.find((p) => p.toMe);
   const story: StoryInput = {

@@ -20,6 +20,16 @@ import { runAllJobs, shouldRun } from './jobs.js';
 import { resetDemo } from './demo.js';
 import { flushOutbox } from './notify/events.js';
 
+const BOOT_HEADER = 'x-santa-booting';
+/** Ошибка именно установки соединения с базой (не запроса): данные точно не менялись, повтор безопасен даже для POST. */
+export function isConnectError(err: unknown): boolean {
+  for (let e: any = err, i = 0; e && i < 4; e = e.cause, i++) {
+    if (e.code === 'ECONNREFUSED' || e.code === 'ENOTFOUND') return true;
+    if (typeof e.message === 'string' && /timeout exceeded when trying to connect|Connection terminated due to connection timeout/i.test(e.message)) return true;
+  }
+  return false;
+}
+
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>().basePath('/api');
 
@@ -76,6 +86,11 @@ export function createApp(deps: Deps) {
       return c.json({ error: { code: err.code, message: err.message, details: err.details } }, err.status as any);
     }
     console.error(err);
+    // База не ответила на соединение (холодный старт Neon): запрос до данных не дошёл — клиент безопасно повторит (lib/api.ts)
+    if (isConnectError(err)) {
+      c.header(BOOT_HEADER, '1');
+      return c.json({ error: { code: 'internal', message: 'Сервер просыпается, повторите через секунду' } }, 503);
+    }
     return c.json({ error: { code: 'internal', message: 'Что-то пошло не так. Попробуйте ещё раз.' } }, 500);
   });
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Не найдено' } }, 404));

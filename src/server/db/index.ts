@@ -33,7 +33,8 @@ export async function createDb(url: string, opts: { migrate?: boolean } = {}): P
   }
   const { Pool } = await import('pg');
   const { drizzle } = await import('drizzle-orm/node-postgres');
-  const pool = new Pool({ connectionString: url, max: 5, ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: false } });
+  // база просыпается (Neon) — не ждём бесконечно: через 5 с ошибка соединения уходит клиенту как 503 «просыпаемся», и он повторит
+  const pool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000, ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: false } });
   const db = drizzle(pool, { schema });
   if (opts.migrate) {
     const { migrate } = await import('drizzle-orm/node-postgres/migrator');

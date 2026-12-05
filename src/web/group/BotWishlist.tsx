@@ -61,7 +61,8 @@ function Body({ groupId, bot, budget }: { groupId: string; bot: Member; budget: 
   });
 
   if (q.isPending) return <Spinner />;
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  // фоновый перезапрос упал, а данные есть — экран (и открытая форма с набранным текстом) остаётся
+  if (q.isError && !q.data) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
   const items = q.data.items;
   return (
     <div className="stack-sm bot-wish">

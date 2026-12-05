@@ -397,7 +397,8 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
   });
 
   if (q.isPending) return <Spinner />;
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  // фоновый перезапрос упал, а данные есть — экран (и открытая форма с набранным текстом) остаётся
+  if (q.isError && !q.data) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
 
   const empty = q.data.items.length === 0;
   const cta = (

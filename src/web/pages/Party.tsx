@@ -11,7 +11,7 @@ import { useGuess } from '../group/Guess';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { RevealFx, type RevealFxHandle } from '../components/RevealFx';
-import { Spinner } from '../components/Ui';
+import { Spinner, ErrorBox } from '../components/Ui';
 import { chime } from '../lib/sound';
 import { useTitle } from '../lib/title';
 import { t } from '../i18n';
@@ -89,6 +89,13 @@ export function PartyPage() {
   }, []);
 
   if (g.isPending) return <Spinner label={t('Загружаем…')} />;
+  // обрыв связи — не «группа не найдена»: даём повторить (проектор на празднике часто на слабом Wi-Fi)
+  if (!g.data && g.error instanceof ApiError && g.error.code !== 'not_found' && g.error.code !== 'forbidden')
+    return (
+      <div className="party party-msg">
+        <ErrorBox error={g.error} onRetry={() => g.refetch()} />
+      </div>
+    );
   if (!g.data)
     return (
       <div className="party party-msg">
@@ -120,7 +127,7 @@ export function PartyPage() {
           <p className="pt-sub">{t('Участников: {n}. Когда организатор проведёт жеребьёвку, здесь начнётся отсчёт до раскрытия.', { n: people })}</p>
         </div>
       ) : revealed ? (
-        rv.data ? <Slides data={rv.data} /> : <Spinner label={t('Раскрываем…')} />
+        rv.data ? <Slides data={rv.data} /> : rv.isError ? <ErrorBox error={rv.error} onRetry={() => rv.refetch()} /> : <Spinner label={t('Раскрываем…')} />
       ) : (
         <div className="pt-wait">
           <p className="pt-sub">{t('До раскрытия пар')}</p>

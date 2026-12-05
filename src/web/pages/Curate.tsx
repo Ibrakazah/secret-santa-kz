@@ -397,7 +397,7 @@ function ArchiveList({ view, onChanged }: { view: 'approved' | 'rejected'; onCha
     }
   };
   if (q.isPending) return <Spinner label={t('Открываем список…')} />;
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
   if (!items.length && !q.hasNextPage) return <div className="cat-empty"><strong>{view === 'rejected' ? t('Отклонённых нет') : t('Принятых пока нет')}</strong></div>;
   return (
     <>

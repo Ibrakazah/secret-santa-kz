@@ -48,11 +48,25 @@ type Opts = { method?: string; body?: unknown; signal?: AbortSignal };
 // его безопасно повторить, даже POST. Отличаем по заголовку, который ставит только api/index.ts.
 export const BOOT_HEADER = 'x-santa-booting';
 const BOOT_RETRIES = [700, 1500];
+/** Дольше ждать нет смысла: функция Vercel сама обрывается через 10–30 с. ИИ-запросы укладываются в 10 с. */
+export const REQUEST_TIMEOUT_MS = 25_000;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
   let res: Response;
   for (let attempt = 0; ; attempt++) {
+    // Зависший запрос не должен навсегда оставлять спиннер и выключенную кнопку: через REQUEST_TIMEOUT_MS — «нет связи».
+    // AbortSignal.any есть не во всех браузерах, поэтому свой контроллер.
+    const ctl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctl.abort();
+    }, REQUEST_TIMEOUT_MS);
+    const outer = opts.signal;
+    const onOuter = () => ctl.abort();
+    if (outer?.aborted) ctl.abort();
+    else outer?.addEventListener('abort', onOuter, { once: true });
     try {
       res = await fetch(`/api${path}`, {
         method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
@@ -60,11 +74,14 @@ export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
         cache: 'no-store',
         headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: opts.signal,
+        signal: ctl.signal,
       });
     } catch (e) {
-      if ((e as Error)?.name === 'AbortError') throw e;
+      if ((e as Error)?.name === 'AbortError' && !timedOut) throw e;
       throw new ApiError('network', 0);
+    } finally {
+      clearTimeout(timer);
+      outer?.removeEventListener('abort', onOuter);
     }
     if (res.status !== 503 || !res.headers.get(BOOT_HEADER) || attempt >= BOOT_RETRIES.length) break;
     await pause(BOOT_RETRIES[attempt]);
