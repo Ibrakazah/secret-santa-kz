@@ -24,7 +24,7 @@
 .group-error h2 { margin-top: 8px; }
 
 /* ---------- вкладки ---------- */
-.tabs { gap: 6px; background: rgba(7, 28, 25, .94); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); scroll-snap-type: none; }
+.tabs { gap: 6px; background: rgba(10, 22, 48, .94); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); scroll-snap-type: none; }
 .tab { position: relative; min-height: 44px; padding: 8px 14px; gap: 8px; border: 0; font-size: .9rem; color: var(--snow-2); background: rgba(255, 255, 255, .06); scroll-snap-align: none; }
 .tab:hover:not(.on) { background: rgba(255, 255, 255, .12); }
 .tab.on { background: var(--snow); color: var(--ink); }
@@ -108,7 +108,7 @@
 .ds-overlay {
   position: fixed; inset: 0; z-index: var(--z-sheet);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-  background: rgba(4,14,12,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  background: rgba(4, 10, 28,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   animation: fade var(--d-base, .2s) ease; cursor: pointer; perspective: 900px;
 }
 .ds-stack { position: relative; width: 112px; height: 150px; }
@@ -121,7 +121,7 @@
 }
 .ds-env-in { position: absolute; inset: 0; transform-style: preserve-3d; animation: ds-flip 300ms ease-in-out calc(150ms + var(--k) * 15ms) forwards; }
 .ds-face { position: absolute; inset: 0; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
-.ds-front { display: grid; place-items: center; background: var(--paper, #fffaf0); box-shadow: inset 0 0 0 2px var(--paper-edge, #e5d6b8), 0 8px 22px rgba(0,0,0,.35); }
+.ds-front { display: grid; place-items: center; background: var(--paper, #ffffff); box-shadow: inset 0 0 0 2px var(--paper-edge, #e5d6b8), 0 8px 22px rgba(0,0,0,.35); }
 /* аватар в углу, как индекс игральной карты: в веере виден у каждого конверта */
 .ds-front .avatar { position: absolute; left: 4px; top: 6px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
 .ds-front-mark { color: var(--cran); opacity: .35; }
@@ -159,7 +159,7 @@
 
 /* Корпоративный режим: список участников с персональными ссылками */
 .invite-list-bar { height: 8px; border-radius: var(--r-pill); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--paper-edge); overflow: hidden; }
-.invite-list-bar i { display: block; height: 100%; background: var(--pine, #1d5b4d); border-radius: inherit; transition: width var(--d-fast) var(--ease-out); }
+.invite-list-bar i { display: block; height: 100%; background: var(--pine, #2b5aa0); border-radius: inherit; transition: width var(--d-fast) var(--ease-out); }
 .invite-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .invite-rows li { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 0; border-bottom: 1px dashed var(--paper-edge); min-width: 0; }
 .invite-rows li:last-child { border: 0; }
@@ -174,7 +174,7 @@
 .pool-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pool-title { font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
 a.pool-title { text-decoration: underline; text-underline-offset: 3px; }
-.pool-bar { position: relative; height: 10px; border-radius: var(--r-pill); background: rgba(42, 28, 24, .08); overflow: hidden; }
+.pool-bar { position: relative; height: 10px; border-radius: var(--r-pill); background: rgba(22, 35, 61, .08); overflow: hidden; }
 .pool-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; transition: width var(--d-fast) var(--ease-out); }
 .pool-bar-pledged { background: rgba(242, 193, 78, .7); }
 .pool-bar-paid { background: var(--bg-pine-3); }

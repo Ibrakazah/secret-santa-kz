@@ -58,7 +58,7 @@
   position: sticky; bottom: 0; z-index: 3;
   display: flex; flex-direction: column; gap: 8px;
   margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(248, 240, 222, 0), var(--paper) 18px);
+  background: linear-gradient(180deg, rgba(246, 249, 253, 0), var(--paper) 18px);
   border-radius: 0 0 var(--r-card) var(--r-card);
 }
 @media (min-width: 768px) { .np-dock { margin: 0 -20px; padding-inline: 20px; } }
@@ -72,7 +72,7 @@
 }
 .np-invite::before {
   content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
-  background: repeating-linear-gradient(135deg, var(--cran) 0 10px, var(--paper-2) 10px 16px, #1f6b5a 16px 26px, var(--paper-2) 26px 32px);
+  background: repeating-linear-gradient(135deg, var(--cran) 0 10px, var(--paper-2) 10px 16px, #24518f 16px 26px, var(--paper-2) 26px 32px);
 }
 .np-invite-ava { box-shadow: 0 0 0 3px var(--paper-2), var(--sh-stamp); }
 .np-invite-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
@@ -111,7 +111,7 @@
 }
 .dp-day.ny:not(.sel)::after { background: var(--gold-deep); }
 .dp-pop .dp-foot .btn { min-height: 44px; }
-.dp-wrap { background: rgba(4, 14, 12, .6); backdrop-filter: blur(4px); }
+.dp-wrap { background: rgba(4, 10, 28, .6); backdrop-filter: blur(4px); }
 .dp-pop.dp-bottom { border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--sh-sheet); max-height: 92dvh; overflow: auto; }
 
 /* ---------- профиль ---------- */

@@ -173,8 +173,8 @@ function GoneAvatar({ size }: { size: number }) {
   return (
     <svg className="avatar avatar-gone" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ width: size, height: size }}>
       <circle cx="50" cy="50" r="50" fill="#cdbf9f" />
-      <circle cx="50" cy="38" r="16" fill="#f8f0de" fillOpacity=".7" />
-      <path d="M20 88Q22 60 50 60Q78 60 80 88Q65 100 50 100Q35 100 20 88Z" fill="#f8f0de" fillOpacity=".7" />
+      <circle cx="50" cy="38" r="16" fill="#f6f9fd" fillOpacity=".7" />
+      <path d="M20 88Q22 60 50 60Q78 60 80 88Q65 100 50 100Q35 100 20 88Z" fill="#f6f9fd" fillOpacity=".7" />
     </svg>
   );
 }

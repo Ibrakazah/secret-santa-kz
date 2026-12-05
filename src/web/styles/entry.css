@@ -91,7 +91,7 @@
 
 /* скелет: те же габариты, что у карточки — без скачка вёрстки */
 .hm-skel { display: grid; grid-template-columns: 64px minmax(0, 1fr) 56px; gap: 14px; align-items: center; height: 96px; padding: 14px 16px; border-radius: var(--r-card); background: var(--paper); box-shadow: var(--sh-paper); }
-.hm-skel-mark, .hm-skel-line, .hm-skel-count { display: block; border-radius: 8px; background: linear-gradient(90deg, #efe3c6, #f8f0de, #efe3c6); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.hm-skel-mark, .hm-skel-line, .hm-skel-count { display: block; border-radius: 8px; background: linear-gradient(90deg, #e6eef8, #f6f9fd, #e6eef8); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
 .hm-skel-mark { width: 64px; height: 64px; border-radius: 14px; }
 .hm-skel-lines { display: grid; gap: 10px; }
 .hm-skel-line { height: 16px; width: 70%; }
@@ -117,12 +117,12 @@
 .hm-code { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-glass); background: linear-gradient(var(--glass), var(--glass)), var(--bg-pine); border: 1px solid var(--glass-border); }
 .hm-code label { font-weight: 800; font-size: var(--fs-small); color: var(--snow); }
 .hm-code-row { display: flex; gap: var(--sp-2); align-items: stretch; }
-.hm-code-input { flex: 1; min-width: 0; min-height: 48px; padding: 12px 14px; border: 0; border-radius: var(--r-md); background: rgba(248, 243, 232, .08); color: var(--snow); box-shadow: inset 0 0 0 1px var(--glass-border); font: 700 1rem var(--font-body); text-transform: uppercase; letter-spacing: .08em; }
+.hm-code-input { flex: 1; min-width: 0; min-height: 48px; padding: 12px 14px; border: 0; border-radius: var(--r-md); background: rgba(235, 244, 255, .08); color: var(--snow); box-shadow: inset 0 0 0 1px var(--glass-border); font: 700 1rem var(--font-body); text-transform: uppercase; letter-spacing: .08em; }
 .hm-code-input::placeholder { color: var(--snow-3); text-transform: none; letter-spacing: 0; font-weight: 500; }
 .hm-code-input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
 
 /* баннер идей — хвойный, не красный */
-.hm-ideas { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 76px; border-radius: var(--r-card); text-decoration: none; color: var(--snow); background: linear-gradient(120deg, #1f6b5a, var(--bg-pine-2)); box-shadow: var(--sh-paper); transition: transform var(--d-base) var(--ease-out); }
+.hm-ideas { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 76px; border-radius: var(--r-card); text-decoration: none; color: var(--snow); background: linear-gradient(120deg, #24518f, var(--bg-pine-2)); box-shadow: var(--sh-paper); transition: transform var(--d-base) var(--ease-out); }
 .hm-ideas:hover { transform: translateY(-3px); }
 .hm-ideas:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .hm-ideas-icon { width: 48px; height: 48px; border-radius: var(--r-lg); display: grid; place-items: center; background: var(--paper); color: var(--cran); transform: rotate(-6deg); flex: none; box-shadow: var(--sh-stamp); }

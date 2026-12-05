@@ -2,28 +2,28 @@
    Единственное место, где объявляются значения. Старые имена — алиасы внизу. */
 :root {
   /* фон (тёмный слой) */
-  --bg-night: #071c19;
-  --bg-pine: #0b2a25;
-  --bg-pine-2: #123b34;
-  --bg-pine-3: #1d5b4d;
-  --aurora: rgba(79, 178, 134, .18);
-  --glass: rgba(248, 243, 232, .06);
-  --glass-border: rgba(248, 243, 232, .14);
+  --bg-night: #0a1630;
+  --bg-pine: #10264d;
+  --bg-pine-2: #1a3a6e;
+  --bg-pine-3: #2b5aa0;
+  --aurora: rgba(120, 180, 255, .2);
+  --glass: rgba(235, 244, 255, .06);
+  --glass-border: rgba(235, 244, 255, .14);
 
   /* поверхности (бумага) */
-  --paper: #f8f0de;
-  --paper-2: #fffaf0;
-  --paper-3: #efe3c6;
-  --paper-edge: #dcc9a3;
-  --paper-shade: #e4d3ad;
+  --paper: #f6f9fd;
+  --paper-2: #ffffff;
+  --paper-3: #e6eef8;
+  --paper-edge: #c8d8ea;
+  --paper-shade: #d5e2f1;
 
   /* текст */
-  --ink: #2a1c18;
-  --ink-2: #66554d;
-  --ink-3: #75665b;
-  --snow: #f8f3e8;
-  --snow-2: #b9cdc6;
-  --snow-3: #8aa79e;
+  --ink: #16233d;
+  --ink-2: #4b5a73;
+  --ink-3: #5f6e86;
+  --snow: #f4f8ff;
+  --snow-2: #c4d4ec;
+  --snow-3: #93a9c9;
 
   /* акценты */
   --cran: #b3263f;
@@ -124,8 +124,8 @@
   --pine: var(--bg-pine);
   --pine-2: var(--bg-pine-2);
   --green: var(--pine-green);
-  --mint: #bfe0d6;
+  --mint: #cfe0f5;
   --muted-dark: var(--snow-2);
   --radius: var(--r-card);
-  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .15  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>");
+  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .65  0 0 0 0 .85  0 0 0 .35 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>");
 }

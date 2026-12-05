@@ -8,7 +8,7 @@ import { Snow } from './Snow';
 import { Spinner } from './Ui';
 
 import { t } from '../i18n';
-const TONE = '#0b2a25'; // --pine: тон шапки и фона приложения
+const TONE = '#10264d'; // --pine: тон шапки и фона приложения
 
 // ---------- состояние входа через Telegram (Auth читает ошибку, чтобы объяснить её на обычном экране входа) ----------
 type AuthState = { status: 'idle' | 'pending' | 'ok' | 'failed'; error: string | null };
@@ -154,7 +154,7 @@ export function useMainButton(opts: { text: string; onClick: () => void; busy?: 
     if (!active || !mb) return;
     const cb = () => click.current();
     tgTry(() => {
-      mb.setParams?.({ text: opts.text, color: '#f2c14e', text_color: '#2a1c18', is_visible: true, is_active: !opts.busy });
+      mb.setParams?.({ text: opts.text, color: '#f2c14e', text_color: '#16233d', is_visible: true, is_active: !opts.busy });
       if (opts.busy) mb.showProgress?.(true);
       else mb.hideProgress?.();
       mb.onClick?.(cb);

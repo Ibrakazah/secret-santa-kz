@@ -29,8 +29,8 @@
   translate: -50% 0; opacity: 0; transform: translateY(40px) scale(.6);
   animation: gu-rise 500ms var(--ease-spring) 800ms forwards;
 }
-.gu-rise .avatar { border-radius: 50%; box-shadow: 0 0 0 4px var(--gold), 0 8px 24px rgba(0,0,0,.25); background: var(--paper, #fffaf0); }
-.gu-rise strong { padding: 4px 12px; border-radius: 999px; background: var(--paper, #fffaf0); color: var(--ink); font-size: 1.05rem; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.18); overflow-wrap: anywhere; }
+.gu-rise .avatar { border-radius: 50%; box-shadow: 0 0 0 4px var(--gold), 0 8px 24px rgba(0,0,0,.25); background: var(--paper, #ffffff); }
+.gu-rise strong { padding: 4px 12px; border-radius: 999px; background: var(--paper, #ffffff); color: var(--ink); font-size: 1.05rem; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.18); overflow-wrap: anywhere; }
 .gu-opening .gu-body { animation: gu-sink 400ms ease-in 1500ms forwards; }
 
 /* после распаковки обычная карточка проявляется мягко */

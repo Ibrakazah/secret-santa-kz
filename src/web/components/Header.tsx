@@ -66,8 +66,8 @@ const ICONS: Record<string, { icon: string; bg: string }> = {
   autodraw_fail: { icon: 'dice', bg: '#fdefc4' },
   message: { icon: 'envelope', bg: '#f6d2d9' },
   reveal: { icon: 'gift', bg: '#fdefc4' },
-  reminder: { icon: 'bell', bg: '#efe3c6' },
-  gone: { icon: 'users', bg: '#efe3c6' },
+  reminder: { icon: 'bell', bg: '#e6eef8' },
+  gone: { icon: 'users', bg: '#e6eef8' },
   pool: { icon: 'users', bg: '#fdefc4' },
   parcel: { icon: 'gift', bg: '#f6d2d9' },
   parcel_got: { icon: 'check', bg: '#cfe8dc' },
@@ -97,7 +97,7 @@ function NotifList({ items, onPick }: { items: NotificationDTO[]; onPick: (n: No
         <h3 className="ntf-group">{title}</h3>
         <ul className="ntf-list">
           {list.map((n) => {
-            const ic = ICONS[n.kind] ?? { icon: 'bell', bg: '#efe3c6' };
+            const ic = ICONS[n.kind] ?? { icon: 'bell', bg: '#e6eef8' };
             return (
               <li key={n.id}>
                 <button className={`ntf-item${n.read ? '' : ' unread'}`} onClick={() => onPick(n)}>

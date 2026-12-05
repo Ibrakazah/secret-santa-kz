@@ -1,0 +1,63 @@
+/* Проба «Снежная ночь»: зимнее небо вместо хвойного, сугробы, снежные шапки на карточках, иней.
+   Подключается последним — перекрывает только оформление, разметку не трогает. */
+
+body::before {
+  background:
+    radial-gradient(ellipse 90% 45% at 50% -8%, rgba(150, 195, 255, .32) 0%, transparent 62%),
+    radial-gradient(ellipse 60% 30% at 15% 4%, rgba(190, 160, 255, .14), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% 112%, rgba(220, 236, 255, .22), transparent 70%),
+    linear-gradient(180deg, #17346a 0%, #10264d 45%, #0a1630 100%);
+}
+
+/* сугробы у нижнего края экрана: два слоя, задний с лёгкой синевой */
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 120px;
+  z-index: var(--z-bg);
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'><path d='M0 70 Q150 30 300 62 T600 58 T900 50 T1200 64 V120 H0Z' fill='%23ffffff' fill-opacity='.92'/></svg>") bottom / 100% 70px no-repeat,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'><path d='M0 60 Q200 10 420 50 T820 36 T1200 48 V120 H0Z' fill='%23cfe2ff' fill-opacity='.55'/></svg>") bottom / 100% 110px no-repeat;
+}
+/* контент над сугробами и с запасом снизу, чтобы последняя карточка не тонула в снегу */
+#root { position: relative; z-index: var(--z-content); padding-bottom: 36px; }
+
+/* карточки — снежная бумага с инеем по краю */
+.card {
+  background-image: var(--noise), linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 45%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 0 0 1px rgba(160, 195, 235, .55), 0 12px 28px -12px rgba(4, 12, 40, .7), 0 0 24px -6px rgba(170, 210, 255, .35);
+}
+/* снежная шапка: неровный белый сугробик на верхней кромке */
+.card::after, .hm-card::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -9px;
+  height: 18px;
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 18' preserveAspectRatio='none'><path d='M0 14 C10 4 22 4 30 10 C40 2 58 2 66 9 C76 5 86 6 92 11 C104 1 124 2 132 10 C142 4 156 5 162 11 C172 3 190 3 198 9 C210 2 228 3 236 10 C246 5 258 5 264 11 C274 4 290 4 300 13 V18 H0 Z' fill='white'/></svg>") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 1px rgba(60, 100, 160, .18));
+}
+/* карточки групп на главной — та же снежная бумага */
+.hm-card { box-shadow: inset 4px 0 0 var(--edge, var(--stage-open)), 0 0 0 1px rgba(160, 195, 235, .55), 0 12px 28px -12px rgba(4, 12, 40, .7); }
+
+/* у «почтовой» карточки кайма — снег ложится поверх неё */
+.postcard::after { top: -7px; }
+
+/* шапка и вкладки — морозное стекло */
+.topbar, .tabs { background: rgba(14, 32, 66, .82); }
+.topbar { box-shadow: 0 1px 0 rgba(200, 225, 255, .18); }
+
+/* иней на заголовках поверх неба */
+main h1 { text-shadow: 0 0 18px rgba(170, 210, 255, .45); }
+
+/* баннеры главной — ледяные, а не хвойные */
+.hm-ideas { background: linear-gradient(120deg, #2b5aa0, #1a3a6e); box-shadow: 0 0 0 1px rgba(180, 215, 255, .35), 0 12px 26px -12px rgba(4, 12, 40, .8); }
+
+/* кнопка-призрак и стеклянные блоки — с холодной кромкой */
+.glass, .hm-code { box-shadow: inset 0 0 0 1px rgba(190, 220, 255, .22); }
