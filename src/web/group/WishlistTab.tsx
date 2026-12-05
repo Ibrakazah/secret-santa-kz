@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom';
 import { WishQuiz } from './WishQuiz';
 import { Confetti } from '../components/Confetti';
 import { useToast } from '../components/Toast';
-import { plural } from '../lib/format';
+import { plural, priceNoteText } from '../lib/format';
 
 import { locale, t } from '../i18n';
 const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
@@ -54,7 +54,7 @@ function ProductPreview(p: {
         </div>
         <strong>{p.title || f?.title || t('Без названия')}</strong>
         {p.price != null && p.price > 0 && <PriceChip price={p.price} currency={p.currency ?? p.groupCurrency} groupCurrency={p.groupCurrency} />}
-        {f?.priceNote && <small className="muted">{t('Цена {note} — проверьте на сайте.', { note: f.priceNote })}</small>}
+        {f?.priceNote && <small className="muted">{t('Цена {note} — проверьте на сайте.', { note: priceNoteText(f.priceNote) })}</small>}
         {geo &&
           (store?.id === 'kaspi' ? (
             <small className="muted">

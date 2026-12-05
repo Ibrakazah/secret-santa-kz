@@ -1077,4 +1077,7 @@ export const en: Record<string, string> = {
   "Слишком большое тело запроса": "The request is too large",
   "В вишлисте не больше {n} позиций": "A wishlist holds at most {n} items",
   "В списке группы может быть не больше {n} человек": "The group list can have at most {n} people",
+  "по истории цен WB на {date}": "from WB price history on {date}",
+  "по истории цен WB": "from WB price history",
+  "≈ из {price} по ориентировочному курсу": "≈ converted from {price} at an approximate rate",
 };

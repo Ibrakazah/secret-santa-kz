@@ -175,3 +175,20 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Пометка к цене с сервера («по истории цен WB на 05.12.2026; ≈ из 1 990 ₽ по ориентировочному курсу») — на языке интерфейса.
+ *  Сервер собирает её из двух русских шаблонов; незнакомая часть остаётся как есть. */
+export function priceNoteText(note: string): string {
+  if (lang() === 'ru') return note;
+  return note
+    .split('; ')
+    .map((part) => {
+      let m = /^по истории цен WB на (.+)$/.exec(part);
+      if (m) return t('по истории цен WB на {date}', { date: m[1] });
+      if (part === 'по истории цен WB') return t('по истории цен WB');
+      m = /^≈ из (.+) по ориентировочному курсу$/.exec(part);
+      if (m) return t('≈ из {price} по ориентировочному курсу', { price: m[1] });
+      return part;
+    })
+    .join('; ');
+}

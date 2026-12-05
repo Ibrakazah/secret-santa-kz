@@ -20,3 +20,15 @@ describe('битая дата', () => {
     setLang('ru');
   });
 });
+
+describe('пометка к цене с сервера', () => {
+  it('en: обе части переведены, числа и дата сохранены; ru — как есть', async () => {
+    const { priceNoteText } = await import('../src/web/lib/format');
+    await loadDict('en');
+    const note = 'по истории цен WB на 05.12.2026; ≈ из 1 990 ₽ по ориентировочному курсу';
+    setLang('en');
+    expect(priceNoteText(note)).toBe('from WB price history on 05.12.2026; ≈ converted from 1 990 ₽ at an approximate rate');
+    setLang('ru');
+    expect(priceNoteText(note)).toBe(note);
+  });
+});
