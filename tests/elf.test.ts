@@ -175,3 +175,54 @@ describe('эльф-разведчик', () => {
     expect(four?.questions[four.target].q).toBe('Любимый зимний фильм?');
   });
 });
+
+describe('эльф: раунд атак №21 (ИИ)', () => {
+  it('гонка ответов получателя: модель вызывается один раз, а не на каждый параллельный запрос', async () => {
+    const calls: string[] = [];
+    const base = fakeAi(calls);
+    // настоящая модель отвечает секунды — пока она думает, приходят остальные запросы
+    const slow = { complete: async (x: { system: string; user: string }) => (await new Promise((r) => setTimeout(r, 50)), base.complete(x)) };
+    const e = await drawn({ ai: slow });
+    const gid = e.group.id;
+    expect((await e.santa.post(`/groups/${gid}/elf`, { topic: TOPIC })).status).toBe(201);
+    const m = (await e.receiver.get(`/groups/${gid}/elf/inbox`)).json.mission;
+    const answers = m.questions.map((q: any) => ({ choice: q.options[0], note: '' }));
+    const before = calls.length;
+    const res = await Promise.all(Array.from({ length: 15 }, () => e.receiver.post(`/groups/${gid}/elf/${m.id}/answer`, { answers })));
+    expect(res.filter((r) => r.status === 204)).toHaveLength(1);
+    expect(res.filter((r) => r.status === 409)).toHaveLength(14);
+    // до починки: 11 вызовов модели на квоте Санты
+    expect(calls.length - before).toBe(1);
+    const page = await e.santa.get(`/groups/${gid}/elf`);
+    expect(page.json.missions[0]).toMatchObject({ status: 'answered', report: 'Скорее чай — выбрал его среди тёплых напитков.' });
+  });
+
+  it('модель упала при выводе — Санта получает честный пересказ, а не пустоту', async () => {
+    const ai = {
+      complete: async ({ system }: { system: string }) => {
+        if (system.includes('анкету из ровно 3')) return JSON.stringify(SURVEY);
+        throw new Error('model down');
+      },
+    };
+    const e = await drawn({ ai });
+    const gid = e.group.id;
+    await e.santa.post(`/groups/${gid}/elf`, { topic: TOPIC });
+    const m = (await e.receiver.get(`/groups/${gid}/elf/inbox`)).json.mission;
+    const answers = m.questions.map((q: any) => ({ choice: q.q.includes('согреться') ? 'Чай' : q.options[0], note: '' }));
+    expect((await e.receiver.post(`/groups/${gid}/elf/${m.id}/answer`, { answers })).status).toBe(204);
+    const r = (await e.santa.get(`/groups/${gid}/elf`)).json.missions[0];
+    expect(r.status).toBe('answered');
+    expect(r.report).toContain('Чем согреться в морозный вечер?');
+    expect(r.report).toContain('Чай');
+  });
+
+  it('без ИИ эльф честно говорит Санте, что задал общий вопрос, а с ИИ — нет', async () => {
+    const off = await drawn();
+    const a = await off.santa.post(`/groups/${off.group.id}/elf`, { topic: TOPIC });
+    expect(a.status).toBe(201);
+    expect(a.json.generic).toBe(true);
+    const on = await drawn({ ai: fakeAi() });
+    const b = await on.santa.post(`/groups/${on.group.id}/elf`, { topic: TOPIC });
+    expect(b.json.generic).toBe(false);
+  });
+});

@@ -137,8 +137,12 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
       {ask.isError && <ErrorBox error={ask.error} onRetry={() => ask.mutate()} />}
       {result && !ask.isPending && (
         <div className="stack-sm">
-          <p className="muted small">{t('Идеи учитывают вишлист, бюджет и «что не дарить». Имена в помощника не отправляются.')}</p>
-          {result.source === 'fallback' && <p className="muted small">{t('подборка без ИИ')}</p>}
+          {/* запасная подборка вишлист не читает — не обещаем того, чего нет */}
+          {result.source === 'fallback' ? (
+            <p className="muted small">{t('подборка без ИИ')}</p>
+          ) : (
+            <p className="muted small">{t('Идеи учитывают вишлист, бюджет и «что не дарить». Имена в помощника не отправляются.')}</p>
+          )}
           {translating && <p className="muted small" role="status">{t('Переводим идеи…')}</p>}
           <ul className="ideas">
             {result.ideas.map((i, n) => (

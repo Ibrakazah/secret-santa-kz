@@ -31,7 +31,7 @@ export function ElfScout({ groupId, status }: { groupId: string; status: GroupSt
     onSuccess: (p) => {
       qc.setQueryData(['elf', groupId, status], p);
       setTopic('');
-      toast(t('Эльф ушёл на разведку 🧝'));
+      toast(p.generic ? t('ИИ сейчас недоступен: эльф задаст общий вопрос о пожеланиях, вашу тему он не использует') : t('Эльф ушёл на разведку 🧝'));
     },
   });
   const page = q.data;

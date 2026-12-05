@@ -163,3 +163,32 @@ describe('текст «Поделиться» из магазина', () => {
     expect(parseProduct(html, 'https://kaspi.kz/').title).toBe('iPhone 15 NanoSIM+eSIM');
   });
 });
+
+describe('ИИ-идеи: раунд атак №21', () => {
+  it('имена участников из комментария вишлиста не уходят в модель', async () => {
+    const prompts: string[] = [];
+    const env = await setup({ ai: { complete: async ({ user }) => (prompts.push(user), JSON.stringify({ ideas: [{ title: 'Книга', why: 'для чтения', priceMin: 3000, priceMax: 5000 }] })) } });
+    const { clients, group } = await makeGroup(env.app, ['Айгерим', 'Нурлан', 'Сабина']);
+    for (const c of clients) await c.post(`/groups/${group.id}/wishlist/items`, { title: 'Книга', comment: 'Меня зовут Айгерим, мой Санта Нурлан, привет Сабина' });
+    for (const c of clients) await c.put(`/groups/${group.id}/wishlist/meta`, { dontGift: 'не дарите то же, что Сабина', sizes: '' });
+    await clients[0].post(`/groups/${group.id}/draw`);
+    expect((await clients[0].post(`/groups/${group.id}/recipient/ideas`)).json.source).toBe('ai');
+    for (const n of ['Айгерим', 'Нурлан', 'Сабина']) expect(prompts[0]).not.toContain(n);
+  });
+
+  it('ответ модели: длинные поля обрезаются, лишние идеи отрезаются, а не выбрасывают весь ответ', async () => {
+    const long = 'Я'.repeat(5000);
+    const ideas = Array.from({ length: 9 }, (_, i) => ({ title: `${long}${i}`, why: long, priceMin: 1000, priceMax: 2000, searchQuery: long }));
+    const env = await setup({ ai: { complete: async () => JSON.stringify({ ideas }) } });
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    await clients[0].post(`/groups/${group.id}/draw`);
+    const r = (await clients[0].post(`/groups/${group.id}/recipient/ideas`)).json;
+    expect(r.source).toBe('ai');
+    expect(r.ideas.length).toBeLessThanOrEqual(8);
+    for (const i of r.ideas) {
+      expect(i.title.length).toBeLessThanOrEqual(80);
+      expect(i.why.length).toBeLessThanOrEqual(160);
+      expect(i.searchQuery.length).toBeLessThanOrEqual(120);
+    }
+  });
+});

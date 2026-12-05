@@ -14,6 +14,7 @@ import {
   rateLimit, todayIn, isUuid, type AppEnv,
 } from '../http.js';
 import { loadWishlist } from '../routes/wishlist.js';
+import type { DBorTx } from '../db/index.js';
 import { onMessage, onReminder } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
 import { translateIdeas, giftIdeas } from '../ai/ideas.js';
@@ -419,13 +420,21 @@ pairsRoutes.post('/groups/:id/remind', requireAuth, async (c) => {
 });
 
 // ---------- идеи подарка ----------
+/** Вишлист для модели: имена участников группы в свободном тексте маскируются, как в чате (UI обещает, что имена в помощника не уходят). */
+async function wishlistForAi(db: DBorTx, groupId: string, userId: string) {
+  const wl = await loadWishlist(db, groupId, userId);
+  const names = await groupNames(db, groupId);
+  const r = (s: string) => (s ? redactIdentity(s, names).text : s);
+  return { ...wl, items: wl.items.map((i) => ({ ...i, title: r(i.title), comment: i.comment ? r(i.comment) : i.comment })), dontGift: r(wl.dontGift), sizes: r(wl.sizes) };
+}
+
 pairsRoutes.post('/groups/:id/recipient/ideas', requireAuth, async (c) => {
   const deps = c.get('deps');
   const me = c.get('user').id;
   const { group } = await loadMember(deps.db, c.req.param('id'), me);
   const a = await asGiver(deps.db, group.id, me);
   if (!a) throw notFound('Жеребьёвка ещё не проведена');
-  const wl = await loadWishlist(deps.db, group.id, a.receiverId);
+  const wl = await wishlistForAi(deps.db, group.id, a.receiverId);
   // В модель — только вишлист и бюджет, без имён (инвариант приватности).
   return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT', lang: asLang(c.get('user').lang) }));
 });
@@ -439,7 +448,7 @@ pairsRoutes.post('/groups/:id/recipient/ideas/translate', requireAuth, async (c)
   const a = await asGiver(deps.db, group.id, me);
   if (!a) throw notFound('Жеребьёвка ещё не проведена');
   if (lang === 'ru') throw conflict('Перевод не нужен');
-  const wl = await loadWishlist(deps.db, group.id, a.receiverId);
+  const wl = await wishlistForAi(deps.db, group.id, a.receiverId);
   const r = await translateIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT', lang });
   if (!r) throw conflict('Не получилось перевести идеи');
   return c.json(r);

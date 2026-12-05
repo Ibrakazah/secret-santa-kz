@@ -678,6 +678,6 @@ export type ElfMission = {
   answeredAt: string | null;
 };
 /** GET /groups/:id/elf — для Санты: его миссии, сколько осталось, можно ли отправить ещё (нет открытой). */
-export type ElfPage = { missions: ElfMission[]; left: number; canAsk: boolean };
+export type ElfPage = { missions: ElfMission[]; left: number; canAsk: boolean; /** только в ответе POST: ИИ недоступен, эльф задал общий вопрос вместо темы */ generic?: boolean };
 /** GET /groups/:id/elf/inbox — для получателя: открытая анкета без темы и без указания, какой вопрос «настоящий». */
 export type ElfInbox = { mission: { id: string; questions: ElfQuestion[] } | null };

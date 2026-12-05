@@ -138,8 +138,16 @@ export async function makeSurvey(deps: Deps, userId: string, topic: string, lang
 }
 
 /** Вывод для Санты: ИИ на языке Санты или честный пересказ ответа на «настоящий» вопрос. */
-export async function makeReport(deps: Deps, userId: string, m: Pick<Mission, 'topic' | 'questions' | 'target'>, answers: Answer[], lang: Lang) {
-  const said = (a: Answer | undefined) => [a?.choice, a?.note].filter(Boolean).join(' — ') || sx(lang, 'без ответа');
+const saidOf = (lang: Lang) => (a: Answer | undefined) => [a?.choice, a?.note].filter(Boolean).join(' — ') || sx(lang, 'без ответа');
+
+/** Честный пересказ без ИИ: что эльф спросил по теме и что ответили. */
+export function plainReport(m: Pick<Mission, 'questions' | 'target'>, answers: Answer[], lang: Lang) {
+  return sx(lang, 'Эльф спросил: «{q}». Ответ: «{a}».', { q: m.questions[m.target]?.q ?? '', a: saidOf(lang)(answers[m.target]) });
+}
+
+/** Вывод ИИ или null. Звать только после того, как миссия занята (см. finishWithAi): иначе гонка ответов жжёт квоту Санты. */
+async function aiReport(deps: Deps, userId: string, m: Pick<Mission, 'topic' | 'questions' | 'target'>, answers: Answer[], lang: Lang): Promise<string | null> {
+  const said = saidOf(lang);
   if (await aiAllowed(deps, userId)) {
     const qa = m.questions.map((q, i) => `${i + 1}. ${q.q}\nОтвет: ${said(answers[i])}`).join('\n');
     try {
@@ -159,7 +167,28 @@ export async function makeReport(deps: Deps, userId: string, m: Pick<Mission, 't
       /* пересказ */
     }
   }
-  return sx(lang, 'Эльф спросил: «{q}». Ответ: «{a}».', { q: m.questions[m.target]?.q ?? '', a: said(answers[m.target]) });
+  return null;
+}
+
+/**
+ * Ответ на анкету: сначала атомарно занимаем миссию (сразу с честным пересказом — Санта не останется без вывода, если ИИ упадёт),
+ * и только победитель гонки зовёт модель. Раньше модель звали до UPDATE: 15 параллельных ответов = 11 вызовов на квоте Санты.
+ */
+async function claimAndReport(deps: Deps, g: { id: string; name: string }, a: { giverId: string; receiverId: string }, m: Mission, answers: Answer[]) {
+  const lang = await langOf(deps.db, a.giverId);
+  const won = await deps.db.transaction(async (tx) => {
+    const done = await tx
+      .update(elfMissions)
+      .set({ answers, report: plainReport(m, answers, lang), status: 'answered', answeredAt: deps.now() })
+      .where(and(eq(elfMissions.id, m.id), eq(elfMissions.status, 'asked')))
+      .returning({ id: elfMissions.id });
+    if (done.length) await onElfReport(tx, g, a, m.id, false);
+    return done.length > 0;
+  });
+  if (!won) return false;
+  const better = await aiReport(deps, a.giverId, m, answers, lang);
+  if (better) await deps.db.update(elfMissions).set({ report: better }).where(eq(elfMissions.id, m.id));
+  return true;
 }
 
 async function langOf(db: DBorTx, userId: string): Promise<Lang> {
@@ -181,15 +210,7 @@ async function botAnswers(deps: Deps, g: { id: string; name: string }, a: { give
   const [bot] = await deps.db.select({ isBot: users.isBot }).from(users).where(eq(users.id, a.receiverId));
   if (!bot?.isBot) return false;
   const answers: Answer[] = open.questions.map((q, i) => ({ choice: q.options[botPick(`${a.receiverId}:${open.id}:${i}`, q.options.length)], note: '' }));
-  const report = await makeReport(deps, a.giverId, open, answers, await langOf(deps.db, a.giverId));
-  await deps.db.transaction(async (tx) => {
-    const done = await tx
-      .update(elfMissions)
-      .set({ answers, report, status: 'answered', answeredAt: deps.now() })
-      .where(and(eq(elfMissions.id, open.id), eq(elfMissions.status, 'asked')))
-      .returning({ id: elfMissions.id });
-    if (done.length) await onElfReport(tx, g, a, open.id, false);
-  });
+  await claimAndReport(deps, g, a, open, answers);
   return true;
 }
 
@@ -247,7 +268,9 @@ elfRoutes.post('/groups/:id/elf', requireAuth, async (c) => {
     return m;
   });
   if (!created) throw conflict('Эльф уже в пути — дождитесь ответа');
-  return c.json(page(await missionsOf(deps.db, a.id), group.status), 201);
+  // ИИ недоступен — эльф задал общий вопрос, тема Санты не использована. Говорим об этом честно.
+  const out: ElfPage = { ...page(await missionsOf(deps.db, a.id), group.status), generic: survey.source === 'fallback' };
+  return c.json(out, 201);
 });
 
 // ---------- получатель ----------
@@ -289,17 +312,7 @@ elfRoutes.post('/groups/:id/elf/:mid/answer', requireAuth, async (c) => {
     clean.push({ choice: x.choice, note: x.note ? (await redactForGroup(deps.db, group.id, x.note)).text : '' });
   }
   await rateLimit(deps.db, `elf-ans:${me}`, 20, 3600, deps.now());
-  const report = await makeReport(deps, a.giverId, m, clean, await langOf(deps.db, a.giverId));
-  const ok = await deps.db.transaction(async (tx) => {
-    const done = await tx
-      .update(elfMissions)
-      .set({ answers: clean, report, status: 'answered', answeredAt: deps.now() })
-      .where(and(eq(elfMissions.id, m.id), eq(elfMissions.status, 'asked')))
-      .returning({ id: elfMissions.id });
-    if (done.length) await onElfReport(tx, group, a, m.id, false);
-    return done.length > 0;
-  });
-  if (!ok) throw conflict('На эту анкету уже ответили');
+  if (!(await claimAndReport(deps, group, a, m, clean))) throw conflict('На эту анкету уже ответили');
   return c.body(null, 204);
 });
 

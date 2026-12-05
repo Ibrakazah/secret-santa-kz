@@ -12,14 +12,16 @@ import { sx } from '../i18n.js';
 const num = z.union([z.number(), z.string()]).transform((v) => Number(String(v).replace(/[^\d.]/g, '')) || 0);
 const LooseIdea = z
   .object({
-    title: z.string().min(1),
-    why: z.string().optional().default(''),
+    // длина ответа модели не доверяем: идея кешируется для всех, 5000 символов в заголовке ломали карточку
+    title: z.string().trim().min(1).transform((v) => v.slice(0, 80)),
+    why: z.string().optional().default('').transform((v) => v.slice(0, 160)),
     priceMin: num.optional().default(0),
     priceMax: num.optional().default(0),
     searchQuery: z.string().optional(),
   })
-  .transform((i) => GiftIdea.parse({ ...i, searchQuery: i.searchQuery?.trim() || i.title, priceMax: i.priceMax || i.priceMin }));
-const AiAnswer = z.object({ ideas: z.array(LooseIdea).min(1).max(8) });
+  .transform((i) => GiftIdea.parse({ ...i, searchQuery: (i.searchQuery?.trim() || i.title).slice(0, 120), priceMax: i.priceMax || i.priceMin }));
+// лишние идеи отрезаем, а не выбрасываем весь ответ в запасной список
+const AiAnswer = z.object({ ideas: z.array(LooseIdea).min(1).transform((a) => a.slice(0, 8)) });
 
 export const SYSTEM_PROMPT = `Ты помогаешь Тайному Санте выбрать подарок. Отвечай только JSON без пояснений:
 {"ideas":[{"title":"...","why":"...","priceMin":число,"priceMax":число,"searchQuery":"..."}]}
