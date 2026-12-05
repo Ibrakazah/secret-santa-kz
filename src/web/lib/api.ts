@@ -88,11 +88,14 @@ export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
 // Подписи, которые сервер ставит вместо имени ушедшего участника, — на языке интерфейса (ADR-40).
 // Меняем только точные значения полей *name: имена людей не трогаем.
 const SERVER_NAMES = new Set(['Удалённый участник', 'Удалённый пользователь', 'Участник вышел']);
+// имена ботов по умолчанию (server/bots/store.ts BOT_NAMES): «Бот Айгерим» → «Bot Айгерим»
+const BOT_NAME = /^Бот (Айгерим|Нурлан|Сауле|Арман|Динара|Ермек|Мадина|Тимур|Асель|Данияр)$/;
+const localName = (x: string) => (SERVER_NAMES.has(x) ? t(x) : BOT_NAME.test(x) ? `${t('Бот')} ${x.slice(4)}` : x);
 function localizeNames(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(localizeNames);
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'string' && /name$/i.test(k) && SERVER_NAMES.has(x) ? t(x) : localizeNames(x);
+    for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'string' && /name$/i.test(k) ? localName(x) : localizeNames(x);
     return out;
   }
   return v;

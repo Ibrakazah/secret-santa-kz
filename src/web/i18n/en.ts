@@ -1067,4 +1067,5 @@ export const en: Record<string, string> = {
   "Удалённый участник": "Deleted member",
   "Удалённый пользователь": "Deleted user",
   'Переводим идеи…': 'Translating the ideas…',
+  'Бот': 'Bot',
 };
