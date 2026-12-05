@@ -65,7 +65,7 @@ export async function runDraw(db: DB, groupId: string, rng: () => number, now: D
     await tx.insert(assignments).values(r.pairs.map((p) => ({ groupId, giverId: p.giver, receiverId: p.receiver })));
     // Пары не должны раскрыться «сразу после жеребьёвки»: если время раскрытия уже прошло
     // (поздняя жеребьёвка в день вручения, ленивый автозапуск), фиксируем его как «через час» — организатор видит это в «Управлении».
-    const due = effectiveRevealAt(g).getTime();
+    const due = effectiveRevealAt({ ...g, drawnAt: now }).getTime();
     const pinned = due <= now.getTime() ? new Date(now.getTime() + REVEAL_GAP_MS) : undefined;
     await tx.update(groups).set({ status: 'drawn', drawnAt: now, autoDraw: false, ...(pinned ? { revealAt: pinned } : {}) }).where(eq(groups.id, groupId));
     await onDrawn(tx, g, input.participants);
@@ -101,6 +101,18 @@ export async function cancelDraw(db: DB, groupId: string) {
   });
 }
 
+/** Выключить автозапуск и сказать организатору — ровно один раз, даже если cron пришёл параллельно (условный UPDATE). */
+async function autodrawFailOnce(db: DB, g: typeof groups.$inferSelect, reason: string) {
+  await db.transaction(async (tx) => {
+    const off = await tx
+      .update(groups)
+      .set({ autoDraw: false })
+      .where(and(eq(groups.id, g.id), eq(groups.autoDraw, true)))
+      .returning({ id: groups.id });
+    if (off.length) await onAutodrawFail(tx, g, reason);
+  });
+}
+
 /** Автожеребьёвка: группы с auto_draw, наступившей датой и ≥ 3 участниками. */
 export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
   const due = await db.select().from(groups).where(and(eq(groups.status, 'open'), eq(groups.autoDraw, true)));
@@ -110,10 +122,7 @@ export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
     const input = await loadInput(db, g.id);
     if (input.participants.length < 3) {
       // дата пришла, а людей мало: один раз говорим организатору и выключаем автозапуск
-      await db.transaction(async (tx) => {
-        await tx.update(groups).set({ autoDraw: false }).where(eq(groups.id, g.id));
-        await onAutodrawFail(tx, g, 'Для жеребьёвки нужно минимум 3 участника');
-      });
+      await autodrawFailOnce(db, g, 'Для жеребьёвки нужно минимум 3 участника');
       continue;
     }
     try {
@@ -123,10 +132,7 @@ export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
       if (e instanceof HttpError && e.code === 'already_drawn') continue;
       // причина — русский текст ошибки, он же ключ серверного словаря (server/i18n.ts): получатель увидит её на своём языке
       const reason = e instanceof HttpError ? e.message : 'Внутренняя ошибка';
-      await db.transaction(async (tx) => {
-        await tx.update(groups).set({ autoDraw: false }).where(eq(groups.id, g.id));
-        await onAutodrawFail(tx, g, reason);
-      });
+      await autodrawFailOnce(db, g, reason);
     }
   }
   return done;

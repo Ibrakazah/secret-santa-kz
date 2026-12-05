@@ -36,10 +36,12 @@ export const REVEAL_GAP_MS = 60 * 60_000;
  * Если передан drawAt, значение по умолчанию не может оказаться раньше жеребьёвки + 1 час
  * (жеребьёвка вечером в день вручения → раскрытие через час, а не «в 12:00 до жеребьёвки»).
  */
-export function effectiveRevealAt(g: { revealAt: Date | null; exchangeDate: string; tz: string; drawAt?: Date | null }): Date {
+export function effectiveRevealAt(g: { revealAt: Date | null; exchangeDate: string; tz: string; drawAt?: Date | null; drawnAt?: Date | null }): Date {
   if (g.revealAt) return g.revealAt;
   const def = defaultRevealAt(g.exchangeDate, g.tz);
-  if (g.drawAt && def.getTime() < g.drawAt.getTime() + REVEAL_GAP_MS) return new Date(g.drawAt.getTime() + REVEAL_GAP_MS);
+  // жеребьёвка уже прошла — считаем от фактического времени, а не от планового (ранняя ручная жеребьёвка не сдвигает раскрытие на вечер)
+  const base = g.drawnAt ?? g.drawAt;
+  if (base && def.getTime() < base.getTime() + REVEAL_GAP_MS) return new Date(base.getTime() + REVEAL_GAP_MS);
   return def;
 }
 

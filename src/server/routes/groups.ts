@@ -200,7 +200,7 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   if (group.status === 'drawn' && (input.exchangeDate || revealInput === null)) {
     // после жеребьёвки дата вручения не может уходить в прошлое, а итоговое время раскрытия — быть уже прошедшим
     if (exchangeDate < todayIn(group.tz, now())) throw new HttpError(400, 'validation', 'Дата вручения уже прошла');
-    const eff = effectiveRevealAt({ revealAt: revealAt === undefined ? group.revealAt : revealAt, exchangeDate, tz: group.tz, drawAt });
+    const eff = effectiveRevealAt({ revealAt: revealAt === undefined ? group.revealAt : revealAt, exchangeDate, tz: group.tz, drawAt, drawnAt: group.drawnAt });
     if (eff.getTime() < now().getTime() - 60_000) {
       throw new HttpError(400, 'validation', 'Время раскрытия уже прошло. Выберите время раскрытия позже или нажмите «Раскрыть сейчас».');
     }
