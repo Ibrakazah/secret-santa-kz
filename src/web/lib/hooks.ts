@@ -123,6 +123,13 @@ export const useReveal = (id: string, enabled: boolean) =>
     staleTime: 60_000,
   });
 
+/** Интервал опроса статуса раскрытия, мс; false — опрос не нужен. */
+export function statusPollMs(d: Pick<RevealStatus, 'revealed' | 'secondsLeft'> | undefined, fast: boolean): number | false {
+  if (d?.revealed) return false;
+  if (!fast || !d) return 7000;
+  return Math.min(7000, Math.max(1500, d.secondsLeft * 1000));
+}
+
 /** Статус единого раскрытия: опрос реже, пока ждём, и чаще (fast), когда время вышло, а раскрытие ещё не применилось. */
 export const useRevealStatus = (id: string, enabled: boolean, fast = false) =>
   useQuery({
@@ -131,7 +138,8 @@ export const useRevealStatus = (id: string, enabled: boolean, fast = false) =>
     enabled,
     retry: false,
     staleTime: 0,
-    refetchInterval: (q) => (q.state.data?.revealed ? false : fast ? 1500 : 7000),
+    // fast — часто, только когда до раскрытия считаные секунды: экран вечеринки за 6 дней до праздника слал 40 запросов в минуту
+    refetchInterval: (q) => statusPollMs(q.state.data, fast),
     refetchIntervalInBackground: false,
   });
 
@@ -166,7 +174,8 @@ export function useChat(id: string, side: ChatSide, active: boolean, enabled = t
     queryKey: key,
     enabled,
     retry: false,
-    refetchInterval: active ? 3000 : 12_000,
+    // неоткрытый чат нужен только для бейджа «новое» — раз в 30 с хватает (было 12 с на каждый из двух чатов на любой вкладке)
+    refetchInterval: active ? 3000 : 30_000,
     staleTime: 0,
     queryFn: async (): Promise<ChatState> => {
       const prev = qc.getQueryData<ChatState>(key);

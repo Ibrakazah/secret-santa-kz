@@ -60,3 +60,14 @@ describe('имена ботов на языке интерфейса (прохо
     setLang('ru');
   });
 });
+
+describe('долгая работа (раунд 24)', () => {
+  it('экран вечеринки не опрашивает статус раз в 1,5 с за дни до раскрытия', async () => {
+    const { statusPollMs } = await import('../src/web/lib/hooks');
+    expect(statusPollMs({ revealed: false, secondsLeft: 6 * 86400 }, true)).toBe(7000); // было 1500
+    expect(statusPollMs({ revealed: false, secondsLeft: 4 }, true)).toBe(4000);
+    expect(statusPollMs({ revealed: false, secondsLeft: 0 }, true)).toBe(1500);
+    expect(statusPollMs({ revealed: true, secondsLeft: 0 }, true)).toBe(false);
+    expect(statusPollMs({ revealed: false, secondsLeft: 3 }, false)).toBe(7000);
+  });
+});

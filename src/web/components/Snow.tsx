@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 const LAYERS = [
   { share: 0.5, rMin: 0.6, rMax: 1, alpha: 0.25, period: 30, blur: 0 },
   { share: 0.35, rMin: 1.5, rMax: 2, alpha: 0.55, period: 20, blur: 0 },
-  { share: 0.15, rMin: 2.5, rMax: 3.5, alpha: 0.9, period: 12, blur: 2 },
+  { share: 0.15, rMin: 2.5, rMax: 3.5, alpha: 0.9, period: 12, blur: 1 },
 ] as const;
 
 type Flake = { x: number; y: number; r: number; s: number; sway: number; vx: number; vy: number };
@@ -65,17 +65,20 @@ export function Snow() {
       ctx.fillStyle = '#ffffff';
       layers.forEach((flakes, li) => {
         const L = LAYERS[li];
-        ctx.globalAlpha = L.alpha;
-        ctx.shadowBlur = L.blur;
-        ctx.shadowColor = 'rgba(255,255,255,.9)';
-        ctx.beginPath();
-        for (const f of flakes) {
-          const x = f.x * w + Math.sin(f.s) * 8 * f.sway;
-          const y = f.y * h;
-          ctx.moveTo(x + f.r, y);
-          ctx.arc(x, y, f.r, 0, Math.PI * 2);
-        }
-        ctx.fill();
+        // свечение ближнего слоя — полупрозрачный ореол, а не shadowBlur: тот стоил 3,5 мс на кадр (в 12 раз дороже всего снега)
+        const pass = (k: number, alpha: number) => {
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          for (const f of flakes) {
+            const x = f.x * w + Math.sin(f.s) * 8 * f.sway;
+            const y = f.y * h;
+            ctx.moveTo(x + f.r * k, y);
+            ctx.arc(x, y, f.r * k, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        };
+        if (L.blur) pass(1.9, L.alpha * 0.22);
+        pass(1, L.alpha);
       });
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;

@@ -105,7 +105,9 @@ export const RevealFx = forwardRef<RevealFxHandle>(function RevealFx(_, ref) {
 
   useImperativeHandle(ref, () => ({
     fire(kind, x, y) {
-      if (prefersReducedMotion()) return;
+      // в скрытой вкладке кадры стоят, а слайды вечеринки продолжают звать салют — частицы копились, и возврат на вкладку подвисал
+      if (prefersReducedMotion() || document.hidden) return;
+      if (parts.current.length > 600) return;
       const { w, h } = size.current;
       const cx = x ?? w / 2, cy = y ?? h * 0.4;
       const list = parts.current;
