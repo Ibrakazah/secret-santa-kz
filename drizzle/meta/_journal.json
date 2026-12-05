@@ -85,6 +85,13 @@
       "when": 1796428179024,
       "tag": "0011_user_lang",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796433051928,
+      "tag": "0012_notification_i18n",
+      "breakpoints": true
     }
   ]
 }

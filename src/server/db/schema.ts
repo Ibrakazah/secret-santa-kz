@@ -253,6 +253,8 @@ export const notifications = pgTable(
     kind: text('kind').notNull(),
     title: text('title').notNull(),
     body: text('body').notNull(),
+    // тот же текст на всех языках интерфейса: колокольчик показывает уведомление на текущем языке, даже если его сменили после (ADR-40)
+    i18n: jsonb('i18n').$type<Partial<Record<'ru' | 'kk' | 'en', { title: string; body: string }>>>(),
     link: text('link'),
     dedupeKey: text('dedupe_key').unique(),
     tgSentAt: timestamp('tg_sent_at', { withTimezone: true }),

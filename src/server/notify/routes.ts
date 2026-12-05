@@ -9,11 +9,12 @@ import { body, requireAuth, safeEqual, type AppEnv } from '../http.js';
 export const notifyRoutes = new Hono<AppEnv>();
 
 // DTO — белый список полей (инвариант №6): dedupe_key и прочее служебное наружу не уходит.
-const toDTO = (n: typeof notifications.$inferSelect): NotificationDTO => ({
+// Текст — на текущем языке читателя; у старых записей (до колонки i18n) — как записан.
+const toDTO = (n: typeof notifications.$inferSelect, lang: string): NotificationDTO => ({
   id: n.id,
   kind: n.kind,
-  title: n.title,
-  body: n.body,
+  title: n.i18n?.[lang as 'ru']?.title ?? n.title,
+  body: n.i18n?.[lang as 'ru']?.body ?? n.body,
   link: n.link,
   at: n.createdAt.toISOString(),
   read: n.readAt != null,
@@ -27,7 +28,7 @@ notifyRoutes.get('/notifications', requireAuth, async (c) => {
     .select({ n: sql<number>`count(*)::int` })
     .from(notifications)
     .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
-  const out: NotificationsPage = { items: rows.map(toDTO), unread: Number(n) };
+  const out: NotificationsPage = { items: rows.map((r) => toDTO(r, c.get('user').lang)), unread: Number(n) };
   return c.json(out);
 });
 

@@ -23,13 +23,20 @@ async function push(tx: DBorTx, items: N[]) {
     .values(
       items.map(({ vars, ...n }) => {
         const l = asLang(who.get(n.userId)!.lang);
-        const v = vars && Object.fromEntries(Object.entries(vars).map(([k, x]) => [k, typeof x === 'function' ? x(l) : x]));
-        return { ...n, title: sx(l, n.title, v), body: sx(l, n.body, v), dedupeKey: n.dedupeKey ?? null };
+        const i18n = Object.fromEntries(
+          LANGS.map((x) => {
+            const v = vars && Object.fromEntries(Object.entries(vars).map(([k, val]) => [k, typeof val === 'function' ? val(x) : val]));
+            return [x, { title: sx(x, n.title, v), body: sx(x, n.body, v) }];
+          }),
+        ) as Record<Lang, { title: string; body: string }>;
+        // title/body — на языке получателя на момент записи: их же получает Telegram
+        return { ...n, title: i18n[l].title, body: i18n[l].body, i18n, dedupeKey: n.dedupeKey ?? null };
       }),
     )
     .onConflictDoNothing({ target: notifications.dedupeKey });
 }
 
+const LANGS: Lang[] = ['ru', 'kk', 'en'];
 const LOCALE: Record<Lang, string> = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-GB' };
 const fmtDate = (d: string, l: Lang) => {
   const [y, m, day] = d.split('-').map(Number);
@@ -310,7 +317,7 @@ export async function flushOutbox(
       const left = deadline - Date.now();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const outcome = await Promise.race([
-        send(chat!, `<b>${escapeHtml(n.title)}</b>\n${escapeHtml(n.body)}`, n.link ? publicUrl + n.link : null, sx(asLang(lang), 'Открыть')).then(
+        send(chat!, `<b>${escapeHtml(n.i18n?.[asLang(lang)]?.title ?? n.title)}</b>\n${escapeHtml(n.i18n?.[asLang(lang)]?.body ?? n.body)}`, n.link ? publicUrl + n.link : null, sx(asLang(lang), 'Открыть')).then(
           () => 'ok' as const,
           () => 'fail' as const,
         ),

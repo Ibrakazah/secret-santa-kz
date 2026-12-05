@@ -102,3 +102,19 @@ describe('серверный словарь: запасные идеи и при
     expect(need.filter((k) => !en.includes(k))).toEqual([]);
   });
 });
+
+describe('уведомления после смены языка', () => {
+  it('сменил язык — старое уведомление в колокольчике на новом языке', async () => {
+    const env = await setup();
+    const g = await makeGroup(env.app, NAMES);
+    await g.clients[0].post(`/groups/${g.group.id}/draw`);
+    const drawn = async () => (await g.clients[1].get('/notifications')).json.items.find((n: any) => n.kind === 'drawn');
+    expect((await drawn()).title).toBe('Жеребьёвка прошла');
+    await g.clients[1].patch('/me', { lang: 'en' });
+    const en = await drawn();
+    expect(en.title).toBe('The draw is done');
+    expect(en.body).toMatch(/^Pairs are set/);
+    await g.clients[1].patch('/me', { lang: 'kk' });
+    expect((await drawn()).title).toBe('Жеребе тартылды');
+  });
+});
