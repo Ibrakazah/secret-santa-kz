@@ -44,20 +44,30 @@ const KNOWN = new Set<string>(Object.keys(messages()));
 
 type Opts = { method?: string; body?: unknown; signal?: AbortSignal };
 
+// Сервер просыпается (холодный старт не достучался до базы): запрос до приложения не дошёл —
+// его безопасно повторить, даже POST. Отличаем по заголовку, который ставит только api/index.ts.
+export const BOOT_HEADER = 'x-santa-booting';
+const BOOT_RETRIES = [700, 1500];
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
   let res: Response;
-  try {
-    res = await fetch(`/api${path}`, {
-      method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
-      credentials: 'include',
-      cache: 'no-store',
-      headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      signal: opts.signal,
-    });
-  } catch (e) {
-    if ((e as Error)?.name === 'AbortError') throw e;
-    throw new ApiError('network', 0);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`/api${path}`, {
+        method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
+        credentials: 'include',
+        cache: 'no-store',
+        headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: opts.signal,
+      });
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw e;
+      throw new ApiError('network', 0);
+    }
+    if (res.status !== 503 || !res.headers.get(BOOT_HEADER) || attempt >= BOOT_RETRIES.length) break;
+    await pause(BOOT_RETRIES[attempt]);
   }
   if (res.status === 204) return undefined as T;
   let data: unknown = null;

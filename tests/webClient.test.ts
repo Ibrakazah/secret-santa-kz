@@ -92,3 +92,27 @@ describe('автосохранение «О чём важно знать»', () 
     expect(n).toBe(0);
   });
 });
+
+describe('сервер просыпается (холодный старт)', () => {
+  it('503 с пометкой загрузки повторяется сам, даже POST; обычный 503 — нет', async () => {
+    const { vi } = await import('vitest');
+    const { api, ApiError, BOOT_HEADER } = await import('../src/web/lib/api');
+    vi.useFakeTimers();
+    const boot = () => new Response('{"error":{"code":"internal"}}', { status: 503, headers: { [BOOT_HEADER]: '1' } });
+    const calls: string[] = [];
+    const replies = [boot(), boot(), Response.json({ ok: 1 })];
+    globalThis.fetch = (async (_u: string, init: RequestInit) => (calls.push(init.method!), replies.shift()!)) as typeof fetch;
+    const p = api<{ ok: number }>('/auth/mock-register', { body: { name: 'A' } });
+    await vi.runAllTimersAsync();
+    expect(await p).toEqual({ ok: 1 });
+    expect(calls).toEqual(['POST', 'POST', 'POST']);
+
+    calls.length = 0;
+    replies.push(new Response('{"error":{"code":"internal"}}', { status: 503 }));
+    const q = api('/x').catch((e) => e);
+    await vi.runAllTimersAsync();
+    expect(await q).toBeInstanceOf(ApiError);
+    expect(calls).toHaveLength(1);
+    vi.useRealTimers();
+  });
+});

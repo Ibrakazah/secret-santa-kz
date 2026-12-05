@@ -24,7 +24,7 @@ export default {
       return app.fetch(req);
     } catch (e) {
       console.error('bootstrap failed', e);
-      return Response.json({ error: { code: 'internal', message: 'Сервер просыпается, повторите через секунду' } }, { status: 503 });
+      return Response.json({ error: { code: 'internal', message: 'Сервер просыпается, повторите через секунду' } }, { status: 503, headers: { 'x-santa-booting': '1' } }); // клиент (lib/api.ts) повторит запрос сам
     }
   },
 };
