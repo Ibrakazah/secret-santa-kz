@@ -17,11 +17,11 @@ import { StoreBadge, Thumb, host } from '../components/WishlistView';
 import { Illu } from '../components/Illustrations';
 import { onTablistKeyDown } from '../lib/tabs';
 
-import { locale } from '../i18n';
+import { locale, t } from '../i18n';
 const GROUPS: { title: string; tags: TagInfo[] }[] = [
-  { title: 'Интерес', tags: INTEREST_TAGS },
-  { title: 'Кому', tags: RECIPIENT_TAGS },
-  { title: 'Повод', tags: OCCASION_TAGS },
+  { title: t('Интерес'), tags: INTEREST_TAGS },
+  { title: t('Кому'), tags: RECIPIENT_TAGS },
+  { title: t('Повод'), tags: OCCASION_TAGS },
 ];
 const CURRENCIES = ['KZT', 'RUB', 'USD', 'EUR'] as const;
 
@@ -143,7 +143,7 @@ function ImportCard({ onChanged, onRechecked }: { onChanged: () => void; onReche
         if (!gained) break;
       }
       setReport({ ...report, later: ids.length, laterIds: ids });
-      toast(refreshedTotal ? `Добрали данные: ${refreshedTotal}` : 'Новых данных не нашлось — Kaspi и Ozon отдаются только из кеша ретранслятора', refreshedTotal ? 'ok' : 'info');
+      toast(refreshedTotal ? t('Добрали данные: {refreshedTotal}', { refreshedTotal }) : t('Новых данных не нашлось — Kaspi и Ozon отдаются только из кеша ретранслятора'), refreshedTotal ? 'ok' : 'info');
     } catch (e) {
       toast(errMsg(e), 'error');
     } finally {
@@ -154,9 +154,9 @@ function ImportCard({ onChanged, onRechecked }: { onChanged: () => void; onReche
   const pct = progress ? Math.round((progress.done / Math.max(1, progress.total)) * 100) : 0;
   return (
     <section className="card stack-sm cur-import" aria-labelledby="cur-import-h">
-      <h2 id="cur-import-h">Загрузить ссылки</h2>
+      <h2 id="cur-import-h">{t('Загрузить ссылки')}</h2>
       <label className="field">
-        <span>Вставьте ссылки, по одной в строке</span>
+        <span>{t('Вставьте ссылки, по одной в строке')}</span>
         <textarea
           className="input cur-textarea"
           rows={6}
@@ -169,54 +169,54 @@ function ImportCard({ onChanged, onRechecked }: { onChanged: () => void; onReche
       </label>
       <div className="cur-import-bar">
         <span className="muted small" aria-live="polite">
-          {links.length ? `${links.length} ${plural(links.length, 'ссылка', 'ссылки', 'ссылок')}${links.length > CATALOG_MAX_IMPORT ? ` — отправим по ${CATALOG_MAX_IMPORT}, одну пачку за другой` : ''}` : 'До 50 ссылок за один запрос, больше — загрузим пачками'}
+          {links.length ? `${links.length} ${plural(links.length, 'ссылка', 'ссылки', 'ссылок')}${links.length > CATALOG_MAX_IMPORT ? ` — ${t('отправим по {n}, одну пачку за другой', { n: CATALOG_MAX_IMPORT })}` : ''}` : t('До 50 ссылок за один запрос, больше — загрузим пачками')}
         </span>
         {busy ? (
-          <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => (stop.current = true)}>Остановить</button>
+          <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => (stop.current = true)}>{t('Остановить')}</button>
         ) : (
           <button type="button" className="btn btn-primary" disabled={!links.length} onClick={run}>
-            <Icon name="send" size={18} /> Загрузить{links.length ? ` (${links.length})` : ''}
+            <Icon name="send" size={18} /> {t('Загрузить')}{links.length ? ` (${links.length})` : ''}
           </button>
         )}
       </div>
       {progress && (
-        <div className="cur-progress" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label="Загрузка ссылок">
+        <div className="cur-progress" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label={t('Загрузка ссылок')}>
           <div className="cur-progress-fill" style={{ width: `${pct}%` }} />
-          <span>{progress.done} из {progress.total}</span>
+          <span>{t('{done} из {total}', { done: progress.done, total: progress.total })}</span>
         </div>
       )}
       {report && (
         <div className="stack-sm cur-report" aria-live="polite">
           <p className="cur-report-line">
-            <span className="chip chip-open">создано: {report.created}</span>
-            {report.later > 0 && <span className="chip chip-gold">разобрать позже: {report.later}</span>}
-            {report.duplicate > 0 && <span className="chip">уже были: {report.duplicate}</span>}
-            {report.invalid > 0 && <span className="chip chip-drawn">не ссылки: {report.invalid}</span>}
+            <span className="chip chip-open">{t('создано: {n}', { n: report.created })}</span>
+            {report.later > 0 && <span className="chip chip-gold">{t('разобрать позже: {n}', { n: report.later })}</span>}
+            {report.duplicate > 0 && <span className="chip">{t('уже были: {n}', { n: report.duplicate })}</span>}
+            {report.invalid > 0 && <span className="chip chip-drawn">{t('не ссылки: {n}', { n: report.invalid })}</span>}
           </p>
           {report.error && (
             <p className="notice notice-no" role="alert">
-              {report.error}. Оставшиеся ссылки ({links.length}) остались в поле — нажмите «Загрузить» ещё раз.
+              {t('{error}. Оставшиеся ссылки ({n}) остались в поле — нажмите «Загрузить» ещё раз.', { error: report.error, n: links.length })}
             </p>
           )}
-          {!busy && !report.error && links.length > 0 && <p className="notice notice-warn">Загрузку остановили: {links.length} {plural(links.length, 'ссылка осталась', 'ссылки остались', 'ссылок осталось')} в поле.</p>}
+          {!busy && !report.error && links.length > 0 && <p className="notice notice-warn">{t('Загрузку остановили: {n} {unit} в поле.', { n: links.length, unit: plural(links.length, 'ссылка осталась', 'ссылки остались', 'ссылок осталось') })}</p>}
           {report.laterIds.length > 0 && !busy && (
             <button type="button" className="btn btn-gold btn-sm" disabled={rechecking} onClick={recheck}>
-              {rechecking ? 'Добираем…' : `Добрать данные у ${report.laterIds.length} ${plural(report.laterIds.length, 'карточки', 'карточек', 'карточек')}`}
+              {rechecking ? t('Добираем…') : t('Добрать данные у {n} {unit}', { n: report.laterIds.length, unit: plural(report.laterIds.length, 'карточки', 'карточек', 'карточек') })}
             </button>
           )}
           {report.invalidRows.length > 0 && (
             <details className="cur-invalid">
-              <summary>Что не загрузилось ({report.invalidRows.length})</summary>
+              <summary>{t('Что не загрузилось ({n})', { n: report.invalidRows.length })}</summary>
               <ul>
                 {report.invalidRows.map((r, i) => (
                   <li key={i}>
                     <code>{r.url.slice(0, 90)}</code>
-                    <small>{r.reason ?? 'не удалось разобрать'}</small>
+                    <small>{r.reason ?? t('не удалось разобрать')}</small>
                   </li>
                 ))}
               </ul>
               <button type="button" className="btn-link" onClick={() => setText((t) => [...report.invalidRows.map((r) => r.url), ...(t ? [t] : [])].join('\n'))}>
-                Вернуть эти ссылки в поле, чтобы поправить
+                {t('Вернуть эти ссылки в поле, чтобы поправить')}
               </button>
             </details>
           )}
@@ -261,11 +261,11 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
       tabIndex={active ? 0 : -1}
       data-id={item.id}
       aria-current={active ? 'true' : undefined}
-      aria-label={`Карточка: ${e.title}`}
+      aria-label={t('Карточка: {title}', { title: e.title })}
       onFocusCapture={() => !active && onActivate(item.id)}
     >
       <label className="cur-check">
-        <input type="checkbox" checked={selected} onChange={() => onToggleSel(item.id)} aria-label={`Выбрать «${e.title}» для массового принятия`} />
+        <input type="checkbox" checked={selected} onChange={() => onToggleSel(item.id)} aria-label={t('Выбрать «{title}» для массового принятия', { title: e.title })} />
       </label>
       <div className="cur-thumb">
         <Thumb url={item.imageUrl} />
@@ -275,7 +275,7 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
           className="input cur-title"
           value={e.title}
           maxLength={120}
-          aria-label="Название карточки"
+          aria-label={t('Название карточки')}
           data-title={item.id}
           onChange={(ev) => onDraft(item.id, { title: ev.target.value })}
           onKeyDown={(ev) => {
@@ -291,29 +291,29 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
             <input
               className="input cur-price-in"
               inputMode="numeric"
-              placeholder="цена"
-              aria-label="Цена"
+              placeholder={t('цена')}
+              aria-label={t('Цена')}
               value={e.price ?? ''}
               onChange={(ev) => {
                 const digits = ev.target.value.replace(/\D/g, '').slice(0, 9);
                 onDraft(item.id, { price: digits ? Number(digits) : null, currency: e.currency });
               }}
             />
-            <select className="input cur-cur" aria-label="Валюта" value={e.currency} onChange={(ev) => onDraft(item.id, { currency: ev.target.value, price: e.price })}>
+            <select className="input cur-cur" aria-label={t('Валюта')} value={e.currency} onChange={(ev) => onDraft(item.id, { currency: ev.target.value, price: e.price })}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c === 'KZT' ? '₸' : c === 'RUB' ? '₽' : c === 'USD' ? '$' : '€'}</option>)}
             </select>
           </span>
-          <span className={`chip ${band ? 'chip-gold' : ''}`} title="Корзина бюджета считается по цене автоматически">
-            {band ? BUDGET_BANDS.find((b) => b.id === band)?.title : 'цены нет'}
+          <span className={`chip ${band ? 'chip-gold' : ''}`} title={t('Корзина бюджета считается по цене автоматически')}>
+            {band ? BUDGET_BANDS.find((b) => b.id === band)?.title : t('цены нет')}
           </span>
           {item.needsRecheck && (
-            <button type="button" className="chip cur-recheck" onClick={() => onRecheck(item.id)} aria-label={`Добрать данные для «${e.title}»`} disabled={busy}>
-              ↻ данные не загрузились
+            <button type="button" className="chip cur-recheck" onClick={() => onRecheck(item.id)} aria-label={t('Добрать данные для «{title}»', { title: e.title })} disabled={busy}>
+              {t('↻ данные не загрузились')}
             </button>
           )}
         </div>
       </div>
-      <div className={`cur-tags ${active && !ready ? 'need' : ''}`} role="group" aria-label="Теги">
+      <div className={`cur-tags ${active && !ready ? 'need' : ''}`} role="group" aria-label={t('Теги')}>
         {active ? (
           GROUPS.map((g) => (
             <div key={g.title} className="cur-tag-group">
@@ -337,18 +337,18 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
             ))}
           </div>
         ) : (
-          <span className="chip chip-drawn">нет тегов</span>
+          <span className="chip chip-drawn">{t('нет тегов')}</span>
         )}
       </div>
       <div className="cur-actions">
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => onDecide(item.id, 'approved')} aria-label={`Принять «${e.title}»`} title={ready ? 'Enter' : 'Нужен хотя бы один тег: интерес или «кому»'}>
-          <Icon name="check" size={18} /> Принять
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => onDecide(item.id, 'approved')} aria-label={t('Принять «{title}»', { title: e.title })} title={ready ? 'Enter' : t('Нужен хотя бы один тег: интерес или «кому»')}>
+          <Icon name="check" size={18} /> {t('Принять')}
         </button>
-        <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => onDecide(item.id, 'rejected')} aria-label={`Отклонить «${e.title}»`} title="Delete">
-          <Icon name="x" size={18} /> Отклонить
+        <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => onDecide(item.id, 'rejected')} aria-label={t('Отклонить «{title}»', { title: e.title })} title="Delete">
+          <Icon name="x" size={18} /> {t('Отклонить')}
         </button>
-        {!ready && <small className="cur-warn">нужен интерес или «кому»</small>}
-        {ready && needsData(item, e) && <small className="cur-warn">данных нет: Enter ещё раз — принять без цены</small>}
+        {!ready && <small className="cur-warn">{t('нужен интерес или «кому»')}</small>}
+        {ready && needsData(item, e) && <small className="cur-warn">{t('данных нет: Enter ещё раз — принять без цены')}</small>}
       </div>
     </li>
   );
@@ -356,16 +356,16 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
 
 // ---------- страница ----------
 export function CuratePage() {
-  useTitle('Каталог: очередь');
+  useTitle(t('Каталог: очередь'));
   const { data: me } = useMe();
   if (!me) return <Spinner />;
   if (!me.isCurator) {
     return (
       <div className="card center-text stack-sm curate-denied" role="alert">
         <Illu name="elf-curator" size={96} />
-        <h2>Нет доступа</h2>
-        <p className="muted">Эта страница — для кураторов каталога подарков. Если вам нужен доступ, попросите организатора добавить вас в список кураторов.</p>
-        <Link className="btn btn-primary" to="/">На главную</Link>
+        <h2>{t('Нет доступа')}</h2>
+        <p className="muted">{t('Эта страница — для кураторов каталога подарков. Если вам нужен доступ, попросите организатора добавить вас в список кураторов.')}</p>
+        <Link className="btn btn-primary" to="/">{t('На главную')}</Link>
       </div>
     );
   }
@@ -384,7 +384,7 @@ function ArchiveList({ view, onChanged }: { view: 'approved' | 'rejected'; onCha
     try {
       await api(`/catalog/${it.id}`, { method: 'PATCH', body: { status: 'pending' } });
       setMoved((m) => new Set(m).add(it.id));
-      toast(`«${it.title.slice(0, 40)}» вернули в очередь`, 'ok');
+      toast(t('«{title}» вернули в очередь', { title: it.title.slice(0, 40) }), 'ok');
       onChanged();
     } catch (e) {
       toast(errMsg(e), 'error');
@@ -396,17 +396,17 @@ function ArchiveList({ view, onChanged }: { view: 'approved' | 'rejected'; onCha
       });
     }
   };
-  if (q.isPending) return <Spinner label="Открываем список…" />;
+  if (q.isPending) return <Spinner label={t('Открываем список…')} />;
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
-  if (!items.length && !q.hasNextPage) return <div className="cat-empty"><strong>{view === 'rejected' ? 'Отклонённых нет' : 'Принятых пока нет'}</strong></div>;
+  if (!items.length && !q.hasNextPage) return <div className="cat-empty"><strong>{view === 'rejected' ? t('Отклонённых нет') : t('Принятых пока нет')}</strong></div>;
   return (
     <>
-      <ul className="cur-list" aria-label={view === 'rejected' ? 'Отклонённые карточки' : 'Принятые карточки'}>
+      <ul className="cur-list" aria-label={view === 'rejected' ? t('Отклонённые карточки') : t('Принятые карточки')}>
         {items.map((it) => (
           <li key={it.id} className="cur-row cur-arch">
             <div className="cur-thumb"><Thumb url={it.imageUrl} /></div>
             <div className="cur-main">
-              <strong>{it.title || '(без названия)'}</strong>
+              <strong>{it.title || t('(без названия)')}</strong>
               <div className="cur-meta">
                 <a className="chip" href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.store || host(it.url)} ↗</a>
                 {it.price != null && <span className="chip chip-gold">{it.price.toLocaleString(locale())} {it.currency ?? ''}</span>}
@@ -414,14 +414,14 @@ function ArchiveList({ view, onChanged }: { view: 'approved' | 'rejected'; onCha
               </div>
             </div>
             <div className="cur-actions">
-              <button type="button" className="btn btn-gold btn-sm" disabled={busy.has(it.id)} onClick={() => back(it)}>↩ Вернуть в очередь</button>
+              <button type="button" className="btn btn-gold btn-sm" disabled={busy.has(it.id)} onClick={() => back(it)}>{t('↩ Вернуть в очередь')}</button>
             </div>
           </li>
         ))}
       </ul>
       {q.hasNextPage && (
         <button type="button" className="btn btn-ghost show-more" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
-          {q.isFetchingNextPage ? 'Загружаем…' : 'Показать ещё'}
+          {q.isFetchingNextPage ? t('Загружаем…') : t('Показать ещё')}
         </button>
       )}
     </>
@@ -532,8 +532,8 @@ function CurateQueue() {
 
   const check = (it: CuratorItem): string | null => {
     const e = effective(it, drafts[it.id]);
-    if (!e.title.trim()) return 'Введите название';
-    if (!tagsReadyToPublish(e.tags)) return 'Нужен хотя бы один тег: интерес или «кому»';
+    if (!e.title.trim()) return t('Введите название');
+    if (!tagsReadyToPublish(e.tags)) return t('Нужен хотя бы один тег: интерес или «кому»');
     return null;
   };
 
@@ -568,7 +568,7 @@ function CurateQueue() {
         }
         if (needsData(it, effective(it, drafts[it.id])) && confirmId.current !== id) {
           confirmId.current = id;
-          toast('Данных нет: ни цены, ни фото, название — из адреса. Введите цену или нажмите Enter ещё раз, чтобы принять так', 'info');
+          toast(t('Данных нет: ни цены, ни фото, название — из адреса. Введите цену или нажмите Enter ещё раз, чтобы принять так'), 'info');
           return;
         }
       }
@@ -628,7 +628,7 @@ function CurateQueue() {
       try {
         const r = await api<CatalogRecheckResult>(`/catalog/${id}/recheck`, { method: 'POST' });
         replaceItems([r.item]);
-        if (!r.refreshed) toast('Данных пока нет: для Kaspi и Ozon нужен включённый ретранслятор. Можно ввести название и цену вручную.', 'info');
+        if (!r.refreshed) toast(t('Данных пока нет: для Kaspi и Ozon нужен включённый ретранслятор. Можно ввести название и цену вручную.'), 'info');
       } catch (e) {
         toast(errMsg(e), 'error');
       } finally {
@@ -648,7 +648,7 @@ function CurateQueue() {
     try {
       const r = await api<CatalogBatchRecheckResult>('/catalog/recheck', { body: { ids } });
       replaceItems(r.items);
-      toast(r.refreshed ? `Добрали данные: ${r.refreshed}${r.left ? `, не успели: ${r.left}` : ''}` : 'Новых данных не нашлось', r.refreshed ? 'ok' : 'info');
+      toast(r.refreshed ? (r.left ? t('Добрали данные: {n}, не успели: {left}', { n: r.refreshed, left: r.left }) : t('Добрали данные: {n}', { n: r.refreshed })) : t('Новых данных не нашлось'), r.refreshed ? 'ok' : 'info');
     } catch (e) {
       toast(errMsg(e), 'error');
     }
@@ -661,7 +661,7 @@ function CurateQueue() {
     const ok = chosen.filter((i) => !check(i) && !needsData(i, effective(i, drafts[i.id])));
     const skipped = chosen.length - ok.length - noData.length;
     if (!ok.length) {
-      toast(noData.length ? 'У выбранных нет данных (цены и фото): введите цену или примите по одной через Enter' : 'У выбранных нет подходящих тегов — поставьте интерес или «кому»', 'error');
+      toast(noData.length ? t('У выбранных нет данных (цены и фото): введите цену или примите по одной через Enter') : t('У выбранных нет подходящих тегов — поставьте интерес или «кому»'), 'error');
       return;
     }
     const ids = new Set(ok.map((i) => i.id));
@@ -682,7 +682,17 @@ function CurateQueue() {
     writeToday(n);
     setToday(n);
     setLast(null);
-    toast(`Принято: ${done}${skipped ? `. Пропущено без тегов: ${skipped}` : ''}${noData.length ? `. Пропущено без данных: ${noData.length}` : ''}${done < ok.length ? `. Не удалось: ${ok.length - done}` : ''}`, done === ok.length ? 'ok' : 'error');
+    toast(
+      [
+        t('Принято: {n}', { n: done }),
+        skipped ? t('Пропущено без тегов: {n}', { n: skipped }) : '',
+        noData.length ? t('Пропущено без данных: {n}', { n: noData.length }) : '',
+        done < ok.length ? t('Не удалось: {n}', { n: ok.length - done }) : '',
+      ]
+        .filter(Boolean)
+        .join('. '),
+      done === ok.length ? 'ok' : 'error',
+    );
   };
 
   // ---------- горячие клавиши ----------
@@ -756,42 +766,42 @@ function CurateQueue() {
   return (
     <div className="stack curate">
       <Link to="/" className="back-link">
-        <Icon name="back" size={18} /> Мои группы
+        <Icon name="back" size={18} /> {t('Мои группы')}
       </Link>
       <section className="ideas-hero">
-        <p className="eyebrow">Для кураторов</p>
-        <h1>Каталог подарков</h1>
-        <p className="lead">Вставьте ссылки — название, цену и фото достанем сами, теги предложим. Вам остаётся принять или поправить.</p>
+        <p className="eyebrow">{t('Для кураторов')}</p>
+        <h1>{t('Каталог подарков')}</h1>
+        <p className="lead">{t('Вставьте ссылки — название, цену и фото достанем сами, теги предложим. Вам остаётся принять или поправить.')}</p>
       </section>
 
-      <div className="cur-stats" role="group" aria-label="Счётчики">
+      <div className="cur-stats" role="group" aria-label={t('Счётчики')}>
         <div className="cur-stat">
           <strong>{q.isPending ? '…' : pending}</strong>
-          <span>в очереди</span>
+          <span>{t('в очереди')}</span>
         </div>
         <div className="cur-stat">
           <strong>{today}</strong>
-          <span>принято сегодня</span>
+          <span>{t('принято сегодня')}</span>
         </div>
         <div className="cur-stat">
           <strong>{counts?.approved ?? '…'}</strong>
-          <span>всего в каталоге</span>
+          <span>{t('всего в каталоге')}</span>
         </div>
       </div>
 
       <ImportCard onChanged={refetch} onRechecked={replaceItems} />
 
       <section className="stack-sm" aria-labelledby="cur-queue-h">
-        <h2 className="section-title" id="cur-queue-h">{view === 'pending' ? 'Очередь на проверку' : view === 'rejected' ? 'Отклонённые' : 'Принятые'}</h2>
-        <div className="cur-tabs" role="tablist" aria-label="Какие карточки показывать" onKeyDown={onTablistKeyDown}>
-          {([['pending', 'Очередь', counts?.pending], ['rejected', 'Отклонённые', counts?.rejected], ['approved', 'Принятые', counts?.approved]] as const).map(([v, title, n]) => (
+        <h2 className="section-title" id="cur-queue-h">{view === 'pending' ? t('Очередь на проверку') : view === 'rejected' ? t('Отклонённые') : t('Принятые')}</h2>
+        <div className="cur-tabs" role="tablist" aria-label={t('Какие карточки показывать')} onKeyDown={onTablistKeyDown}>
+          {([['pending', t('Очередь'), counts?.pending], ['rejected', t('Отклонённые'), counts?.rejected], ['approved', t('Принятые'), counts?.approved]] as const).map(([v, title, n]) => (
             <button key={v} type="button" role="tab" tabIndex={view === v ? 0 : -1} aria-selected={view === v} className={`cur-tab ${view === v ? 'on' : ''}`} onClick={() => setView(v)}>
               {title}{n != null ? ` (${n})` : ''}
             </button>
           ))}
         </div>
         {view !== 'pending' && <ArchiveList view={view} onChanged={refetch} />}
-        {view === 'pending' && q.isPending && <Spinner label="Открываем очередь…" />}
+        {view === 'pending' && q.isPending && <Spinner label={t('Открываем очередь…')} />}
         {view === 'pending' && q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
         {view === 'pending' && q.data && (
           <>
@@ -803,27 +813,27 @@ function CurateQueue() {
                   disabled={!items.length}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(items.map((i) => i.id)))}
                 />
-                <span>Выбрать все{items.length ? ` (${items.length})` : ''}</span>
+                <span>{t('Выбрать все')}{items.length ? ` (${items.length})` : ''}</span>
               </label>
               <button type="button" className="btn btn-primary btn-sm" disabled={!selCount} onClick={approveSelected}>
-                <Icon name="sparkle" size={16} /> Принять все с автотегами{selCount ? ` (${selCount})` : ''}
+                <Icon name="sparkle" size={16} /> {t('Принять все с автотегами')}{selCount ? ` (${selCount})` : ''}
               </button>
               {needRecheck > 0 && (
                 <button type="button" className="btn btn-gold btn-sm" onClick={recheckVisible}>
-                  ↻ Добрать данные ({needRecheck})
+                  {t('↻ Добрать данные ({n})', { n: needRecheck })}
                 </button>
               )}
             </div>
             <p className="hint-dark cur-keys">
-              <kbd>Enter</kbd> принять · <kbd>Del</kbd> отклонить · <kbd>J</kbd>/<kbd>K</kbd> или <kbd>↑</kbd>/<kbd>↓</kbd> двигаться · <kbd>E</kbd> править название · <kbd>Z</kbd> вернуть
+              <kbd>Enter</kbd> {t('принять')} · <kbd>Del</kbd> {t('отклонить')} · <kbd>J</kbd>/<kbd>K</kbd> {t('или')} <kbd>↑</kbd>/<kbd>↓</kbd> {t('двигаться')} · <kbd>E</kbd> {t('править название')} · <kbd>Z</kbd> {t('вернуть')}
             </p>
             {items.length === 0 ? (
               <div className="cat-empty">
-                <strong>{pending > 0 ? 'Загружаем следующие карточки…' : 'Очередь пуста'}</strong>
-                <p>{pending > 0 ? 'Подождите секунду.' : 'Вставьте новые ссылки выше — они появятся здесь с готовыми тегами.'}</p>
+                <strong>{pending > 0 ? t('Загружаем следующие карточки…') : t('Очередь пуста')}</strong>
+                <p>{pending > 0 ? t('Подождите секунду.') : t('Вставьте новые ссылки выше — они появятся здесь с готовыми тегами.')}</p>
               </div>
             ) : (
-              <ul className="cur-list" aria-label="Карточки на проверку">
+              <ul className="cur-list" aria-label={t('Карточки на проверку')}>
                 {items.map((it) => (
                   <Row
                     key={it.id}
@@ -844,7 +854,7 @@ function CurateQueue() {
             )}
             {q.hasNextPage && (
               <button type="button" className="btn btn-ghost show-more" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
-                {q.isFetchingNextPage ? 'Загружаем…' : `Показать ещё${hiddenLeft > 0 ? ` (в очереди ещё ${hiddenLeft})` : ''}`}
+                {q.isFetchingNextPage ? t('Загружаем…') : `${t('Показать ещё')}${hiddenLeft > 0 ? ` ${t('(в очереди ещё {n})', { n: hiddenLeft })}` : ''}`}
               </button>
             )}
           </>
@@ -854,10 +864,10 @@ function CurateQueue() {
       {last && (
         <div className="cur-undo" role="status" aria-live="polite">
           <span>
-            {last.kind === 'approved' ? 'Принято' : 'Отклонено'}: «{last.item.title.slice(0, 40)}»
+            {last.kind === 'approved' ? t('Принято') : t('Отклонено')}: «{last.item.title.slice(0, 40)}»
           </span>
-          <button type="button" className="btn btn-gold btn-sm" onClick={undo}>Вернуть (Z)</button>
-          <button type="button" className="icon-btn" aria-label="Скрыть" onClick={() => setLast(null)}><Icon name="x" size={18} /></button>
+          <button type="button" className="btn btn-gold btn-sm" onClick={undo}>{t('Вернуть (Z)')}</button>
+          <button type="button" className="icon-btn" aria-label={t('Скрыть')} onClick={() => setLast(null)}><Icon name="x" size={18} /></button>
         </div>
       )}
     </div>

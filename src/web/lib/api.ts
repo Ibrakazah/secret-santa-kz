@@ -1,30 +1,31 @@
 // Клиент API: fetch с cookie-сессией, ошибки — ApiError с кодом и человеческим сообщением.
 import type { ErrorCode } from '../../shared/api';
 
+import { t } from '../i18n';
 export type ClientErrorCode = ErrorCode | 'network' | 'unknown';
 
-const MESSAGES: Record<ClientErrorCode, string> = {
-  unauthorized: 'Нужно войти в аккаунт',
-  not_found: 'Не нашли — возможно, ссылка устарела или группы уже нет',
-  forbidden: 'Это действие вам недоступно',
-  validation: 'Проверьте введённые данные',
-  draw_impossible: 'С такими исключениями жеребьёвка невозможна',
-  already_drawn: 'Жеребьёвка уже прошла — вступить нельзя',
-  too_few_members: 'Для жеребьёвки нужно минимум 3 участника',
-  rate_limited: 'Слишком часто, попробуйте через минуту',
-  conflict: 'Не получилось: состояние группы изменилось. Обновите страницу',
-  not_revealed: 'Раскрытие ещё не открыто',
-  internal: 'Что-то пошло не так на сервере. Попробуйте ещё раз',
-  network: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз',
-  unknown: 'Что-то пошло не так. Попробуйте ещё раз',
-};
+const messages = (): Record<ClientErrorCode, string> => ({
+  unauthorized: t('Нужно войти в аккаунт'),
+  not_found: t('Не нашли — возможно, ссылка устарела или группы уже нет'),
+  forbidden: t('Это действие вам недоступно'),
+  validation: t('Проверьте введённые данные'),
+  draw_impossible: t('С такими исключениями жеребьёвка невозможна'),
+  already_drawn: t('Жеребьёвка уже прошла — вступить нельзя'),
+  too_few_members: t('Для жеребьёвки нужно минимум 3 участника'),
+  rate_limited: t('Слишком часто, попробуйте через минуту'),
+  conflict: t('Не получилось: состояние группы изменилось. Обновите страницу'),
+  not_revealed: t('Раскрытие ещё не открыто'),
+  internal: t('Что-то пошло не так на сервере. Попробуйте ещё раз'),
+  network: t('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз'),
+  unknown: t('Что-то пошло не так. Попробуйте ещё раз'),
+});
 
 export class ApiError extends Error {
   code: ClientErrorCode;
   status: number;
   details?: unknown;
   constructor(code: ClientErrorCode, status: number, message?: string, details?: unknown) {
-    super(message || MESSAGES[code]);
+    super(message || messages()[code]);
     this.code = code;
     this.status = status;
     this.details = details;
@@ -36,10 +37,10 @@ export function errMsg(e: unknown, overrides?: Partial<Record<ClientErrorCode, s
   if (e instanceof ApiError) {
     return overrides?.[e.code] ?? e.message;
   }
-  return MESSAGES.unknown;
+  return messages().unknown;
 }
 
-const KNOWN = new Set<string>(Object.keys(MESSAGES));
+const KNOWN = new Set<string>(Object.keys(messages()));
 
 type Opts = { method?: string; body?: unknown; signal?: AbortSignal };
 
@@ -78,7 +79,7 @@ export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
       else if (res.status === 429) code = 'rate_limited';
     }
     // Для validation показываем сообщение сервера (оно на русском), для остальных — наши тексты.
-    const msg = code === 'validation' && err?.message ? err.message : MESSAGES[code];
+    const msg = code === 'validation' && err?.message ? err.message : messages()[code];
     throw new ApiError(code, res.status, msg, err?.details);
   }
   return data as T;
