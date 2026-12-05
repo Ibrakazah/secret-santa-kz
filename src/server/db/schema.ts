@@ -413,3 +413,18 @@ export const giftIdeas = pgTable(
   },
   (t) => [index('gift_ideas_cat_idx').on(t.cat), check('gift_ideas_kind_ck', sql`${t.kind} in ('thing','experience')`)],
 );
+
+/**
+ * «Угадай Санту» (ADR-43): до раскрытия каждый тайно выбирает, кто, по его мнению, его Санта.
+ * Догадку видит только её автор; правильность становится известна всем только после раскрытия.
+ */
+export const santaGuesses = pgTable(
+  'santa_guesses',
+  {
+    groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    guessId: uuid('guess_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] })],
+);

@@ -424,10 +424,35 @@ export const RevealPair = z.object({
   thanksPhotoUrl: z.string().nullable(),
   /** true — в этой паре получатель я (кому можно написать благодарность). */
   toMe: z.boolean(),
+  /** «Угадай Санту»: кого получатель называл своим Сантой (null — не гадал) и угадал ли. */
+  guess: z.object({ name: z.string(), avatar, right: z.boolean() }).nullable().optional(),
 });
 /** После раскрытия — вся цепочка группы одним списком (отсортирована по имени Санты). someHidden всегда false (поле оставлено для совместимости). */
-export const RevealResult = z.object({ pairs: z.array(RevealPair), someHidden: z.boolean(), revealedAt: z.string().nullable() });
+export const RevealResult = z.object({
+  pairs: z.array(RevealPair),
+  someHidden: z.boolean(),
+  revealedAt: z.string().nullable(),
+  /** «Угадай Санту»: сколько человек гадали и сколько угадали. */
+  guesses: z.object({ guessed: z.number(), right: z.number() }).optional(),
+});
 export type RevealResult = z.infer<typeof RevealResult>;
+
+/**
+ * «Угадай Санту» (ADR-43). GET/PUT /groups/:id/guess — только участникам.
+ * До раскрытия: моя догадка (userId или null), варианты — все живые люди группы, кроме меня (не зависят от пар),
+ * и агрегат «гадают N из M». Правильность — только в GET /reveal после раскрытия.
+ */
+export const GuessInput = z.object({ userId: z.string().uuid().nullable() });
+export const GuessState = z.object({
+  open: z.boolean(),
+  mine: z.string().nullable(),
+  options: z.array(z.object({ userId: z.string(), name: z.string(), avatar })),
+  guessed: z.number(),
+  total: z.number(),
+});
+export type GuessState = z.infer<typeof GuessState>;
+/** Серверный итог игры (не уходит наружу целиком). */
+export type GuessBoard = { byReceiver: Map<string, { guessId: string; right: boolean }>; guessed: number; right: number };
 
 /**
  * photo — JPEG в base64 (без префикса data:), уже перекодированный клиентом (≤ 1024 px, без EXIF); сервер проверяет сигнатуру и размер ≤ 300 КБ.

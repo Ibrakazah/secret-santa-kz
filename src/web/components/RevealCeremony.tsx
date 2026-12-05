@@ -50,6 +50,11 @@ function PairCard({ p, role, shown, instant }: { p: Pair; role: 'recv' | 'give' 
           <small>{t('Получатель')}</small>
         </div>
       </div>
+      {p.guess && (
+        <span className={`rv-guess${p.guess.right ? ' right' : ''}`}>
+          {p.guess.right ? t('Угадал(а) своего Санту!') : t('Думал(а) на: {who}', { who: p.guess.name })}
+        </span>
+      )}
       {p.thanks && (
         <p className="thanks-bubble">
           <span>{t('Спасибо от получателя')}</span>«{p.thanks}»

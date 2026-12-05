@@ -4,7 +4,7 @@
 // перестановка пар раскрыла бы цепочку (даритель узнал бы, кому дарил удалённый).
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
-import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks, deliveryPrefs, pools, poolContributions } from '../db/schema.js';
+import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks, deliveryPrefs, pools, poolContributions, santaGuesses } from '../db/schema.js';
 import { removeMember } from '../routes/groups.js';
 import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
@@ -47,6 +47,7 @@ export async function deleteAccount(db: DB, userId: string) {
           .set({ ghost: true, sizes: '', dontGift: '', interestDetails: {}, revealConsent: false })
           .where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
         await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, g.id), eq(wishlistItems.userId, userId)));
+        await tx.delete(santaGuesses).where(and(eq(santaGuesses.groupId, g.id), eq(santaGuesses.userId, userId)));
         if (g.status === 'drawn') {
           // складчина (ADR-37) до раскрытия: сбор ушедшего Санты НЕ удаляем. Он виден всем, кроме получателя,
           // и его исчезновение одновременно с появлением «призрака» выдало бы пару «призрак → получатель сбора».

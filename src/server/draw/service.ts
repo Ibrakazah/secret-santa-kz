@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { DB, Tx } from '../db/index.js';
-import { groups, memberships, exclusions, assignments, users, wishlistItems } from '../db/schema.js';
+import { groups, memberships, exclusions, assignments, users, wishlistItems, santaGuesses } from '../db/schema.js';
 import { or, inArray } from 'drizzle-orm';
 import { draw, validatePairs, type DrawResult } from './algorithm.js';
 import { onDrawn, onAutodrawFail, onDrawCancelled } from '../notify/events.js';
@@ -87,6 +87,7 @@ export async function cancelDraw(db: DB, groupId: string) {
     if (g.status === 'revealed') throw conflict('После раскрытия отменить жеребьёвку нельзя', 'conflict');
 
     await tx.delete(assignments).where(eq(assignments.groupId, groupId)); // сообщения и благодарности — каскадом
+    await tx.delete(santaGuesses).where(eq(santaGuesses.groupId, groupId)); // новые пары — новая игра «Угадай Санту»
     const ghosts = (await tx.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.groupId, groupId), eq(memberships.ghost, true)))).map((m) => m.id);
     if (ghosts.length) {
       await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, groupId), inArray(wishlistItems.userId, ghosts)));

@@ -1,0 +1,73 @@
+/* ---------- «Угадай Санту»: карточка во вкладке «Мой Санта» ---------- */
+.guess-card h2 { margin: 4px 0 6px; }
+.guess-card .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--gold-ink); }
+.guess-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin: 14px 0 8px; }
+.guess-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; min-height: 96px;
+  border-radius: var(--r-md); border: 2px solid var(--paper-edge); background: var(--paper-2); color: var(--ink); font: 700 .85rem/1.15 var(--font-body);
+  cursor: pointer; transition: transform var(--d-fast), border-color var(--d-fast), box-shadow var(--d-fast); }
+.guess-opt span:not(.guess-mark) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guess-opt:hover { transform: translateY(-2px); border-color: var(--sky); }
+.guess-opt.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242, 193, 78, .35), 0 6px 16px -8px rgba(201, 154, 42, .8); }
+.guess-opt:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.guess-mark { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--ink); }
+.guess-foot { font-size: var(--fs-small); margin: 4px 0 0; }
+
+/* ---------- режим вечеринки: экран для проектора ---------- */
+.party-main { position: relative; z-index: var(--z-content); min-height: 100vh; }
+.party { min-height: 100vh; display: flex; flex-direction: column; padding: clamp(16px, 3vw, 40px); color: var(--snow); gap: clamp(16px, 3vh, 36px); }
+.party-msg { align-items: center; justify-content: center; text-align: center; }
+.pt-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pt-eyebrow { margin: 0; font: 800 clamp(.75rem, 1.2vw, 1rem)/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.pt-title { margin: 6px 0 0; font: 800 clamp(1.6rem, 4vw, 3.4rem)/1.05 var(--font-display); text-shadow: 0 0 24px rgba(170, 210, 255, .45); overflow-wrap: anywhere; }
+.pt-actions { display: flex; gap: 8px; }
+.party .btn-ghost { color: var(--snow); border-color: rgba(235, 244, 255, .35); }
+
+.pt-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: clamp(14px, 3vh, 30px); }
+.pt-big { margin: 0; font: 800 clamp(1.6rem, 5vw, 4rem)/1.1 var(--font-display); }
+.pt-sub { margin: 0; font: 700 clamp(1rem, 2vw, 1.6rem)/1.3 var(--font-body); color: var(--snow-2); max-width: 46ch; }
+.pt-count { display: flex; gap: clamp(10px, 2vw, 28px); }
+.pt-cell { min-width: clamp(84px, 14vw, 200px); padding: clamp(12px, 2vw, 26px) clamp(8px, 1.4vw, 20px); border-radius: var(--r-glass);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px rgba(200, 225, 255, .3), 0 18px 40px -20px rgba(0, 0, 0, .7);
+  display: flex; flex-direction: column; align-items: center; }
+.pt-cell strong { font: 800 clamp(2.6rem, 9vw, 8rem)/1 var(--font-display); font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 30px rgba(170, 210, 255, .6); }
+.pt-cell span { margin-top: 6px; font: 800 clamp(.7rem, 1.2vw, 1.1rem)/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.pt-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(10px, 2vw, 22px); }
+.pt-stat { min-width: 150px; padding: 14px 18px; border-radius: var(--r-lg); background: rgba(10, 22, 48, .55); box-shadow: inset 0 0 0 1px rgba(200, 225, 255, .22); display: flex; flex-direction: column; gap: 4px; }
+.pt-stat strong { font: 800 clamp(1.6rem, 3.4vw, 2.8rem)/1 var(--font-display); color: #fff; }
+.pt-stat span { font-size: clamp(.8rem, 1.2vw, 1rem); color: var(--snow-2); }
+.pt-hint { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px; border-radius: var(--r-pill); background: rgba(242, 193, 78, .14); color: #ffe7a8; font-weight: 700; font-size: clamp(.85rem, 1.4vw, 1.15rem); max-width: 60ch; }
+.pt-open { min-width: 260px; }
+.pt-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-weight: 700; }
+.pt-err { width: 100%; color: var(--cran-light); }
+
+.pt-show { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 18px; }
+.pt-slide { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: clamp(12px, 2.6vh, 28px); animation: pt-in .7s var(--ease-out) both; }
+.pt-pair { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 5vw, 80px); flex-wrap: wrap; }
+.pt-pair figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pt-pair .avatar { width: clamp(96px, 16vw, 220px) !important; height: clamp(96px, 16vw, 220px) !important; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px var(--gold), 0 0 40px rgba(242, 193, 78, .45); }
+.pt-pair figcaption { font: 800 clamp(1.2rem, 3.2vw, 2.6rem)/1.1 var(--font-display); max-width: 14ch; overflow-wrap: anywhere; }
+.pt-pair small { font: 800 clamp(.7rem, 1.1vw, .95rem)/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--snow-3); }
+.pt-arrow { color: var(--gold); filter: drop-shadow(0 0 12px rgba(242, 193, 78, .7)); animation: pt-pulse 1.6s ease-in-out infinite; }
+.pt-guess { margin: 0; padding: 10px 20px; border-radius: var(--r-pill); font: 800 clamp(1rem, 2.2vw, 1.8rem)/1.2 var(--font-body); }
+.pt-guess.right { background: var(--gold); color: var(--ink); box-shadow: 0 0 30px rgba(242, 193, 78, .6); }
+.pt-guess.miss { background: rgba(255, 255, 255, .12); color: var(--snow); }
+.pt-guess.none { background: transparent; color: var(--snow-3); font-weight: 700; }
+.pt-thanks { margin: 0; max-width: 44ch; font: italic 700 clamp(1rem, 2vw, 1.6rem)/1.35 var(--font-body); color: var(--snow); }
+.pt-final { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.4vh, 24px); }
+.pt-sleuth-h { margin: 0; font: 800 clamp(1.1rem, 2.4vw, 2rem)/1 var(--font-display); color: var(--gold); }
+.pt-sleuths { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.pt-sleuths li { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; font-size: clamp(.95rem, 1.6vw, 1.3rem); }
+.pt-sleuths .avatar { border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--gold); }
+.pt-nav { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
+.pt-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 60vw; }
+.pt-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .3); }
+.pt-dots span.on { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.party-link { display: flex; align-items: center; gap: 10px; }
+
+@keyframes pt-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes pt-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .pt-slide, .pt-arrow { animation: none; } }
+@media (max-width: 520px) { .pt-pair { flex-direction: column; } .pt-arrow { transform: rotate(90deg); } .pt-stat { min-width: 130px; } }
+/* отметка «Угадай Санту» на карточке пары во вкладке «Раскрытие» */
+.rv-guess { display: block; margin: 8px auto 0; padding: 4px 10px; width: fit-content; max-width: 100%; border-radius: var(--r-pill); background: var(--paper-3); color: var(--ink-2); font: 700 .78rem/1.2 var(--font-body); }
+.rv-guess.right { background: var(--gold); color: var(--ink); }

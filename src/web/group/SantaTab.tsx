@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { ChatSection } from './ChatTab';
 import { SantaDelivery } from './Delivery';
 import { ElfInboxCard } from './Elf';
+import { GuessCard } from './Guess';
 
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
@@ -85,6 +86,7 @@ export function SantaTab({ detail, jumpToChat = false }: { detail: GroupDetail; 
           hint={me.received ? t('Спасибо, что отметили!') : t('Нажмите, когда подарок окажется у вас в руках')}
         />
       </section>
+      {group.status === 'drawn' && <GuessCard groupId={group.id} />}
       <SantaDelivery groupId={group.id} status={group.status} />
       <ChatSection groupId={group.id} side="santa" jump={jumpToChat} />
     </div>

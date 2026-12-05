@@ -20,6 +20,7 @@ import { translateIdeas, giftIdeas } from '../ai/ideas.js';
 import { botReceives, botReply, botSantaBuys } from './bots.js';
 import { groupNames } from './redact.js';
 import { revealIfDue, revealNow, revealStatus } from './reveal.js';
+import { guessBoard } from './guess.js';
 import { suggestForRequest } from '../ideas/service.js';
 import { asLang } from '../i18n.js';
 
@@ -276,6 +277,13 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     }
   }
   const meId = c.get('user').id;
+  const board = await guessBoard(db, group.id);
+  for (const g of board.byReceiver.values()) {
+    if (!cards.has(g.guessId)) {
+      const [u] = await db.select({ name: users.name, avatar: users.avatar, deletedAt: users.deletedAt }).from(users).where(eq(users.id, g.guessId));
+      if (u) cards.set(g.guessId, { name: u.deletedAt ? GONE_NAME : u.name, avatar: u.avatar });
+    }
+  }
   const card = (id: string) => {
     const x = cards.get(id);
     return { name: x?.name ?? GONE_NAME, avatar: (x?.avatar ?? 'gift') as any };
@@ -286,9 +294,18 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     thanks: t ?? null,
     thanksPhotoUrl: t != null && photoVer != null ? `/api/groups/${group.id}/thanks/${a.id}/photo?v=${photoVer}` : null,
     toMe: a.receiverId === meId,
+    guess: (() => {
+      const g = board.byReceiver.get(a.receiverId);
+      return g ? { ...card(g.guessId), right: g.right } : null;
+    })(),
   }));
   pairs.sort((x, y) => x.giver.name.localeCompare(y.giver.name, 'ru'));
-  const out: RevealResult = { pairs, someHidden: false, revealedAt: group.revealedAt ? group.revealedAt.toISOString() : null };
+  const out: RevealResult = {
+    pairs,
+    someHidden: false,
+    revealedAt: group.revealedAt ? group.revealedAt.toISOString() : null,
+    guesses: { guessed: board.guessed, right: board.right },
+  };
   return c.json(out);
 });
 

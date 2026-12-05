@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { chime } from '../lib/sound';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { GroupDetail, RevealResult } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
@@ -193,6 +194,9 @@ function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: n
         <p className="rv-when">{t('Все пары откроются одновременно {when}', { when: dateTimeRu(group.revealAt, group.tz) })}</p>
       </section>
       <p className="hint-dark">{t('До этого момента никто, даже организатор, не знает, кто кому дарит. Свою пару вы видите во вкладке «Кому я дарю».')}</p>
+      <Link className="btn btn-ghost party-link" to={`/party/${group.id}`}>
+        <Icon name="star" size={16} /> {t('Режим вечеринки — показать на проекторе')}
+      </Link>
       {me.isOrganizer && (
         <section className="rv-organizer">
           <span className="rv-seal-wrap">
@@ -255,6 +259,11 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
               <small>{t('Получатель')}</small>
             </span>
           </span>
+          {p.guess && (
+            <span className={`rv-guess${p.guess.right ? ' right' : ''}`}>
+              {p.guess.right ? t('Угадал(а) своего Санту!') : t('Думал(а) на: {who}', { who: p.guess.name })}
+            </span>
+          )}
           {p.thanks && (
             <span className="rv-note">
               <span>{t('Спасибо от получателя')}</span>
@@ -403,6 +412,9 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
           <button className="rv-replay" onClick={() => setCeremony(0)}>
             {t('Показать карточками и хороводом')}
           </button>
+          <Link className="rv-replay" to={`/party/${groupId}`}>
+            {t('Режим вечеринки')}
+          </Link>
         </div>
       </div>
     );
@@ -431,6 +443,9 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
           <button className="rv-replay" onClick={() => setCeremony((n) => n + 1)}>
             {t('Показать раскрытие ещё раз')}
           </button>
+          <Link className="rv-replay" to={`/party/${groupId}`}>
+            {t('Режим вечеринки')}
+          </Link>
         </div>
       </section>
       {total === 0 ? (

@@ -33,12 +33,14 @@ async function scenario(seed: number) {
   for (const c of clients.slice(0, 2)) await c.post(`/groups/${group.id}/bought`, { value: true });
   for (const c of clients.slice(0, 1)) await c.post(`/groups/${group.id}/received`, { value: true });
   await clients[0].post(`/groups/${group.id}/remind`);
+  // «Угадай Санту»: каждый называет следующего по списку — ответ не должен зависеть от того, угадал ли он
+  for (let i = 0; i < clients.length; i++) await clients[i].put(`/groups/${group.id}/guess`, { userId: users[(i + 1) % users.length].id });
 
   // Все GET-эндпоинты от имени каждого. Плюс попытки чужого: прогресс, исключения, чужие треды.
   const paths = [
     '/me', '/groups', `/groups/${group.id}`, `/groups/${group.id}/wishlist`, `/groups/${group.id}/santa`,
     `/groups/${group.id}/progress`, `/groups/${group.id}/exclusions`, `/groups/${group.id}/chat/santa`,
-    `/groups/${group.id}/reveal`, `/invites/${group.inviteCode}`, '/notifications',
+    `/groups/${group.id}/reveal`, `/invites/${group.inviteCode}`, '/notifications', `/groups/${group.id}/guess`,
   ];
   for (const c of clients) for (const p of paths) await c.get(p);
   // Разрешённое знание дарителя — отдельно (не сравнивается)

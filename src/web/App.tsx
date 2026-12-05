@@ -16,6 +16,7 @@ const CuratePage = lazy(() => import('./pages/Curate').then((m) => ({ default: m
 const IdeasPage = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.IdeasPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 const GroupPage = lazy(() => import('./pages/Group').then((m) => ({ default: m.GroupPage })));
+const PartyPage = lazy(() => import('./pages/Party').then((m) => ({ default: m.PartyPage })));
 const NewGroupPage = lazy(() => import('./pages/NewGroup').then((m) => ({ default: m.NewGroupPage })));
 
 export class Boundary extends Component<{ children: ReactNode }, { err: boolean }> {
@@ -75,6 +76,22 @@ function Shell() {
   );
 }
 
+function PartyShell() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <Snow />
+      <main className="party-main" id="main" tabIndex={-1}>
+        <Boundary key={pathname}>
+          <Suspense fallback={<Spinner label={t('Загружаем…')} />}>
+            <Outlet />
+          </Suspense>
+        </Boundary>
+      </main>
+    </>
+  );
+}
+
 function RequireAuth() {
   const { data, isPending, isError, refetch } = useMe();
   const loc = useLocation();
@@ -125,6 +142,12 @@ export function App() {
           <Route path="/curate" element={<CuratePage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
+      </Route>
+      {/* режим вечеринки — на весь экран, без шапки и вкладок */}
+      <Route element={<PartyShell />}>
+        <Route element={<RequireAuth />}>
+          <Route path="/party/:id" element={<PartyPage />} />
+        </Route>
       </Route>
     </Routes>
   );
