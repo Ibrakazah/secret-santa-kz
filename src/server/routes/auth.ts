@@ -58,11 +58,14 @@ auth.post('/auth/mock-login', async (c) => {
   return c.json(toMe(u, c.get('deps').env));
 });
 
+// Регистраций с одного IP в час. Не 20: корпоративная группа — 30–100 коллег за одним офисным NAT в первый час после рассылки.
+export const REGISTER_PER_IP_HOUR = 100;
+
 auth.post('/auth/mock-register', async (c) => {
   mockOnly(c);
   const input = await body(c, MockRegisterInput);
   const { db, now } = c.get('deps');
-  await rateLimit(db, `register:${clientIp(c)}`, 20, 3600, now());
+  await rateLimit(db, `register:${clientIp(c)}`, REGISTER_PER_IP_HOUR, 3600, now());
   const [u] = await db.insert(users).values({ name: input.name, avatar: input.avatar }).returning();
   await createSession(c, u.id);
   return c.json(toMe(u, c.get('deps').env));
@@ -94,7 +97,7 @@ auth.get('/auth/config', (c) => {
 auth.post('/auth/register', async (c) => {
   const input = await body(c, RegisterInput);
   const { db, now } = c.get('deps');
-  await rateLimit(db, `register:${clientIp(c)}`, 20, 3600, now());
+  await rateLimit(db, `register:${clientIp(c)}`, REGISTER_PER_IP_HOUR, 3600, now());
   const exists = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.email}) = ${input.email}`, isNull(users.deletedAt)));
   if (exists.length) throw new HttpError(409, 'conflict', 'Эта почта уже зарегистрирована — войдите');
   const [u] = await db

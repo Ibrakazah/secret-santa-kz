@@ -105,3 +105,14 @@ describe('большие группы', () => {
     expect(r.pairs.every((x) => x.giver !== x.receiver)).toBe(true);
   });
 });
+
+describe('офис за одним NAT', () => {
+  it('40 коллег регистрируются с одного IP; лимит на регистрации всё же есть', async () => {
+    const { REGISTER_PER_IP_HOUR } = await import('../src/server/routes/auth');
+    const env = await setup();
+    for (let i = 0; i < 40; i++) await new Client(env.app).register(`Коллега ${i}`);
+    expect(REGISTER_PER_IP_HOUR).toBeGreaterThanOrEqual(100);
+    for (let i = 40; i < REGISTER_PER_IP_HOUR; i++) await new Client(env.app).register(`Коллега ${i}`);
+    expect((await new Client(env.app).post('/auth/mock-register', { name: 'Лишний', avatar: 'elf' })).status).toBe(429);
+  }, 60_000);
+});
