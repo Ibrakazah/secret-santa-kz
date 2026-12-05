@@ -51,6 +51,17 @@ describe('вход по почте и паролю', () => {
   });
 });
 
+describe('атака №12: гонки', () => {
+  it('одновременные регистрации одной почты — один 200, остальные 409, не 500', async () => {
+    const { app } = await setup();
+    const rs = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => new Client(app).post('/auth/register', { email: 'race@mail.kz', password: `secret12${i}`, name: 'Гонка', avatar: 'fox' })),
+    );
+    const codes = rs.map((r) => r.status).sort();
+    expect(codes).toEqual([200, 409, 409, 409, 409, 409, 409, 409]);
+  });
+});
+
 describe('GET /me?soft=1', () => {
   it('гость получает 200 null, вошедший — профиль; без soft гость по-прежнему 401', async () => {
     const env = await setup();

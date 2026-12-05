@@ -100,10 +100,18 @@ auth.post('/auth/register', async (c) => {
   await rateLimit(db, `register:${clientIp(c)}`, REGISTER_PER_IP_HOUR, 3600, now());
   const exists = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.email}) = ${input.email}`, isNull(users.deletedAt)));
   if (exists.length) throw new HttpError(409, 'conflict', 'Эта почта уже зарегистрирована — войдите');
-  const [u] = await db
+  const passwordHash = await hashPassword(input.password);
+  // две одновременные регистрации одной почты: обе прошли проверку выше, вторую останавливает уникальный индекс — это тот же 409, а не 500
+  const u = await db
     .insert(users)
-    .values({ email: input.email, passwordHash: await hashPassword(input.password), name: input.name, avatar: input.avatar })
-    .returning();
+    .values({ email: input.email, passwordHash, name: input.name, avatar: input.avatar })
+    .returning()
+    .then((r) => r[0])
+    .catch((e: unknown) => {
+      const code = (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
+      if (code === '23505') throw new HttpError(409, 'conflict', 'Эта почта уже зарегистрирована — войдите');
+      throw e;
+    });
   await createSession(c, u.id);
   return c.json(toMe(u, c.get('deps').env));
 });
