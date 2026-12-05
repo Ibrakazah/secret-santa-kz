@@ -7,15 +7,16 @@ import { Icon } from './Icon';
 import { Empty } from './Ui';
 import { IlluGiftBox } from './Illustrations';
 import { ThanksPhoto } from './ThanksPhoto';
-import { RevealEnvelope, type EnvState } from './RevealEnvelope';
+import { GiftBoxArt } from './GiftUnwrap';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from './RevealFx';
 
 import { t } from '../i18n';
 type Pair = RevealResult['pairs'][number];
 export type RevealMe = { name: string; avatar: Pair['giver']['avatar'] } | null;
 
-const CRACK_MS = 800; // печать трескается
-const OPEN_MS = 1700; // клапан откинут, письмо выезжает — дальше каскад
+const LID_MS = 450; // бант и лента ушли, крышка подлетает
+const BURST_MS = 1250; // из коробки поднимается письмо — салют
+const OPEN_MS = 2300; // дальше каскад пар
 const STEP_MS = 600; // одна пара в каскаде
 
 /** Пара «моя»: я получатель (toMe) или я Санта (совпали имя и аватар — других признаков в контракте нет). */
@@ -78,10 +79,11 @@ export function RevealChain({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
   );
 }
 
-type Stage = 'crack' | 'open' | 'cascade' | 'done';
+type Stage = 'wrapped' | 'opening' | 'cascade' | 'done';
 
 /**
- * Церемония: печать ломается → конверт открывается (салют) → пары раскрываются каскадом (~0.6 с на пару) → «С Новым годом!».
+ * Церемония: общий подарок — развязываешь бант, крышка слетает, поднимается письмо (салют) → пары раскрываются каскадом
+ * (~0.6 с на пару) → «С Новым годом!».
  * «Пропустить» мгновенно показывает все пары. При prefers-reduced-motion — сразу итог без движения и частиц.
  */
 export function RevealCeremony({
@@ -101,7 +103,7 @@ export function RevealCeremony({
 }) {
   const reduced = useRef(prefersReducedMotion()).current;
   const total = pairs.length;
-  const [stage, setStage] = useState<Stage>(reduced ? 'done' : 'crack');
+  const [stage, setStage] = useState<Stage>(reduced ? 'done' : 'wrapped');
   const [shown, setShown] = useState(reduced ? total : 0);
   const [skipped, setSkipped] = useState(reduced);
   const fx = useRef<RevealFxHandle>(null);
@@ -111,22 +113,25 @@ export function RevealCeremony({
     onStart?.();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // вступление: crack → open → cascade
+  // вступление: wrapped (ждём касания) → opening → cascade
   useEffect(() => {
-    if (stage === 'crack') {
-      const t = setTimeout(() => {
-        setStage('open');
-        fx.current?.fire('burst');
-        chime(0);
-        haptic('medium');
-      }, CRACK_MS);
-      return () => clearTimeout(t);
-    }
-    if (stage === 'open') {
-      const t = setTimeout(() => setStage('cascade'), OPEN_MS);
-      return () => clearTimeout(t);
-    }
+    if (stage !== 'opening') return;
+    const t1 = setTimeout(() => chime(2), LID_MS);
+    const t2 = setTimeout(() => {
+      fx.current?.fire('burst');
+      chime(5);
+      haptic('medium');
+    }, BURST_MS);
+    const t3 = setTimeout(() => setStage('cascade'), OPEN_MS);
+    return () => [t1, t2, t3].forEach(clearTimeout);
   }, [stage]);
+
+  const unwrap = () => {
+    if (stage !== 'wrapped') return;
+    chime(0);
+    haptic('light');
+    setStage('opening');
+  };
 
   // каскад: по одной паре за STEP_MS
   useEffect(() => {
@@ -174,11 +179,10 @@ export function RevealCeremony({
   const skip = () => {
     setSkipped(true);
     setShown(total);
-    setStage((s) => (s === 'crack' || s === 'open' ? 'cascade' : s));
+    setStage((s) => (s === 'wrapped' || s === 'opening' ? 'cascade' : s));
   };
 
-  const env: EnvState = stage === 'crack' ? 'cracked' : 'open';
-  const intro = stage === 'crack' || stage === 'open';
+  const intro = stage === 'wrapped' || stage === 'opening';
   const showCards = stage === 'cascade' || stage === 'done';
 
   return (
@@ -186,8 +190,25 @@ export function RevealCeremony({
       <RevealFx ref={fx} />
       {!reduced && (
         <div className={`rv-stage ${showCards ? 'rv-stage-out' : ''}`} aria-hidden={showCards}>
-          <RevealEnvelope state={env} />
-          {intro && <p className="rv-caption">{stage === 'crack' ? t('Печать трескается…') : t('Конверт открыт!')}</p>}
+          <div className={`gu-card rv-present${stage === 'opening' ? ' gu-opening' : ''}`}>
+            <div className="gu-stage">
+              <div className="gu-box" onClick={unwrap}>
+                <GiftBoxArt />
+              </div>
+              {stage === 'opening' && (
+                <div className="gu-rise rv-present-letter">
+                  <Icon name="sparkle" size={22} />
+                  <strong>{t('Кто кому дарил')}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+          {intro && <p className="rv-caption">{stage === 'wrapped' ? t('Потяните за бант — внутри все пары') : t('Подарок открыт!')}</p>}
+          {stage === 'wrapped' && (
+            <button type="button" className="btn btn-gold btn-lg rv-present-cta" onClick={unwrap}>
+              {t('Развязать бант')}
+            </button>
+          )}
         </div>
       )}
       {intro && (

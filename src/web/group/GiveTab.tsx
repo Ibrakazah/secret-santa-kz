@@ -17,7 +17,7 @@ import { matchCategories, recommend, type Recommended } from '../../shared/gifts
 import type { SuggestedIdea } from '../../shared/ideaTemplates';
 import type { SuggestResult, Wishlist } from '../../shared/api';
 import { RecipientTags } from '../components/GiftQuestions';
-import { GiftUnwrap } from '../components/GiftUnwrap';
+import { SnowGlobe } from '../components/SnowGlobe';
 import { ChatSection } from './ChatTab';
 import { PoolsSection } from './Pools';
 import { GiveDelivery } from './Delivery';
@@ -250,11 +250,11 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
       )}
     </div>
   );
-  // первое открытие после жеребьёвки — коробка с бантом; ушедшему получателю распаковывать нечего
+  // первое открытие после жеребьёвки — снежный шар; ушедшему получателю распаковывать нечего
   if (r.gone) return body;
   return (
-    <GiftUnwrap key={group.id} groupId={group.id} avatar={r.avatar} name={r.name}>
+    <SnowGlobe key={group.id} groupId={group.id} avatar={r.avatar} name={r.name}>
       {body}
-    </GiftUnwrap>
+    </SnowGlobe>
   );
 }

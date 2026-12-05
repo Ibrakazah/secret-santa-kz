@@ -15,7 +15,7 @@ const T_RISE = 850;
 const T_DONE = 2100;
 
 /** Коробка в бумаге со снежинками: золотая лента и бант. Анимируются только transform и opacity. */
-function GiftBoxArt() {
+export function GiftBoxArt() {
   return (
     <svg className="gu-art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
       <defs>

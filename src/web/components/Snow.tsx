@@ -7,7 +7,11 @@ const LAYERS = [
   { share: 0.15, rMin: 2.5, rMax: 3.5, alpha: 0.9, period: 12, blur: 2 },
 ] as const;
 
-type Flake = { x: number; y: number; r: number; s: number; sway: number };
+type Flake = { x: number; y: number; r: number; s: number; sway: number; vx: number; vy: number };
+
+/** Палец или курсор разгоняет снежинки: радиус влияния и сила, px. Тап — сильнее и шире. */
+const PUSH_R = 90;
+const TAP_R = 150;
 
 const make = (layer: number, count: number): Flake[] => {
   const L = LAYERS[layer];
@@ -17,6 +21,8 @@ const make = (layer: number, count: number): Flake[] => {
     r: L.rMin + Math.random() * (L.rMax - L.rMin),
     s: Math.random() * Math.PI * 2,
     sway: 0.6 + Math.random() * 0.8,
+    vx: 0,
+    vy: 0,
   }));
 };
 
@@ -78,14 +84,23 @@ export function Snow() {
       if (!running) return;
       const dt = Math.min((t - (last || t)) / 1000, 0.05);
       last = t;
+      // толчок от пальца гаснет по времени, а не по кадрам — одинаково на 30 и 120 Гц
+      const damp = Math.exp(-dt * 3.5);
       layers.forEach((flakes, li) => {
         const fall = dt / LAYERS[li].period;
         for (const f of flakes) {
-          f.y += fall;
+          f.vx *= damp;
+          f.vy *= damp;
+          f.x += (f.vx * dt) / w;
+          f.y += fall + (f.vy * dt) / h;
+          if (f.x < -0.02) f.x += 1.04;
+          else if (f.x > 1.02) f.x -= 1.04;
           f.s += dt * 0.9 * f.sway;
-          if (f.y > 1.02) {
+          if (f.y > 1.02 || f.y < -0.05) {
             f.y = -0.02;
             f.x = Math.random();
+            f.vx = 0;
+            f.vy = 0;
           }
         }
       });
@@ -113,10 +128,36 @@ export function Snow() {
       paint();
       sync();
     };
+    // палец или курсор: снежинки рядом получают толчок прочь от точки касания; ближние слои — сильнее (видна глубина)
+    const push = (x: number, y: number, radius: number, speed: number) => {
+      if (!running) return;
+      layers.forEach((flakes, li) => {
+        const depth = 0.4 + li * 0.45;
+        for (const f of flakes) {
+          const dx = f.x * w - x;
+          const dy = f.y * h - y;
+          const d = Math.hypot(dx, dy);
+          if (d >= radius || d < 0.1) continue;
+          const k = (1 - d / radius) * speed * depth;
+          f.vx += (dx / d) * k;
+          f.vy += (dy / d) * k;
+        }
+      });
+    };
+    let lastMove = 0;
+    const onMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastMove < 32) return;
+      lastMove = now;
+      push(e.clientX, e.clientY, PUSH_R, 120);
+    };
+    const onTap = (e: PointerEvent) => push(e.clientX, e.clientY, TAP_R, 520);
     seed();
     resize();
     paint();
     start();
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onTap, { passive: true });
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', sync);
     reduce.addEventListener('change', onMotion);
@@ -128,6 +169,8 @@ export function Snow() {
       stop();
       mo.disconnect();
       window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onTap);
       document.removeEventListener('visibilitychange', sync);
       reduce.removeEventListener('change', onMotion);
       wide.removeEventListener('change', onMotion);
