@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { dateInput, dateLong } from '../lib/format';
 
+import { t } from '../i18n';
 // Календарь вместо нативного input type=date: русский, понедельник первым, сегодня выделен,
 // прошедшие даты недоступны. Значение наружу — 'YYYY-MM-DD'. Время — отдельный TimePicker ('HH:mm').
 
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
-const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONTHS = [t('Январь'), t('Февраль'), t('Март'), t('Апрель'), t('Май'), t('Июнь'), t('Июль'), t('Август'), t('Сентябрь'), t('Октябрь'), t('Ноябрь'), t('Декабрь')];
+const WEEKDAYS = [t('пн'), t('вт'), t('ср'), t('чт'), t('пт'), t('сб'), t('вс')];
+const MONTHS_GEN = [t('января'), t('февраля'), t('марта'), t('апреля'), t('мая'), t('июня'), t('июля'), t('августа'), t('сентября'), t('октября'), t('ноября'), t('декабря')];
 
 const parse = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -39,13 +40,13 @@ export function newYearChips(from: string): Chip[] {
   const y = parse(from).getFullYear();
   const ny = `${y}-12-31` >= from ? y : y + 1;
   return [
-    { label: 'Канун НГ', value: `${ny}-12-31` },
-    { label: '1 января', value: `${ny + 1}-01-01` },
+    { label: t('Канун НГ'), value: `${ny}-12-31` },
+    { label: t('1 января'), value: `${ny + 1}-01-01` },
   ];
 }
 
 function defaultChips(today: string): Chip[] {
-  return [{ label: 'Завтра', value: addDays(today, 1) }, { label: 'Через неделю', value: addDays(today, 7) }, ...newYearChips(today)];
+  return [{ label: t('Завтра'), value: addDays(today, 1) }, { label: t('Через неделю'), value: addDays(today, 7) }, ...newYearChips(today)];
 }
 
 export function DatePicker({
@@ -81,14 +82,14 @@ export function DatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? uid : undefined}
-        aria-label={`${label}: ${value ? dateLong(value) : 'не выбрана'}. Открыть календарь`}
+        aria-label={t('{label}: {value}. Открыть календарь', { label, value: value ? dateLong(value) : t('не выбрана') })}
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name="calendar" size={18} />
-        <span className="dp-value">{value ? dateLong(value) : 'Выберите дату'}</span>
+        <span className="dp-value">{value ? dateLong(value) : t('Выберите дату')}</span>
         <Icon name="down" size={18} />
       </button>
-      <div className="dp-chips" role="group" aria-label={`${label}: быстрый выбор`}>
+      <div className="dp-chips" role="group" aria-label={t('{label}: быстрый выбор', { label })}>
         {quick.map((c) => (
           <button key={c.label} type="button" className={`dp-chip ${value === c.value ? 'sel' : ''}`} aria-pressed={value === c.value} onClick={() => onChange(c.value)}>
             {c.label}
@@ -273,20 +274,20 @@ function Calendar({
       id={uid}
       role="dialog"
       aria-modal={bottom}
-      aria-label={`${label}: выбор даты`}
+      aria-label={t('{label}: выбор даты', { label })}
       className={`dp-pop ${bottom ? 'dp-bottom' : ''} ${pos?.above ? 'above' : ''}`}
       style={bottom || !pos ? undefined : { top: pos.top, left: pos.left, visibility: 'visible' }}
       onKeyDown={onKey}
     >
       {bottom && <div className="sheet-grip" aria-hidden="true" />}
       <div className="dp-head">
-        <button type="button" className="dp-nav" aria-label="Предыдущий месяц" disabled={!canPrev} onClick={() => go(addMonths(focus, -1))}>
+        <button type="button" className="dp-nav" aria-label={t('Предыдущий месяц')} disabled={!canPrev} onClick={() => go(addMonths(focus, -1))}>
           <Icon name="back" size={18} />
         </button>
         <strong aria-live="polite">
           {MONTHS[m]} {y}
         </strong>
-        <button type="button" className="dp-nav" aria-label="Следующий месяц" onClick={() => go(addMonths(focus, 1))}>
+        <button type="button" className="dp-nav" aria-label={t('Следующий месяц')} onClick={() => go(addMonths(focus, 1))}>
           <Icon name="back" size={18} />
         </button>
       </div>
@@ -303,7 +304,7 @@ function Calendar({
           const sel = d === value;
           const wd = dd.getDay();
           const md = d.slice(5);
-          const ny = md === '12-31' ? 'канун Нового года' : md === '01-01' ? 'Новый год' : '';
+          const ny = md === '12-31' ? t('канун Нового года') : md === '01-01' ? t('Новый год') : '';
           return (
             <button
               key={d}
@@ -314,7 +315,7 @@ function Calendar({
               disabled={off}
               aria-selected={sel}
               aria-current={d === today ? 'date' : undefined}
-              aria-label={`${dd.getDate()} ${MONTHS_GEN[dd.getMonth()]} ${dd.getFullYear()}${d === today ? ', сегодня' : ''}${ny ? `, ${ny}` : ''}`}
+              aria-label={`${dd.getDate()} ${MONTHS_GEN[dd.getMonth()]} ${dd.getFullYear()}${d === today ? `, ${t('сегодня')}` : ''}${ny ? `, ${ny}` : ''}`}
               className={`dp-day ${out ? 'out' : ''} ${sel ? 'sel' : ''} ${d === today ? 'today' : ''} ${wd === 0 || wd === 6 ? 'we' : ''} ${ny ? 'ny' : ''}`}
               onClick={() => onPick(d)}
             >
@@ -325,7 +326,7 @@ function Calendar({
       </div>
       <div className="dp-foot">
         <button type="button" className="btn btn-ghost-paper btn-sm" onClick={onClose}>
-          Закрыть
+          {t('Закрыть')}
         </button>
       </div>
     </div>
@@ -378,14 +379,14 @@ export function TimePicker({
           </button>
         ))}
         <button type="button" className={`dp-chip ${custom ? 'sel' : ''}`} aria-pressed={custom} aria-expanded={custom} onClick={() => setOther(true)}>
-          Другое…
+          {t('Другое…')}
         </button>
       </div>
       {custom && (
         <input
           type="time"
           className="input dp-time-input"
-          aria-label={`${label}: своё время`}
+          aria-label={t('{label}: своё время', { label })}
           value={value}
           min={minTime}
           onChange={(e) => {

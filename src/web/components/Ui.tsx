@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { errMsg } from '../lib/api';
 
-export function Spinner({ label = 'Загружаем…' }: { label?: string }) {
+import { t } from '../i18n';
+export function Spinner({ label = t('Загружаем…') }: { label?: string }) {
   return (
     <div className="spinner-box" role="status">
       <span className="spinner" aria-hidden="true" />
@@ -16,7 +17,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
       <p>{errMsg(error)}</p>
       {onRetry && (
         <button className="btn btn-ghost-paper btn-sm" onClick={onRetry}>
-          Повторить
+          {t('Повторить')}
         </button>
       )}
     </div>
@@ -72,7 +73,7 @@ export function Ring({ value, total, label, color }: { value: number; total: num
   const c = 2 * Math.PI * r;
   const pct = total > 0 ? Math.min(1, value / total) : 0;
   return (
-    <div className="prog-ring" role="img" aria-label={`${label}: ${value} из ${total}`}>
+    <div className="prog-ring" role="img" aria-label={t('{label}: {value} из {total}', { label, value, total })}>
       <svg viewBox="0 0 84 84" width="96" height="96">
         <circle cx="42" cy="42" r={r} fill="none" stroke="#d9c8a2" strokeWidth="9" />
         {pct > 0 && (

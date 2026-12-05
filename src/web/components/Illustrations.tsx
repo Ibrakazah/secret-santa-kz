@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { IdeaIconInline, STAR_D } from './ideaIcons';
 
+import { t } from '../i18n';
 // Иллюстрации пустых состояний: рисованные inline SVG.
 const star = (x: number, y: number, s = 1) => (
   <path key={`${x}${y}`} d={`M${x} ${y - 5 * s}L${x + 1.5 * s} ${y - 1.5 * s}L${x + 5 * s} ${y}L${x + 1.5 * s} ${y + 1.5 * s}L${x} ${y + 5 * s}L${x - 1.5 * s} ${y + 1.5 * s}L${x - 5 * s} ${y}L${x - 1.5 * s} ${y - 1.5 * s}Z`} fill="#f2c14e" />
@@ -8,7 +9,7 @@ const star = (x: number, y: number, s = 1) => (
 
 export function IlluWishlist() {
   return (
-    <svg viewBox="0 0 200 140" className="illu" role="img" aria-label="Открытка со списком желаний">
+    <svg viewBox="0 0 200 140" className="illu" role="img" aria-label={t('Открытка со списком желаний')}>
       <rect x="40" y="18" width="120" height="104" rx="8" fill="#fff" transform="rotate(-4 100 70)" stroke="#e5d7b8" strokeWidth="3" />
       <g transform="rotate(-4 100 70)" stroke="#d9c8a8" strokeWidth="3" strokeLinecap="round">
         <path d="M60 50H140M60 68H140M60 86H112" />
@@ -27,7 +28,7 @@ export function IlluWishlist() {
 
 export function IlluEnvelope() {
   return (
-    <svg viewBox="0 0 200 140" className="illu" role="img" aria-label="Письмо от Тайного Санты">
+    <svg viewBox="0 0 200 140" className="illu" role="img" aria-label={t('Письмо от Тайного Санты')}>
       <rect x="30" y="38" width="140" height="88" rx="8" fill="#f8f0de" stroke="#d9c8a8" strokeWidth="3" />
       <path d="M30 46L100 94L170 46" stroke="#d9c8a8" strokeWidth="3" fill="none" strokeLinejoin="round" />
       <path d="M30 120L82 78M170 120L118 78" stroke="#e5d7b8" strokeWidth="3" />
@@ -42,7 +43,7 @@ export function IlluEnvelope() {
 
 export function IlluGiftBox() {
   return (
-    <svg viewBox="0 0 200 140" className="illu" role="img" aria-label="Подарок">
+    <svg viewBox="0 0 200 140" className="illu" role="img" aria-label={t('Подарок')}>
       <ellipse cx="100" cy="128" rx="70" ry="8" fill="#fff" opacity=".9" />
       <rect x="54" y="68" width="92" height="56" rx="6" fill="#c8344f" />
       <rect x="46" y="50" width="108" height="24" rx="6" fill="#e04a66" />

@@ -10,6 +10,7 @@ import { useToast } from './Toast';
 import { Icon } from './Icon';
 import { CardPhoto, CardSkeleton, SelectMark, SelectedBow, ShopTag, ideaTint } from './GiftCard';
 
+import { t } from '../i18n';
 const CAT_TINT = new Map(CATEGORIES.map((c) => [c.id, c.tint] as const));
 const interestOf = (item: CatalogItem) => item.tags.find((t) => tagKind(t) === 'interest') ?? null;
 
@@ -30,13 +31,13 @@ function CardMenu({ title, onReport, busy }: { title: string; onReport: () => vo
   }, [open]);
   return (
     <span className="gc-menu" ref={box}>
-      <button type="button" className="gc-more" aria-haspopup="menu" aria-expanded={open} aria-label={`Ещё действия: ${title}`} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="gc-more" aria-haspopup="menu" aria-expanded={open} aria-label={t('Ещё действия: {title}', { title })} onClick={() => setOpen((o) => !o)}>
         <Icon name="more" size={20} />
       </button>
       {open && (
         <span className="gc-menu-pop" role="menu">
           <button type="button" role="menuitem" disabled={busy} onClick={() => { setOpen(false); onReport(); }}>
-            <Icon name="flag" size={16} /> Пожаловаться на карточку
+            <Icon name="flag" size={16} /> {t('Пожаловаться на карточку')}
           </button>
         </span>
       )}
@@ -68,7 +69,7 @@ export function CatalogCard({ item, currency, action, onReport, reporting, compa
   const topics = item.tags.filter((t) => tagKind(t) === 'interest').slice(0, 2).map(tagTitle).join(' · ');
   const note = why ?? (!compact && topics ? topics : null);
   const style = { ...ideaTint(item.title), ['--cat' as string]: (cat && CAT_TINT.get(cat)) || 'var(--cran)' };
-  const label = `Открыть «${title}» в магазине`;
+  const label = t('Открыть «{title}» в магазине', { title });
   const price = item.price != null && item.price > 0 ? money(item.price, item.currency) : null;
 
   const inner = (
@@ -88,11 +89,11 @@ export function CatalogCard({ item, currency, action, onReport, reporting, compa
         )}
         {note && <small className="gc-note-line">{note}</small>}
         <div className="gc-meta">
-          {price ? <span className="gc-price">{price}</span> : <span className="gc-price gc-price-none">цена не указана</span>}
+          {price ? <span className="gc-price">{price}</span> : <span className="gc-price gc-price-none">{t('цена не указана')}</span>}
           <ShopTag url={item.url} fallback={shopName} />
         </div>
         {selectable && (
-          <a className="gc-links-one" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={label}>В магазине <span aria-hidden="true">↗</span></a>
+          <a className="gc-links-one" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={label}>{t('В магазине')} <span aria-hidden="true">↗</span></a>
         )}
         {onReport && <CardMenu title={title} onReport={onReport} busy={reporting} />}
       </div>
@@ -103,7 +104,7 @@ export function CatalogCard({ item, currency, action, onReport, reporting, compa
   if (selectable) {
     return (
       <label className={cls} style={style}>
-        <input type="checkbox" className="gc-check" checked={!!selected} onChange={onToggle} aria-label={`Добавить в вишлист: ${title}`} />
+        <input type="checkbox" className="gc-check" checked={!!selected} onChange={onToggle} aria-label={t('Добавить в вишлист: {title}', { title })} />
         {inner}
       </label>
     );
@@ -134,8 +135,8 @@ export function CatalogFeed({ tags, budget = 0, currency, dontGift, limit = 12, 
   const [gone, setGone] = useState<Set<string>>(new Set());
   const report = useAct((id: string) => api<CatalogReportResult>(`/catalog/${id}/report`, { method: 'POST' }), {
     silent: true,
-    onSuccess: () => toast('Спасибо! Куратор проверит карточку.', 'ok'),
-    onError: (e) => toast(e instanceof Error && e.message ? e.message : 'Не получилось отправить жалобу', 'error'),
+    onSuccess: () => toast(t('Спасибо! Куратор проверит карточку.'), 'ok'),
+    onError: (e) => toast(e instanceof Error && e.message ? e.message : t('Не получилось отправить жалобу'), 'error'),
   });
   const send = (id: string) => {
     setGone((s) => new Set(s).add(id));
@@ -148,8 +149,8 @@ export function CatalogFeed({ tags, budget = 0, currency, dontGift, limit = 12, 
     if (hideWhenEmpty) return null;
     return (
       <div className="notice notice-warn" role="alert">
-        Каталог сейчас не открылся.{' '}
-        <button type="button" className="btn-link" onClick={() => q.refetch()}>Повторить</button>
+        {t('Каталог сейчас не открылся.')}{' '}
+        <button type="button" className="btn-link" onClick={() => q.refetch()}>{t('Повторить')}</button>
       </div>
     );
   }
@@ -157,8 +158,8 @@ export function CatalogFeed({ tags, budget = 0, currency, dontGift, limit = 12, 
     if (hideWhenEmpty) return null;
     return (
       <div className="cat-empty">
-        <strong>В каталоге пока нет подходящих подарков</strong>
-        <p>{emptyHint ?? 'Попробуйте другие интересы или бюджет побольше. Кураторы добавляют новые карточки каждый день.'}</p>
+        <strong>{t('В каталоге пока нет подходящих подарков')}</strong>
+        <p>{emptyHint ?? t('Попробуйте другие интересы или бюджет побольше. Кураторы добавляют новые карточки каждый день.')}</p>
       </div>
     );
   }
@@ -174,7 +175,7 @@ export function CatalogFeed({ tags, budget = 0, currency, dontGift, limit = 12, 
       </div>
       {q.hasNextPage && (
         <button type="button" className="btn btn-ghost show-more" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
-          {q.isFetchingNextPage ? 'Загружаем…' : 'Показать ещё'}
+          {q.isFetchingNextPage ? t('Загружаем…') : t('Показать ещё')}
         </button>
       )}
     </div>

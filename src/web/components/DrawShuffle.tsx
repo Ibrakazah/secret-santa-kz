@@ -7,6 +7,7 @@ import { prefersReducedMotion } from './RevealFx';
 import { strike } from '../lib/sound';
 import { haptic } from '../lib/telegram';
 
+import { t } from '../i18n';
 /** Тайминги, мс: веер лицом 150 → переворот 300 → 3 тасовки по 240 → печать 400 (бриф, раздел 5: около 1,6 с). */
 const T_SEAL = 1180;
 const T_DONE = 1800;
@@ -90,7 +91,7 @@ function DrawShuffle({ avatars, onDone }: { avatars: AvatarId[]; onDone: () => v
   // шаг веера: у каждого конверта виден левый край с аватаром, весь веер не шире ~250px
   const step = n > 1 ? Math.min(44, Math.round(240 / (n - 1))) : 0;
   return (
-    <div className={`ds-overlay${reduced ? ' ds-reduced' : ''}`} role="status" aria-label="Перемешиваем конверты" onClick={close}>
+    <div className={`ds-overlay${reduced ? ' ds-reduced' : ''}`} role="status" aria-label={t('Перемешиваем конверты')} onClick={close}>
       <div className="ds-stack" style={{ ['--n' as string]: n, ['--step' as string]: `${step}px` }}>
         {avatars.map((a, k) => (
           <div
@@ -115,7 +116,7 @@ function DrawShuffle({ avatars, onDone }: { avatars: AvatarId[]; onDone: () => v
           <Icon name="star" size={22} />
         </span>
       </div>
-      <p className="ds-caption">{sealed ? 'Пары готовы' : 'Перемешиваем конверты…'}</p>
+      <p className="ds-caption">{sealed ? t('Пары готовы') : t('Перемешиваем конверты…')}</p>
     </div>
   );
 }

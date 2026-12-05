@@ -9,6 +9,7 @@ import { whyFits } from './GiftProductCard';
 import { Icon } from './Icon';
 import { PriceChip, Thumb, host } from './WishlistView';
 
+import { t } from '../i18n';
 export { whyFits };
 
 /** Название без артикулов («… 1234567»), с заглавной буквы. */
@@ -27,7 +28,7 @@ function PickRow({ on, onToggle, label, photo, children }: {
 }) {
   return (
     <label className={`qp-row ${on ? 'on' : ''}`}>
-      <input type="checkbox" className="qp-check" checked={on} onChange={onToggle} aria-label={`Добавить в вишлист: ${label}`} />
+      <input type="checkbox" className="qp-check" checked={on} onChange={onToggle} aria-label={t('Добавить в вишлист: {label}', { label })} />
       <span className="qp-row-photo">
         {photo}
         <span className="qp-mark" aria-hidden="true">
@@ -57,8 +58,8 @@ export function QuizProduct({ item, interests, currency, on, onToggle }: {
         <span className="qp-shop">{store ? store.name : item.store || host(item.url)}</span>
       </span>
       <small className="qp-why">{whyFits(item, interests)}</small>
-      <a className="qp-link" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Открыть в магазине: ${title}`} onClick={(e) => e.stopPropagation()}>
-        В магазине <span aria-hidden="true">↗</span>
+      <a className="qp-link" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Открыть в магазине: {title}', { title })} onClick={(e) => e.stopPropagation()}>
+        {t('В магазине')} <span aria-hidden="true">↗</span>
       </a>
     </PickRow>
   );
@@ -72,7 +73,7 @@ function QuizIdea({ idea, currency, on, onToggle }: { idea: SuggestedIdea; curre
       <strong className="qp-title">{idea.title}</strong>
       <span className="qp-meta">
         <span className="chip chip-gold">{price}</span>
-        {idea.specific && <span className="qp-shop">по ответам</span>}
+        {idea.specific && <span className="qp-shop">{t('по ответам')}</span>}
       </span>
       <small className="qp-why">{idea.why}</small>
     </PickRow>
@@ -106,8 +107,8 @@ export function QuizPicks({ interests, currency, products, loading, failed, hasM
     <div className="stack-sm">
       {specific.length > 0 && (
         <div className="qp-ideas qp-specific">
-          <h4>По вашим ответам</h4>
-          <p className="muted small">Конкретные вещи, которые вы описали, — Санта сразу поймёт, что искать.</p>
+          <h4>{t('По вашим ответам')}</h4>
+          <p className="muted small">{t('Конкретные вещи, которые вы описали, — Санта сразу поймёт, что искать.')}</p>
           <ul className="qp-rows">
             {specific.map((r) => (
               <li key={r.id}>
@@ -120,20 +121,20 @@ export function QuizPicks({ interests, currency, products, loading, failed, hasM
       {loading && <GiftSkeleton count={2} compact />}
       {failed && !products.length && (
         <div className="notice notice-warn" role="alert">
-          Каталог не открылся — пока можно выбрать идеи ниже.{' '}
-          <button type="button" className="btn-link" onClick={onRetry}>Повторить</button>
+          {t('Каталог не открылся — пока можно выбрать идеи ниже.')}{' '}
+          <button type="button" className="btn-link" onClick={onRetry}>{t('Повторить')}</button>
         </div>
       )}
       {empty && !failed && (
         <div className="notice notice-info">
-          <strong>В каталоге пока нет товаров под {interests.length ? 'эти интересы' : 'этот бюджет'}.</strong>{' '}
-          Выберите идеи ниже — их можно будет заменить ссылкой на товар.
+          <strong>{interests.length ? t('В каталоге пока нет товаров под эти интересы.') : t('В каталоге пока нет товаров под этот бюджет.')}</strong>{' '}
+          {t('Выберите идеи ниже — их можно будет заменить ссылкой на товар.')}
         </div>
       )}
       {products.length > 0 && (
         <div className="qp-ideas">
-          <h4>Товары из каталога</h4>
-          <ul className="qp-rows" aria-label="Товары из каталога">
+          <h4>{t('Товары из каталога')}</h4>
+          <ul className="qp-rows" aria-label={t('Товары из каталога')}>
             {products.map((it) => (
               <li key={it.id}>
                 <QuizProduct item={it} interests={interests} currency={currency} on={selected.has(it.id)} onToggle={() => onToggle(it)} />
@@ -144,13 +145,13 @@ export function QuizPicks({ interests, currency, products, loading, failed, hasM
       )}
       {hasMore && (
         <button type="button" className="btn btn-ghost-paper show-more" disabled={loadingMore} onClick={onMore}>
-          {loadingMore ? 'Загружаем…' : 'Показать ещё товары'}
+          {loadingMore ? t('Загружаем…') : t('Показать ещё товары')}
         </button>
       )}
       {general.length > 0 && (
         <div className="qp-ideas">
-          <h4>{products.length || specific.length ? 'Ещё идеи' : 'Общие идеи'}</h4>
-          <p className="muted small">Без конкретного товара — название и ориентир по цене. Ссылку на товар можно добавить потом.</p>
+          <h4>{products.length || specific.length ? t('Ещё идеи') : t('Общие идеи')}</h4>
+          <p className="muted small">{t('Без конкретного товара — название и ориентир по цене. Ссылку на товар можно добавить потом.')}</p>
           <ul className="qp-rows">
             {general.map((r) => (
               <li key={r.id}>

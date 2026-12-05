@@ -2,25 +2,26 @@ import { CATEGORIES } from '../../shared/gifts';
 import { CategoryGlyph } from './GiftCard';
 import { ANSWER_MAX, interestQuestions, type AnswerValue, type InterestAnswers, type InterestDetails, type InterestQuestion } from '../../shared/quiz';
 
+import { t } from '../i18n';
 const CAT = new Map(CATEGORIES.map((c) => [c.id, c] as const));
 
 /** Заголовки блоков уточнений: вопрос человеческим языком вместо названия категории. */
 const HEADINGS: Record<string, string> = {
-  music: 'Что слушаете?',
-  coffee: 'Как пьёте кофе и чай?',
-  books: 'Что читаете?',
-  games: 'Во что играете?',
-  sport: 'Каким спортом занимаетесь?',
-  art: 'Чем творите?',
-  photo: 'Что и чем снимаете?',
-  travel: 'Как путешествуете?',
-  home: 'Какой уют вам по душе?',
-  tech: 'Какая у вас техника?',
-  food: 'Что любите поесть?',
-  plants: 'Какие растения у вас живут?',
-  beauty: 'Как отдыхаете и заботитесь о себе?',
+  music: t('Что слушаете?'),
+  coffee: t('Как пьёте кофе и чай?'),
+  books: t('Что читаете?'),
+  games: t('Во что играете?'),
+  sport: t('Каким спортом занимаетесь?'),
+  art: t('Чем творите?'),
+  photo: t('Что и чем снимаете?'),
+  travel: t('Как путешествуете?'),
+  home: t('Какой уют вам по душе?'),
+  tech: t('Какая у вас техника?'),
+  food: t('Что любите поесть?'),
+  plants: t('Какие растения у вас живут?'),
+  beauty: t('Как отдыхаете и заботитесь о себе?'),
 };
-export const headingOf = (interestId: string) => HEADINGS[interestId] ?? CAT.get(interestId)?.title ?? 'Расскажите подробнее';
+export const headingOf = (interestId: string) => HEADINGS[interestId] ?? CAT.get(interestId)?.title ?? t('Расскажите подробнее');
 
 /** Интересы, по которым есть уточняющие вопросы. */
 export const interestsWithQuestions = (interests: string[]) => interests.filter((i) => interestQuestions(i).length > 0);
@@ -55,7 +56,7 @@ function Question({ q, value, onChange }: { q: InterestQuestion; value: AnswerVa
   };
   return (
     <div className="field gq-q" role="group" aria-label={q.label}>
-      <span>{q.label}{multi && <small className="gq-hint"> — можно несколько</small>}</span>
+      <span>{q.label}{multi && <small className="gq-hint"> {t('— можно несколько')}</small>}</span>
       <div className="pick-grid">
         {q.options!.map((o) => (
           <button key={o.id} type="button" className={`pick gq-pick ${picked.includes(o.id) ? 'on' : ''}`} aria-pressed={picked.includes(o.id)} onClick={() => toggle(o.id)}>
@@ -108,7 +109,7 @@ export function InterestDetailsForm({ interests, details, onChange, openId, onOp
               <span className="gq-emoji" aria-hidden="true"><CategoryGlyph id={id} title={c?.title ?? id} size={28} /></span>
               <span className="gq-head-text">
                 <strong>{headingOf(id)}</strong>
-                <small>{c?.title}{n ? ` · отвечено: ${n}` : ' · можно пропустить'}</small>
+                <small>{c?.title}{n ? ` · ${t('отвечено: {n}', { n })}` : ` · ${t('можно пропустить')}`}</small>
               </span>
               <span className="gq-chev" aria-hidden="true">{open ? '−' : '+'}</span>
             </button>

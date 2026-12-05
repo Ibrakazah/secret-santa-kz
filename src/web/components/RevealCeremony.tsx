@@ -10,6 +10,7 @@ import { ThanksPhoto } from './ThanksPhoto';
 import { RevealEnvelope, type EnvState } from './RevealEnvelope';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from './RevealFx';
 
+import { t } from '../i18n';
 type Pair = RevealResult['pairs'][number];
 export type RevealMe = { name: string; avatar: Pair['giver']['avatar'] } | null;
 
@@ -26,16 +27,16 @@ function PairCard({ p, role, shown, instant }: { p: Pair; role: 'recv' | 'give' 
     <article className={`rv-card ${role ? 'rv-mine' : ''} ${shown ? 'rv-in' : ''} ${instant ? 'rv-instant' : ''}`} data-mine={role ?? undefined}>
       {role && (
         <span className="rv-badge">
-          <Icon name="sparkle" size={14} /> {role === 'recv' ? 'Ваш Санта' : 'Вы дарили'}
+          <Icon name="sparkle" size={14} /> {role === 'recv' ? t('Ваш Санта') : t('Вы дарили')}
         </span>
       )}
       <div className="rv-pair">
         <div className="rv-side">
           <Avatar id={p.giver.avatar} size={56} />
           <strong>{p.giver.name}</strong>
-          <small>Санта</small>
+          <small>{t('Санта')}</small>
         </div>
-        <div className="rv-link" aria-label="дарит">
+        <div className="rv-link" aria-label={t('дарит')}>
           <span className="rv-ribbon" />
           <span className="rv-gift">
             <Icon name="gift" size={22} />
@@ -45,12 +46,12 @@ function PairCard({ p, role, shown, instant }: { p: Pair; role: 'recv' | 'give' 
         <div className="rv-side">
           <Avatar id={p.receiver.avatar} size={56} />
           <strong>{p.receiver.name}</strong>
-          <small>Получатель</small>
+          <small>{t('Получатель')}</small>
         </div>
       </div>
       {p.thanks && (
         <p className="thanks-bubble">
-          <span>Спасибо от получателя</span>«{p.thanks}»
+          <span>{t('Спасибо от получателя')}</span>«{p.thanks}»
         </p>
       )}
       {p.thanksPhotoUrl && <ThanksPhoto url={p.thanksPhotoUrl} receiver={p.receiver.name} />}
@@ -63,8 +64,8 @@ export function RevealChain({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
   if (!pairs.length)
     return (
       <div className="card">
-        <Empty art={<IlluGiftBox />} title="Пар нет">
-          В этой группе нет пар для показа.
+        <Empty art={<IlluGiftBox />} title={t('Пар нет')}>
+          {t('В этой группе нет пар для показа.')}
         </Empty>
       </div>
     );
@@ -186,33 +187,33 @@ export function RevealCeremony({
       {!reduced && (
         <div className={`rv-stage ${showCards ? 'rv-stage-out' : ''}`} aria-hidden={showCards}>
           <RevealEnvelope state={env} />
-          {intro && <p className="rv-caption">{stage === 'crack' ? 'Печать трескается…' : 'Конверт открыт!'}</p>}
+          {intro && <p className="rv-caption">{stage === 'crack' ? t('Печать трескается…') : t('Конверт открыт!')}</p>}
         </div>
       )}
       {intro && (
         <div className="rv-skip-row">
           <button className="rv-skip" onClick={skip}>
-            Пропустить
+            {t('Пропустить')}
           </button>
         </div>
       )}
       {showCards && (
         <>
           <section className="reveal-head rv-head">
-            <h2>Вот кто кому дарил!</h2>
-            <p className="lead">Все пары раскрылись одновременно.</p>
+            <h2>{t('Вот кто кому дарил!')}</h2>
+            <p className="lead">{t('Все пары раскрылись одновременно.')}</p>
           </section>
           {stage === 'cascade' && total > 1 && (
             <div className="rv-skip-row">
               <button className="rv-skip" onClick={skip}>
-                Пропустить
+                {t('Пропустить')}
               </button>
             </div>
           )}
           {total === 0 ? (
             <div className="card">
-              <Empty art={<IlluGiftBox />} title="Пар нет">
-                В этой группе нет пар для показа.
+              <Empty art={<IlluGiftBox />} title={t('Пар нет')}>
+                {t('В этой группе нет пар для показа.')}
               </Empty>
             </div>
           ) : (
@@ -232,11 +233,11 @@ export function RevealCeremony({
             <div className="rv-finale-star" aria-hidden="true">
               <Icon name="sparkle" size={34} />
             </div>
-            <h2>С Новым годом!</h2>
-            <p>Пусть подарки радуют, а все желания сбываются.</p>
+            <h2>{t('С Новым годом!')}</h2>
+            <p>{t('Пусть подарки радуют, а все желания сбываются.')}</p>
             {canThank && (
               <button className="btn btn-gold" onClick={onThankClick}>
-                <Icon name="gift" size={18} /> Поблагодарить Санту
+                <Icon name="gift" size={18} /> {t('Поблагодарить Санту')}
               </button>
             )}
           </section>
