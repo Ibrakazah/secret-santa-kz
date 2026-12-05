@@ -169,5 +169,9 @@ describe('эльф-разведчик', () => {
     expect(parseSurvey(JSON.stringify({ ...SURVEY, questions: SURVEY.questions.slice(0, 2) }))).toBeNull();
     expect(parseSurvey(JSON.stringify({ ...SURVEY, questions: [{ q: 'x', options: ['один'] }, ...SURVEY.questions.slice(1)] }))).toBeNull();
     expect(parseSurvey('не json')).toBeNull();
+    // лишний вопрос: главный сохраняется, лишний отвлекающий отбрасывается
+    const four = parseSurvey(JSON.stringify({ questions: [...SURVEY.questions, { q: 'Ещё?', options: ['да', 'нет'] }], target: 2 }));
+    expect(four?.questions).toHaveLength(3);
+    expect(four?.questions[four.target].q).toBe('Любимый зимний фильм?');
   });
 });
