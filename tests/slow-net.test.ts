@@ -43,3 +43,20 @@ describe('клиент: зависший запрос', () => {
     expect((e as Error).name).toBe('AbortError');
   });
 });
+
+describe('имена ботов на языке интерфейса (проход жюри №22)', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  it('в английском интерфейсе «Бот Данияр» → «Bot Daniyar», имена людей не трогаем', async () => {
+    const { setLang, loadDict } = await import('../src/web/i18n');
+    setLang('en');
+    await loadDict('en');
+    globalThis.fetch = (async () => new Response(JSON.stringify({ name: 'Бот Данияр', members: [{ name: 'Айгерим' }, { name: 'Бот Арман' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
+    const r = await api<{ name: string; members: { name: string }[] }>('/x');
+    expect(r.name).toBe('Bot Daniyar');
+    expect(r.members.map((m) => m.name)).toEqual(['Айгерим', 'Bot Arman']);
+    setLang('ru');
+  });
+});

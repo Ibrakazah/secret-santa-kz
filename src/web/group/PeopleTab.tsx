@@ -290,7 +290,7 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
         open={leave}
         onClose={() => setLeave(false)}
         title={t('Выйти из группы?')}
-        confirmLabel={t('Выйти')}
+        confirmLabel={t('Выйти из группы')}
         danger
         busy={leaveGroup.isPending}
         onConfirm={() => leaveGroup.mutate()}

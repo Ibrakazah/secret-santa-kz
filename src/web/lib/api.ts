@@ -127,7 +127,10 @@ export function serverText(ru: string): string | undefined {
 const SERVER_NAMES = new Set(['Удалённый участник', 'Удалённый пользователь', 'Участник вышел']);
 // имена ботов по умолчанию (server/bots/store.ts BOT_NAMES): «Бот Айгерим» → «Bot Айгерим»
 const BOT_NAME = /^Бот (Айгерим|Нурлан|Сауле|Арман|Динара|Ермек|Мадина|Тимур|Асель|Данияр)$/;
-const localName = (x: string) => (SERVER_NAMES.has(x) ? t(x) : BOT_NAME.test(x) ? `${t('Бот')} ${x.slice(4)}` : x);
+// в английском интерфейсе имя бота латиницей: «Бот Данияр» → «Bot Daniyar» (на kk кириллица уместна)
+const BOT_LATIN: Record<string, string> = { Айгерим: 'Aigerim', Нурлан: 'Nurlan', Сауле: 'Saule', Арман: 'Arman', Динара: 'Dinara', Ермек: 'Yermek', Мадина: 'Madina', Тимур: 'Timur', Асель: 'Assel', Данияр: 'Daniyar' };
+const botName = (first: string) => `${t('Бот')} ${lang() === 'en' ? (BOT_LATIN[first] ?? first) : first}`;
+const localName = (x: string) => (SERVER_NAMES.has(x) ? t(x) : BOT_NAME.test(x) ? botName(x.slice(4)) : x);
 function localizeNames(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(localizeNames);
   if (v && typeof v === 'object') {

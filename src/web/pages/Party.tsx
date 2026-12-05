@@ -116,7 +116,7 @@ export function PartyPage() {
         <div className="pt-actions">
           <FullscreenButton />
           <Link className="btn btn-ghost btn-sm" to={`/g/${group.id}`}>
-            <Icon name="x" size={16} /> {t('Выйти')}
+            <Icon name="x" size={16} /> {t('Закрыть')}
           </Link>
         </div>
       </header>
