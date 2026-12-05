@@ -10,7 +10,7 @@ import { useAct, useGroup, useProgress, useReveal, useRevealStatus } from '../li
 import { useGuess } from '../group/Guess';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
-import { RevealFx, prefersReducedMotion, type RevealFxHandle } from '../components/RevealFx';
+import { RevealFx, type RevealFxHandle } from '../components/RevealFx';
 import { Spinner } from '../components/Ui';
 import { chime } from '../lib/sound';
 import { useTitle } from '../lib/title';
@@ -206,7 +206,7 @@ function Slides({ data }: { data: RevealResult }) {
   const go = useCallback((d: number) => setI((x) => (x + d + total) % total), [total]);
 
   useEffect(() => {
-    if (paused || prefersReducedMotion()) return;
+    if (paused) return; // смена слайда — не движение; при reduced motion выключены только эффекты, пауза есть всегда
     const id = setTimeout(() => go(1), SLIDE_MS);
     return () => clearTimeout(id);
   }, [i, paused, go]);
@@ -263,9 +263,9 @@ function Slides({ data }: { data: RevealResult }) {
                   ? t('{name} угадал(а) своего Санту!', { name: p.receiver.name })
                   : t('{name} думал(а) на: {who}', { name: p.receiver.name, who: p.guess.name })}
               </p>
-            ) : (
+            ) : p.guess === null ? (
               <p className="pt-guess none">{t('{name} не стал(а) гадать', { name: p.receiver.name })}</p>
-            )}
+            ) : null}
             {p.thanks && <blockquote className="pt-thanks">«{p.thanks}»</blockquote>}
           </>
         ) : (

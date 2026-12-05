@@ -98,4 +98,16 @@ describe('Угадай Санту', () => {
     for (let k = 0; k < 60; k++) expect((await clients[1].put(`/groups/${group.id}/guess`, { userId: k % 2 ? users[0].id : null })).status).toBe(200);
     expect((await clients[1].put(`/groups/${group.id}/guess`, { userId: users[0].id })).status).toBe(429);
   });
+  it('проход жюри: у пар, где получатель — бот, поля guess нет (бот не гадает); у людей без догадки — null', async () => {
+    const env = await setup();
+    const g = await makeGroup(env.app, ['Алия', 'Бекзат']);
+    for (let k = 0; k < 2; k++) expect((await g.clients[0].post(`/groups/${g.group.id}/bots`, {})).status).toBe(201);
+    expect((await g.clients[0].post(`/groups/${g.group.id}/draw`)).status).toBe(200);
+    expect((await g.clients[0].post(`/groups/${g.group.id}/reveal/open`, { confirmEarly: true })).status).toBe(204);
+    const rv = (await g.clients[0].get(`/groups/${g.group.id}/reveal`)).json;
+    for (const p of rv.pairs) {
+      if (['Алия', 'Бекзат'].includes(p.receiver.name)) expect(p.guess).toBeNull();
+      else expect('guess' in p).toBe(false);
+    }
+  });
 });

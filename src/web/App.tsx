@@ -80,6 +80,7 @@ function PartyShell() {
   const { pathname } = useLocation();
   return (
     <>
+      <ScrollToTop />
       <Snow />
       <main className="party-main" id="main" tabIndex={-1}>
         <Boundary key={pathname}>

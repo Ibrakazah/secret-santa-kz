@@ -54,7 +54,7 @@ export function SandboxButton() {
         for (const w of wishes) await api(`/groups/${g.id}/wishlist/items?${ASBOT_PARAM}=${bot.userId}`, { body: w });
       }
       await qc.invalidateQueries({ queryKey: ['groups'] });
-      toast(t('Пробная группа готова: заполните вишлист и проведите жеребьёвку во вкладке «Управление»'));
+      toast(t('Пробная группа готова: нажмите «Провести жеребьёвку» — пары составятся сразу'));
       nav(`/g/${g.id}`);
     } catch (e) {
       if (created) {

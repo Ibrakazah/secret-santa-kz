@@ -271,9 +271,11 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     .where(eq(assignments.groupId, group.id));
   const ids = [...new Set(rows.flatMap((r) => [r.a.giverId, r.a.receiverId]))];
   const cards = new Map<string, { name: string; avatar: string }>();
+  const bots = new Set<string>();
   if (ids.length) {
-    for (const u of await db.select({ id: users.id, name: users.name, avatar: users.avatar, deletedAt: users.deletedAt }).from(users).where(inArray(users.id, ids))) {
+    for (const u of await db.select({ id: users.id, name: users.name, avatar: users.avatar, deletedAt: users.deletedAt, isBot: users.isBot }).from(users).where(inArray(users.id, ids))) {
       cards.set(u.id, { name: u.deletedAt ? GONE_NAME : u.name, avatar: u.avatar });
+      if (u.isBot) bots.add(u.id);
     }
   }
   const meId = c.get('user').id;
@@ -296,7 +298,9 @@ pairsRoutes.get('/groups/:id/reveal', requireAuth, async (c) => {
     toMe: a.receiverId === meId,
     guess: (() => {
       const g = board.byReceiver.get(a.receiverId);
-      return g ? { ...card(g.guessId), right: g.right } : null;
+      if (g) return { ...card(g.guessId), right: g.right };
+      // бот гадать не умеет: «не стал(а) гадать» про бота звучит странно — поле опускаем
+      return bots.has(a.receiverId) ? undefined : null;
     })(),
   }));
   pairs.sort((x, y) => x.giver.name.localeCompare(y.giver.name, 'ru'));

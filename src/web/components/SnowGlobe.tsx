@@ -111,7 +111,16 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
   const afterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // после шара фокус — на открывшуюся карточку, а не в начало страницы
-    if (fresh) afterRef.current?.focus({ preventScroll: true });
+    const el = afterRef.current;
+    if (!fresh || !el) return;
+    el.focus({ preventScroll: true });
+    // высокий шар сменился короткой карточкой — страница осталась прокрученной, и имя получателя пряталось
+    // под липкой шапкой с вкладками. Возвращаем начало карточки в поле зрения ниже шапки.
+    const top = el.getBoundingClientRect().top;
+    const sticky = (document.querySelector('.group-tabs, .tabs') as HTMLElement | null)?.getBoundingClientRect().bottom ?? 0;
+    const pad = Math.max(sticky, 72) + 12;
+    if (top < pad || top > window.innerHeight * 0.6)
+      window.scrollTo({ top: window.scrollY + top - pad, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [fresh]);
   const runCeremony = () => {
     timers.current = [

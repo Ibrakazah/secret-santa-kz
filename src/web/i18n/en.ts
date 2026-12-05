@@ -95,7 +95,7 @@ export const en: Record<string, string> = {
   'Комнатное растение': 'A houseplant',
   'Неприхотливое, например замиокулькас': 'Low-maintenance, like a ZZ plant',
   'Пробная группа': 'Trial group',
-  'Пробная группа готова: заполните вишлист и проведите жеребьёвку во вкладке «Управление»': 'Your trial group is ready: fill in your wishlist and run the draw in the "Manage" tab',
+  'Пробная группа готова: нажмите «Провести жеребьёвку» — пары составятся сразу': 'Your trial group is ready: press “Run the draw” — pairs are made instantly',
   'Группа создана, но не все боты добавились — добавьте их во вкладке «Участники»': 'The group was created, but not all bots were added — add them in the "Members" tab',
   'Не получилось создать пробную группу': 'Couldn\'t create the trial group',
   'Собираем группу…': 'Setting up the group…',
