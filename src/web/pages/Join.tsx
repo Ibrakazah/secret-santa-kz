@@ -68,7 +68,13 @@ export function JoinPage() {
             </Link>
           </>
         ) : closed ? (
-          <p className="notice notice-warn">{t('Жеребьёвка уже прошла — вступить нельзя.')}</p>
+          <>
+            <p className="notice notice-warn">{t('Жеребьёвка уже прошла — вступить нельзя.')}</p>
+            {/* без выхода опоздавший упирался в тупик: даём начать свою игру */}
+            <Link to={me ? '/groups/new' : '/'} className="btn btn-primary btn-block">
+              {me ? t('Создать группу') : t('На главную')}
+            </Link>
+          </>
         ) : demoBlocked ? (
           <>
             <p className="notice notice-warn">
