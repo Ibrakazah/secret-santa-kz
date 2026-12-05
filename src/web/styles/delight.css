@@ -1,0 +1,102 @@
+/* ---------- мелочи, которые радуют ----------
+   Отклик на каждое касание и пара пасхалок. Всё движение — только без prefers-reduced-motion;
+   ни одно правило не меняет раскладку, только transform/opacity/тени. */
+
+/* гирлянда в шапке играет: зона касания — прямоугольник вокруг лампочки (Header.tsx) */
+.garland-svg .bulb-hit, .garland-svg .bulb-glass { pointer-events: auto; cursor: pointer; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* кнопки: пружинное нажатие */
+  .btn { transition: transform .18s var(--ease-spring), filter .15s, box-shadow .15s; }
+  .btn:active:not(:disabled) { transform: translateY(2px) scale(.96); }
+
+  /* главные кнопки: по ним пробегает блик — на наведение, а у больших золотых ещё и сам, раз в несколько секунд */
+  .btn-gold, .btn-primary {
+    background-image: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .5) 50%, transparent 62%);
+    background-size: 250% 100%; background-position: 150% 0; background-repeat: no-repeat;
+  }
+  @media (hover: hover) {
+    .btn-gold:hover:not(:disabled), .btn-primary:hover:not(:disabled) {
+      background-position: -50% 0; transition: background-position .7s ease, transform .18s var(--ease-spring), filter .15s;
+    }
+  }
+  .btn-gold.btn-lg:not(:disabled) { animation: btn-glint 5s ease-in-out 1.2s infinite; }
+  @keyframes btn-glint { 0%, 72% { background-position: 150% 0; } 88%, 100% { background-position: -50% 0; } }
+
+  /* переключатель («Подарок куплен», «получен»): пружинная ручка, при нажатии сплющивается, при включении — волна и точка */
+  .switch-knob { transition: transform .38s var(--ease-spring), scale .15s; }
+  .switch:active:not(:disabled) .switch-knob { scale: 1.25 .88; }
+  .switch.on .switch-track { animation: sw-wave .7s ease-out; }
+  .switch-knob::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--green); scale: 0; transition: scale .3s var(--ease-spring) .1s; }
+  .switch.on .switch-knob::after { scale: 1; }
+  @keyframes sw-wave { from { box-shadow: 0 0 0 0 rgba(79, 178, 134, .65); } to { box-shadow: 0 0 0 14px rgba(79, 178, 134, 0); } }
+
+  /* вкладки группы: новое содержимое мягко въезжает (backwards — после анимации transform не остаётся,
+     иначе fixed-элементы внутри панели привязались бы к ней) */
+  #group-panel > * { animation: panel-in .36s var(--ease-out) backwards; }
+  @keyframes panel-in { from { opacity: 0; transform: translateY(10px); } }
+
+  /* чат: пузыри всплывают */
+  .bubble-row { animation: bubble-in .34s var(--ease-spring) backwards; }
+  @keyframes bubble-in { from { opacity: 0; transform: translateY(10px) scale(.9); } }
+
+  /* колокольчик покачивается, пока есть непрочитанное; счётчик выпрыгивает */
+  .bell.has-unread svg { transform-origin: 50% 10%; animation: bell-ring 3.4s ease-in-out 1s infinite; }
+  .bell .dot-badge { animation: pop .45s var(--ease-spring); }
+  @keyframes bell-ring {
+    0%, 74%, 100% { rotate: 0deg; } 78% { rotate: 16deg; } 82% { rotate: -13deg; } 86% { rotate: 9deg; } 90% { rotate: -6deg; } 94% { rotate: 3deg; }
+  }
+
+  /* логотип-подарок подпрыгивает, аватар в шапке кивает */
+  @media (hover: hover) {
+    .brand:hover img { animation: brand-hop .6s var(--ease-spring); }
+    .me-chip:hover .avatar, .guess-opt:hover .avatar { animation: av-wiggle .5s ease-in-out; }
+  }
+  .brand:active img { scale: .88; transition: scale .12s; }
+  @keyframes brand-hop { 30% { transform: translateY(-5px) rotate(-10deg); } 65% { transform: translateY(0) rotate(7deg); } }
+  @keyframes av-wiggle { 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+
+  /* «Угадай Санту»: выбранная карточка подпрыгивает, галочка вкручивается */
+  .guess-opt.on { animation: pop .38s var(--ease-spring); }
+  .guess-mark { animation: mark-in .45s var(--ease-spring) backwards; }
+  @keyframes mark-in { from { scale: 0; rotate: -140deg; } }
+
+  /* гирлянда: лампочка вспыхивает под пальцем */
+  .bulb-ring .bulb-glass { transform-box: fill-box; transform-origin: 50% 0; animation: bulb-ring .55s var(--ease-spring); }
+  .bulb-lamp.bulb-ring { opacity: 1; }
+  @keyframes bulb-ring {
+    0% { scale: 1; } 30% { scale: 1.8; filter: brightness(1.9) drop-shadow(0 0 7px currentColor); } 100% { scale: 1; }
+  }
+
+  /* тосты подпрыгивают */
+  .toasts .toast { animation: toast-pop .42s var(--ease-spring); }
+  @keyframes toast-pop { from { opacity: 0; transform: translateY(16px) scale(.92); } }
+}
+
+/* ---------- пасхалка: сани Санты (Sleigh.tsx) ---------- */
+.sleigh-sky { position: fixed; left: 0; top: 56px; width: 100%; height: 170px; overflow: hidden; pointer-events: none; z-index: var(--z-toast); animation: sleigh-life 5.4s linear forwards; }
+.sleigh-bob { position: absolute; left: 0; top: 30px; animation: sleigh-x 5.2s cubic-bezier(.35, .1, .6, 1) forwards; }
+.sleigh-svg { display: block; position: relative; filter: drop-shadow(0 0 6px rgba(242, 193, 78, .75)); animation: sleigh-wobble .55s ease-in-out infinite alternate; }
+.sleigh-nose { animation: sleigh-nose .5s steps(2, jump-none) infinite; }
+.sleigh-deer { animation: sleigh-gallop .35s ease-in-out infinite alternate; }
+.sleigh-deer-lead { animation-delay: -.17s; }
+/* золотая пыль за санями: две сетки искр, к хвосту гаснут */
+.sleigh-dust {
+  position: absolute; right: calc(100% - 20px); top: 40px; width: 240px; height: 28px;
+  background:
+    radial-gradient(circle, #f2c14e 1.6px, transparent 2.6px) 0 0 / 18px 14px,
+    radial-gradient(circle, #fff 1.1px, transparent 2px) 9px 7px / 18px 14px;
+  -webkit-mask-image: linear-gradient(to left, #000 10%, transparent);
+  mask-image: linear-gradient(to left, #000 10%, transparent);
+  animation: sleigh-dust .45s linear infinite;
+}
+@keyframes sleigh-life { to { opacity: 1; } }
+@keyframes sleigh-x {
+  from { transform: translate(-280px, 60px) rotate(-7deg); }
+  50% { transform: translate(calc(50vw - 115px), 0) rotate(0deg); }
+  to { transform: translate(calc(100vw + 60px), 40px) rotate(6deg); }
+}
+@keyframes sleigh-wobble { to { transform: translateY(-4px); } }
+@keyframes sleigh-gallop { to { transform: translateY(-2px); } }
+@keyframes sleigh-nose { 50% { opacity: .35; } }
+@keyframes sleigh-dust { to { background-position: -18px 0, -9px 7px; } }

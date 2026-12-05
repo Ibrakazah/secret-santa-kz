@@ -1,3 +1,4 @@
+import { haptic } from '../lib/telegram';
 import type { ReactNode } from 'react';
 import { errMsg } from '../lib/api';
 
@@ -54,7 +55,11 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       className={`switch ${checked ? 'on' : ''}`}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        // включение — маленькое событие («Подарок куплен!»): лёгкий отклик телефона, вспышку рисует CSS
+        if (!checked) haptic('success');
+        onChange(!checked);
+      }}
       disabled={disabled}
     >
       <span className="switch-text">

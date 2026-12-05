@@ -140,3 +140,25 @@ describe('раунд атак №30: initData в обычном браузере
     await withWindow({ ...tg, parent: {} }, (isMiniApp) => expect(isMiniApp()).toBe(true));
   });
 });
+
+describe('мелочи: пасхалка с санями и счётчики вечеринки', () => {
+  it('сани — на седьмой ноте в пределах 5 секунд; медленная игра и следующая нота после пасхалки их не вызывают', async () => {
+    const { makeTapCounter } = await import('../src/web/lib/easter');
+    const tap = makeTapCounter(7, 5000);
+    const hits = [0, 500, 1000, 1500, 2000, 2500, 3000].map((t) => tap(t));
+    expect(hits).toEqual([false, false, false, false, false, false, true]);
+    expect(tap(3100)).toBe(false); // серия обнулилась
+    const slow = makeTapCounter(7, 5000);
+    expect([0, 1000, 2000, 3000, 4000, 5000, 6000, 7000].some((t) => slow(t))).toBe(false);
+  });
+
+  it('счётчик докручивается к цели и не перелетает её', async () => {
+    const { countStep } = await import('../src/web/lib/easter');
+    expect(countStep(12, 0)).toBe(0);
+    expect(countStep(12, 1)).toBe(12);
+    expect(countStep(12, 2)).toBe(12);
+    const mid = countStep(12, 0.5);
+    expect(mid).toBeGreaterThan(6); // ease-out: к середине больше половины
+    expect(mid).toBeLessThan(12);
+  });
+});

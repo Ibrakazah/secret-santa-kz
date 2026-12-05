@@ -10,7 +10,8 @@ import { useAct, useGroup, useProgress, useReveal, useRevealStatus } from '../li
 import { useGuess } from '../group/Guess';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
-import { RevealFx, type RevealFxHandle } from '../components/RevealFx';
+import { RevealFx, prefersReducedMotion, type RevealFxHandle } from '../components/RevealFx';
+import { countStep } from '../lib/easter';
 import { Spinner, ErrorBox } from '../components/Ui';
 import { chime } from '../lib/sound';
 import { useTitle } from '../lib/title';
@@ -153,9 +154,44 @@ export function PartyPage() {
 function Stat({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="pt-stat">
-      <strong>{value}</strong>
+      <strong>
+        <CountUp value={value} />
+      </strong>
       <span>{label}</span>
     </div>
+  );
+}
+
+/** Числа на проекторе «докручиваются» до значения (раз при появлении и при каждом росте); «3/5» — по числителю. */
+function CountUp({ value }: { value: string | number }) {
+  const text = String(value);
+  const m = text.match(/^(\d+)(.*)$/);
+  const target = m ? Number(m[1]) : 0;
+  const [shown, setShown] = useState(() => (prefersReducedMotion() ? target : 0));
+  const from = useRef(0);
+  useEffect(() => {
+    if (!m || prefersReducedMotion()) return setShown(target);
+    const start = from.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / 900);
+      setShown(start + countStep(target - start, p));
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = target;
+    };
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!m) return <>{text}</>;
+  return (
+    <>
+      {shown}
+      {m[2]}
+    </>
   );
 }
 

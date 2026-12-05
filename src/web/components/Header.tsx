@@ -11,6 +11,9 @@ import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { useToast } from './Toast';
 import { SOUND_EVENT, chime, isSoundOn, setSoundOn, unlockAudio } from '../lib/sound';
+import { SLEIGH_EVENT, makeTapCounter } from '../lib/easter';
+import { haptic } from '../lib/telegram';
+import { Sleigh } from './Sleigh';
 
 import { t } from '../i18n';
 /* ---------- гирлянда ---------- */
@@ -34,23 +37,39 @@ function useViewportWidth() {
   return w;
 }
 
-/** Гирлянда на всю ширину окна: провод с провисанием и лампочки, у каждой своя фаза мерцания. */
+/**
+ * Гирлянда на всю ширину окна: провод с провисанием и лампочки, у каждой своя фаза мерцания.
+ * Лампочки играют: касание — вспышка и нота колокольчика (пентатоника, любая мелодия звучит), семь нот подряд — пасхалка с санями.
+ */
 function Garland() {
   const w = useViewportWidth();
   const step = w < 640 ? 64 : 80;
   const n = Math.max(4, Math.round(w / step));
   const s = w / n;
+  const taps = useRef(makeTapCounter());
   let wire = 'M0 0';
   for (let k = 0; k < n; k++) wire += ` Q${(k * s + s / 2).toFixed(1)} 12 ${((k + 1) * s).toFixed(1)} 0`;
+  const ring = (k: number, el: SVGGElement) => {
+    unlockAudio();
+    chime(k);
+    haptic('light');
+    // перезапуск анимации вспышки, даже если по лампочке стучат часто
+    el.classList.remove('bulb-ring');
+    void el.getBoundingClientRect();
+    el.classList.add('bulb-ring');
+    if (taps.current(performance.now())) window.dispatchEvent(new Event(SLEIGH_EVENT));
+  };
   return (
     <svg className="garland-svg" width="100%" height="20" viewBox={`0 0 ${w} 20`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path d={wire} stroke="#2c4a42" strokeWidth="1.5" fill="none" />
       {Array.from({ length: n }, (_, k) => {
         const x = k * s + s / 2;
         return (
-          <g key={k} className="bulb-lamp" style={{ ['--i' as string]: k, color: BULB_COLORS[k % 4] }}>
+          <g key={k} className="bulb-lamp" style={{ ['--i' as string]: k, color: BULB_COLORS[k % 4] }} onPointerDown={(e) => ring(k, e.currentTarget)}>
+            {/* невидимая зона касания пошире самой лампочки: на телефоне в 8 px не попасть */}
+            <rect className="bulb-hit" x={x - s / 2} y="0" width={s} height="24" fill="transparent" />
             <rect x={x - 2} y="5.5" width="4" height="3" rx="1" fill="#2c4a42" />
-            <ellipse cx={x} cy="13.5" rx="4" ry="5.5" fill="currentColor" />
+            <ellipse className="bulb-glass" cx={x} cy="13.5" rx="4" ry="5.5" fill="currentColor" />
           </g>
         );
       })}
@@ -203,7 +222,7 @@ function Bell() {
     <>
       <button
         ref={btn}
-        className="icon-btn bell"
+        className={`icon-btn bell${unread > 0 ? ' has-unread' : ''}`}
         aria-label={unread ? t('Уведомления, непрочитанных: {unread}', { unread }) : t('Уведомления')}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -331,6 +350,7 @@ export function Header() {
       <div className="garland" aria-hidden="true">
         <Garland />
       </div>
+      <Sleigh />
     </header>
   );
 }
