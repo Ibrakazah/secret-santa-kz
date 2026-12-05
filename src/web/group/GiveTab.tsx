@@ -144,6 +144,7 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
             <p className="muted small">{t('Идеи учитывают вишлист, бюджет и «что не дарить». Имена в помощника не отправляются.')}</p>
           )}
           {translating && <p className="muted small" role="status">{t('Переводим идеи…')}</p>}
+          {result.ideas.length === 0 && <p>{t('Под такие «не дарить» и бюджет готовых идей не нашлось — загляните в «Что подарить?» на главной.')}</p>}
           <ul className="ideas">
             {result.ideas.map((i, n) => (
               <li key={n} className="idea">

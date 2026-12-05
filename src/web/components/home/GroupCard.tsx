@@ -39,7 +39,8 @@ export function GroupCard({ group: g, index }: { group: GroupSummary; index: num
       to={`/g/${g.id}`}
       className={`hm-card stage-${g.status}`}
       style={{ ['--i' as string]: Math.min(index, 8) }}
-      aria-label={`${g.name}, ${budgetText(g.budget, g.currency)}`}
+      // без aria-label: имя ссылки — весь видимый текст карточки (WCAG 2.5.3, axe label-content-name-mismatch);
+      // прежняя подпись «название, бюджет» не совпадала с тем, что видит и называет голосом пользователь
     >
       <span className="hm-mark">
         <Illu name={`stage-${g.status}` as 'stage-open' | 'stage-drawn' | 'stage-revealed'} size={64} />

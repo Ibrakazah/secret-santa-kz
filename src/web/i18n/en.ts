@@ -1180,4 +1180,5 @@ export const en: Record<string, string> = {
   'Вы вошли демо-героем. Демо-аккаунты общие, поэтому в группы настоящих людей они не вступают — иначе кто угодно увидел бы чужие пары. Войдите под своим именем: это одно поле.': 'You signed in as a demo hero. Demo accounts are shared, so they can’t join groups of real people — otherwise anyone could see other people’s pairs. Sign in with your own name: it’s a single field.',
   'По приглашению войдите под своим именем — форма ниже. Демо-герои вступают только в демо-группы.': 'To accept an invite, sign in with your own name — the form is below. Demo heroes can only join demo groups.',
   'ИИ сейчас недоступен: эльф задаст общий вопрос о пожеланиях, вашу тему он не использует': 'AI is unavailable right now: the elf will ask a general question about wishes and won\'t use your topic',
+  'Под такие «не дарить» и бюджет готовых идей не нашлось — загляните в «Что подарить?» на главной.': 'No ready ideas for these “don\'t give” items and budget — have a look at “What to give?” on the home page.',
 };

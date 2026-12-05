@@ -192,3 +192,31 @@ describe('ИИ-идеи: раунд атак №21', () => {
     }
   });
 });
+
+describe('подборка без ИИ по интересам (перенос у второй команды)', () => {
+  it('по вишлисту — идеи из своей категории под бюджет, без вишлиста — универсальные; «не дарить» соблюдается', async () => {
+    const { fallbackIdeas } = await import('../src/server/ai/fallback');
+    const w = (titles: string[]) => ({ items: titles.map((title) => ({ title, comment: null })) as any, interestDetails: {} });
+    const guitar = fallbackIdeas(10000, 'KZT', '', w(['Гитара Yamaha', 'Медиаторы']));
+    expect(guitar).toHaveLength(4);
+    expect(guitar[0].title).not.toBe('Набор хорошего чая или кофе');
+    expect(guitar.every((i) => i.priceMax <= 10000)).toBe(true);
+    const book = fallbackIdeas(10000, 'KZT', '', w(['Книга «Мастер и Маргарита»']));
+    expect(book.slice(0, 2).some((i) => /книг|чтени/i.test(i.title))).toBe(true);
+    expect(book.some((i) => /кофе в зёрнах|кофемолк/i.test(i.title))).toBe(false);
+    const none = fallbackIdeas(10000, 'KZT', '', w([]));
+    expect(none.map((i) => i.title)).toEqual(fallbackIdeas(10000, 'KZT', ''). map((i) => i.title));
+    const banned = fallbackIdeas(10000, 'KZT', 'кофе', w(['Зерновой кофе', 'Кофемолка']));
+    expect(banned.some((i) => /кофе/i.test(i.title))).toBe(false);
+  });
+
+  it('эндпоинт без ключа отдаёт подборку по вишлисту получателя', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    for (const c of clients) await c.post(`/groups/${group.id}/wishlist/items`, { title: 'Коврик для йоги' });
+    await clients[0].post(`/groups/${group.id}/draw`);
+    const r = (await clients[0].post(`/groups/${group.id}/recipient/ideas`)).json;
+    expect(r.source).toBe('fallback');
+    expect(r.ideas[0].title).not.toBe('Набор хорошего чая или кофе');
+  });
+});

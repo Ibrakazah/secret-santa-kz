@@ -167,7 +167,7 @@ async function generateRu(deps: Deps, userId: string, input: IdeasInput, timeout
   if (cached) return { ideas: cached.ideas as GiftIdea[], source: 'cache' };
 
   // запасные идеи — русские шаблоны; гардрейлы сверяют русский текст, перевод (giftIdeas) — уже после них
-  const fallback = (): IdeasResult => ({ ideas: fallbackIdeas(input.budget, input.currency, input.wishlist.dontGift), source: 'fallback' });
+  const fallback = (): IdeasResult => ({ ideas: fallbackIdeas(input.budget, input.currency, input.wishlist.dontGift, input.wishlist), source: 'fallback' });
   if (!ai || !env.AI_MODELS.length) return fallback();
 
   try {
