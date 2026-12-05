@@ -79,10 +79,20 @@ export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
       else if (res.status === 429) code = 'rate_limited';
     }
     // Для validation показываем сообщение сервера (русское, переводим по словарю; без перевода — общий текст), для остальных — наши тексты.
-    const msg = code === 'validation' && err?.message && hasT(err.message) ? t(err.message) : messages()[code];
+    const msg = (code === 'validation' && err?.message && serverText(err.message)) || messages()[code];
     throw new ApiError(code, res.status, msg, err?.details);
   }
   return (lang() === 'ru' ? data : localizeNames(data)) as T;
+}
+
+/** Русский текст ошибки с сервера → на языке интерфейса; без перевода — undefined (покажем общий текст).
+ *  Сообщения с числом («В вишлисте не больше 50 позиций») ищутся в словаре как шаблон с {n}. */
+export function serverText(ru: string): string | undefined {
+  if (hasT(ru)) return t(ru);
+  const nums = ru.match(/\d+/g);
+  if (nums?.length !== 1) return undefined;
+  const key = ru.replace(/\d+/, '{n}');
+  return hasT(key) ? t(key, { n: nums[0] }) : undefined;
 }
 
 // Подписи, которые сервер ставит вместо имени ушедшего участника, — на языке интерфейса (ADR-40).

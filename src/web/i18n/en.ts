@@ -1068,4 +1068,13 @@ export const en: Record<string, string> = {
   "Удалённый пользователь": "Deleted user",
   'Переводим идеи…': 'Translating the ideas…',
   'Бот': 'Bot',
+  "Фото слишком большое: не больше 300 КБ": "The photo is too large: 300 KB at most",
+  "Ссылка на картинку должна начинаться с https://": "The image link must start with https://",
+  "Нельзя одобрить карточку без названия": "A card without a title can't be approved",
+  "Нельзя одобрить карточку без тегов: нужен хотя бы один интерес или «кому» из списка": "A card without tags can't be approved: pick at least one interest or recipient from the list",
+  "Ссылка должна быть https и вести на известный магазин": "The link must be https and point to a known store",
+  "Не удалось получить данные по ссылке — заполните вручную": "Couldn't fetch details from the link — fill them in manually",
+  "Слишком большое тело запроса": "The request is too large",
+  "В вишлисте не больше {n} позиций": "A wishlist holds at most {n} items",
+  "В списке группы может быть не больше {n} человек": "The group list can have at most {n} people",
 };
