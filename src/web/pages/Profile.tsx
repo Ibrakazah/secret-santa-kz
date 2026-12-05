@@ -58,7 +58,7 @@ export function ProfilePage() {
   const wasLinked = me?.telegramLinked;
   useEffect(() => {
     if (!link) return;
-    const t = setInterval(async () => {
+    const poll = setInterval(async () => {
       const m = await api<Me>('/me').catch(() => null);
       if (m?.telegramLinked && !wasLinked) {
         qc.setQueryData(['me'], m);
@@ -66,9 +66,9 @@ export function ProfilePage() {
         toast(t('Telegram подключён'));
       }
     }, 3000);
-    const stop = setTimeout(() => clearInterval(t), 30 * 60_000);
+    const stop = setTimeout(() => clearInterval(poll), 30 * 60_000);
     return () => {
-      clearInterval(t);
+      clearInterval(poll);
       clearTimeout(stop);
     };
   }, [link, wasLinked]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -170,7 +170,7 @@ export function ProfilePage() {
         {inTg ? null : link?.url ? (
           <div className="tg-link stack-sm">
             <a className="btn btn-primary btn-block" href={link.url} target="_blank" rel="noopener noreferrer">
-              {t('Открыть @{bot} и нажать «Start»', { bot: link.bot })}
+              {t('Открыть @{bot} и нажать «Start»', { bot: link.bot ?? '' })}
             </a>
             <p className="muted small">
               {t('Если чат с ботом уже был открыт и ничего не произошло — скопируйте код и отправьте его боту обычным сообщением. Код действует 30 минут.')}

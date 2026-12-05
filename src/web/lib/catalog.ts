@@ -6,6 +6,7 @@ import { CATEGORIES, isBanned } from '../../shared/gifts';
 import { convert } from '../../shared/stores';
 import { api } from './api';
 
+import { locale } from '../i18n';
 const INTERESTS_FOR_MIX = CATEGORIES.map((c) => c.id);
 
 /** Корзины, которые покрывают бюджет группы: все, что целиком укладываются, плюс та, в которую бюджет попал. Точный отсев по цене — на клиенте (fitsBudget). */
@@ -53,7 +54,7 @@ export function useCatalogFeed(opts: { tags: string[]; budget?: number; currency
 /** Название для карточки: без артикулов («… 12345678_abc»), без двойных пробелов, с заглавной буквы. */
 export function cleanTitle(title: string): string {
   const t = title.replace(/\s[\d_]{6,}\S*/g, '').replace(/\s+/g, ' ').trim();
-  return t ? t.charAt(0).toLocaleUpperCase('ru-RU') + t.slice(1) : title;
+  return t ? t.charAt(0).toLocaleUpperCase(locale()) + t.slice(1) : title;
 }
 
 /** Типы товаров: два френч-пресса или две кружки подряд — это «одно и то же» для витрины. Порядок важен: конкретное выше общего. */

@@ -10,6 +10,8 @@ import { useToast } from '../components/Toast';
 import { BotWishlistSheet } from './BotWishlist';
 import { fillBot, loadPool } from './botFill';
 
+import { t } from '../i18n';
+import { plural } from '../lib/format';
 /** «Тестовые участники»: боты организатора для показа функций. Пары не показываются нигде. */
 export function BotsBlock({ detail }: { detail: GroupDetail }) {
   const { group, members } = detail;
@@ -26,7 +28,7 @@ export function BotsBlock({ detail }: { detail: GroupDetail }) {
   const add = useAct(() => api<Member>(`/groups/${group.id}/bots`, { body: name.trim() ? { name: name.trim() } : {} }), {
     invalidate: inv,
     onSuccess: () => setName(''),
-    errors: { conflict: `Ботов уже ${BOTS_MAX} — больше нельзя` },
+    errors: { conflict: t('Ботов уже {BOTS_MAX} — больше нельзя', { BOTS_MAX }) },
   });
   const remove = useAct((id: string) => api(`/groups/${group.id}/bots/${id}`, { method: 'DELETE' }), {
     invalidate: inv,
@@ -43,9 +45,9 @@ export function BotsBlock({ detail }: { detail: GroupDetail }) {
       for (let i = 0; i < toAdd; i++) ids.push((await api<Member>(`/groups/${group.id}/bots`, { body: {} })).userId);
       // вишлисты заполняем только что добавленным ботам, остальных не трогаем
       for (const id of ids) await fillBot(group.id, id, group.budget, pool);
-      toast(toAdd ? `Добавили ботов: ${toAdd}, у каждого уже есть желания` : 'Свободных мест для ботов нет');
+      toast(toAdd ? t('Добавили ботов: {toAdd}, у каждого уже есть желания', { toAdd }) : t('Свободных мест для ботов нет'));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Не получилось добавить ботов', 'error');
+      toast(e instanceof Error ? e.message : t('Не получилось добавить ботов'), 'error');
     } finally {
       setDemoBusy(false);
     }
@@ -56,10 +58,10 @@ export function BotsBlock({ detail }: { detail: GroupDetail }) {
   return (
     <section className="card bots-block" aria-labelledby="bots-h">
       <div className="card-head">
-        <h2 id="bots-h">Тестовые участники</h2>
-        <span className="chip" aria-label={`Ботов ${bots.length} из ${BOTS_MAX}`}>{bots.length} из {BOTS_MAX}</span>
+        <h2 id="bots-h">{t('Тестовые участники')}</h2>
+        <span className="chip" aria-label={t('Ботов {n} из {max}', { n: bots.length, max: BOTS_MAX })}>{t('{n} из {max}', { n: bots.length, max: BOTS_MAX })}</span>
       </div>
-      <p className="muted small">Боты нужны, чтобы показать все функции. Организатор видит только их вишлисты — пары не раскрываются.</p>
+      <p className="muted small">{t('Боты нужны, чтобы показать все функции. Организатор видит только их вишлисты — пары не раскрываются.')}</p>
       {bots.length > 0 && (
         <ul className="people bots-list">
           {bots.map((b) => (
@@ -67,13 +69,13 @@ export function BotsBlock({ detail }: { detail: GroupDetail }) {
               <Avatar id={b.avatar} size={40} />
               <div className="people-name">
                 <strong>{b.name}</strong>
-                <small>бот</small>
+                <small>{t('бот')}</small>
               </div>
               <button className="btn btn-ghost-paper btn-xs" onClick={() => setEditing(b)}>
-                Вишлист бота
+                {t('Вишлист бота')}
               </button>
-              <button className="btn btn-link remove-member" aria-label={`Убрать бота ${b.name}`} onClick={() => setRemoving(b)}>
-                Убрать
+              <button className="btn btn-link remove-member" aria-label={t('Убрать бота {name}', { name: b.name })} onClick={() => setRemoving(b)}>
+                {t('Убрать')}
               </button>
             </li>
           ))}
@@ -88,29 +90,29 @@ export function BotsBlock({ detail }: { detail: GroupDetail }) {
               add.mutate();
             }}
           >
-            <input className="input" value={name} maxLength={40} aria-label="Имя бота (необязательно)" placeholder="Имя бота — или оставьте пустым" onChange={(e) => setName(e.target.value)} />
+            <input className="input" value={name} maxLength={40} aria-label={t('Имя бота (необязательно)')} placeholder={t('Имя бота — или оставьте пустым')} onChange={(e) => setName(e.target.value)} />
             <button type="submit" className="btn btn-primary btn-sm" disabled={add.isPending || demoBusy}>
-              <Icon name="plus" size={18} /> Добавить бота
+              <Icon name="plus" size={18} /> {t('Добавить бота')}
             </button>
           </form>
           <button className="btn btn-gold btn-block" disabled={demoBusy || add.isPending} onClick={demo}>
-            <Icon name="sparkle" size={18} /> {demoBusy ? 'Добавляем и заполняем…' : (Math.min(5, left) === 1 ? 'Добавить 1 бота и заполнить ему вишлист' : `Добавить ${Math.min(5, left)} ${Math.min(5, left) < 5 ? 'бота' : 'ботов'} и заполнить им вишлисты`)}
+            <Icon name="sparkle" size={18} /> {demoBusy ? t('Добавляем и заполняем…') : (Math.min(5, left) === 1 ? t('Добавить 1 бота и заполнить ему вишлист') : t('Добавить {n} {unit} и заполнить им вишлисты', { n: Math.min(5, left), unit: plural(Math.min(5, left), 'бот', 'бота', 'ботов') }))}
           </button>
         </>
       ) : (
-        <p className="notice notice-info">Достигнут максимум — {BOTS_MAX} ботов.</p>
+        <p className="notice notice-info">{t('Достигнут максимум — {max} ботов.', { max: BOTS_MAX })}</p>
       )}
       <BotWishlistSheet groupId={group.id} bot={editing} budget={group.budget} onClose={() => setEditing(null)} />
       <ConfirmSheet
         open={!!removing}
         onClose={() => setRemoving(null)}
-        title="Убрать бота?"
-        confirmLabel="Убрать"
+        title={t('Убрать бота?')}
+        confirmLabel={t('Убрать')}
         danger
         busy={remove.isPending}
         onConfirm={() => removing && remove.mutate(removing.userId)}
       >
-        <p>{removing?.name} исчезнет из группы вместе с вишлистом.</p>
+        <p>{t('{name} исчезнет из группы вместе с вишлистом.', { name: removing?.name ?? '' })}</p>
       </ConfirmSheet>
     </section>
   );

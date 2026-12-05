@@ -3,6 +3,7 @@ import type { CatalogItem } from '../../shared/api';
 import { money } from '../lib/format';
 import { GiftPlaceholder } from './GiftIcon';
 
+import { locale } from '../i18n';
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
 /**
@@ -71,7 +72,7 @@ export function GiftPrice({ price, currency }: { price: number | null; currency?
 
 /** Диапазон цены для идеи без конкретного товара: «5 000–12 000 ₸». */
 export function GiftPriceRange({ min, max }: { min: number; max: number }) {
-  const nf = new Intl.NumberFormat('ru-RU');
+  const nf = new Intl.NumberFormat(locale());
   return <span className="gprice">{min >= max ? `${nf.format(max)} ₸` : `${nf.format(min)}–${nf.format(max)} ₸`}</span>;
 }
 

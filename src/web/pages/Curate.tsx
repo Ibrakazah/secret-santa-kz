@@ -17,6 +17,7 @@ import { StoreBadge, Thumb, host } from '../components/WishlistView';
 import { Illu } from '../components/Illustrations';
 import { onTablistKeyDown } from '../lib/tabs';
 
+import { locale } from '../i18n';
 const GROUPS: { title: string; tags: TagInfo[] }[] = [
   { title: 'Интерес', tags: INTEREST_TAGS },
   { title: 'Кому', tags: RECIPIENT_TAGS },
@@ -408,7 +409,7 @@ function ArchiveList({ view, onChanged }: { view: 'approved' | 'rejected'; onCha
               <strong>{it.title || '(без названия)'}</strong>
               <div className="cur-meta">
                 <a className="chip" href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.store || host(it.url)} ↗</a>
-                {it.price != null && <span className="chip chip-gold">{it.price.toLocaleString('ru-RU')} {it.currency ?? ''}</span>}
+                {it.price != null && <span className="chip chip-gold">{it.price.toLocaleString(locale())} {it.currency ?? ''}</span>}
                 {it.tags.map((t) => <span key={t} className="cur-chip on static">{tagTitle(t)}</span>)}
               </div>
             </div>

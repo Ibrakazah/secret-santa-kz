@@ -8,17 +8,22 @@ import { copyText } from '../lib/format';
 import { useToast } from '../components/Toast';
 import { Icon } from '../components/Icon';
 
+import { t } from '../i18n';
 // Корпоративный режим (ADR-36): организатор вставляет список сотрудников — у каждого своя ссылка,
 // и видно, кто уже вступил. Писем приложение не рассылает: ссылки уходят через рабочую почту или мессенджер.
 
 const linkOf = (code: string) => `${location.origin}/j/${code}`;
 const SHOW = 15;
 
+function joinedText(name?: string | null) {
+  return name ? t('вступил(а) как {joinedName}', { joinedName: name }) : t('вступил(а)');
+}
+
 function csv(items: PersonalInvite[]) {
   const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
-  const rows = items.map((i) => [i.name, i.contact ?? '', linkOf(i.code), i.joined ? `вступил(а)${i.joinedName ? ` как ${i.joinedName}` : ''}` : 'ждём'].map(q).join(';'));
+  const rows = items.map((i) => [i.name, i.contact ?? '', linkOf(i.code), i.joined ? joinedText(i.joinedName) : t('ждём')].map(q).join(';'));
   // BOM — чтобы Excel открыл кириллицу без «кракозябр»
-  return '﻿' + ['Имя;Контакт;Ссылка;Статус', ...rows].join('\r\n');
+  return '﻿' + [t('Имя;Контакт;Ссылка;Статус'), ...rows].join('\r\n');
 }
 
 export function InviteList({ groupId, groupName, open }: { groupId: string; groupName: string; open: boolean }) {
@@ -35,7 +40,7 @@ export function InviteList({ groupId, groupName, open }: { groupId: string; grou
       qc.setQueryData(['invites', groupId], r);
       setText('');
       setAdding(false);
-      toast(r.skipped ? `Список обновлён, пропущено строк: ${r.skipped} (заголовок, пустые или повторы)` : 'Список обновлён — у каждого своя ссылка');
+      toast(r.skipped ? t('Список обновлён, пропущено строк: {skipped} (заголовок, пустые или повторы)', { skipped: r.skipped }) : t('Список обновлён — у каждого своя ссылка'));
     },
   });
   const del = useAct((id: string) => api<InviteListDTO>(`/groups/${groupId}/invites/${id}`, { method: 'DELETE' }), {
@@ -54,13 +59,13 @@ export function InviteList({ groupId, groupName, open }: { groupId: string; grou
   if (!open && !items.length) return null; // после жеребьёвки список нужен только как отчёт
 
   const copyOne = async (i: PersonalInvite) => {
-    const ok = await copyText(`${i.name}, вас приглашают в «Тайного Санту» группы «${groupName}»: ${linkOf(i.code)}`);
-    toast(ok ? `Ссылка для «${i.name}» скопирована` : 'Не получилось скопировать', ok ? undefined : 'error');
+    const ok = await copyText(t('{name}, вас приглашают в «Тайного Санту» группы «{groupName}»: {link}', { name: i.name, groupName, link: linkOf(i.code) }));
+    toast(ok ? t('Ссылка для «{name}» скопирована', { name: i.name }) : t('Не получилось скопировать'), ok ? undefined : 'error');
   };
   const copyAll = async () => {
     const wait = items.filter((i) => !i.joined);
     const ok = await copyText(wait.map((i) => `${i.name}${i.contact ? ` (${i.contact})` : ''}: ${linkOf(i.code)}`).join('\n'));
-    toast(ok ? `Скопированы ссылки тех, кто ещё не вступил: ${wait.length}` : 'Не получилось скопировать', ok ? undefined : 'error');
+    toast(ok ? t('Скопированы ссылки тех, кто ещё не вступил: {length}', { length: wait.length }) : t('Не получилось скопировать'), ok ? undefined : 'error');
   };
   const download = () => {
     const url = URL.createObjectURL(new Blob([csv(items)], { type: 'text/csv;charset=utf-8' }));
@@ -80,24 +85,24 @@ export function InviteList({ groupId, groupName, open }: { groupId: string; grou
       }}
     >
       <label className="field">
-        <span>Список: по человеку в строке</span>
-        <small className="muted">«Имя; почта или телефон» — можно вставить столбцы прямо из Excel или Google Таблиц. Контакт необязателен.</small>
+        <span>{t('Список: по человеку в строке')}</span>
+        <small className="muted">{t('«Имя; почта или телефон» — можно вставить столбцы прямо из Excel или Google Таблиц. Контакт необязателен.')}</small>
         <textarea
           className="input mono"
           rows={6}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={'Айгерим Сапарова; aigerim@company.kz\nБекзат Нурланов; +7 701 000 00 00\nДана Ким'}
-          aria-label="Список участников"
+          placeholder={t('Айгерим Сапарова; aigerim@company.kz\nБекзат Нурланов; +7 701 000 00 00\nДана Ким')}
+          aria-label={t('Список участников')}
         />
       </label>
       <div className="row-gap">
         <button className="btn btn-primary" disabled={!text.trim() || imp.isPending}>
-          {imp.isPending ? 'Создаём ссылки…' : 'Создать ссылки'}
+          {imp.isPending ? t('Создаём ссылки…') : t('Создать ссылки')}
         </button>
         {items.length > 0 && (
           <button type="button" className="btn btn-ghost-paper" onClick={() => setAdding(false)}>
-            Отмена
+            {t('Отмена')}
           </button>
         )}
       </div>
@@ -107,37 +112,37 @@ export function InviteList({ groupId, groupName, open }: { groupId: string; grou
   return (
     <section className="card stack-sm invite-list" aria-labelledby="invite-list-title">
       <div className="card-head">
-        <h2 id="invite-list-title">Список участников</h2>
-        {items.length > 0 && <span className="chip">{q.data!.joined} из {items.length} вступили</span>}
+        <h2 id="invite-list-title">{t('Список участников')}</h2>
+        {items.length > 0 && <span className="chip">{t('{joined} из {total} вступили', { joined: q.data!.joined, total: items.length })}</span>}
       </div>
       {!items.length ? (
         <>
-          <p className="muted">Для офиса и больших групп (до {INVITES_MAX} человек): вставьте список — у каждого будет своя ссылка, а здесь видно, кто уже вступил и кого дозвать.</p>
+          <p className="muted">{t('Для офиса и больших групп (до {max} человек): вставьте список — у каждого будет своя ссылка, а здесь видно, кто уже вступил и кого дозвать.', { max: INVITES_MAX })}</p>
           {form}
         </>
       ) : (
         <>
-          <div className="invite-list-bar" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={q.data!.joined} aria-label="Вступили из списка">
+          <div className="invite-list-bar" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={q.data!.joined} aria-label={t('Вступили из списка')}>
             <i style={{ width: `${(q.data!.joined / items.length) * 100}%` }} />
           </div>
           <div className="row-gap wrap">
             {open && items.some((i) => !i.joined) && (
               <button className="btn btn-gold btn-sm" onClick={copyAll}>
-                <Icon name="copy" size={16} /> Ссылки тех, кто не вступил
+                <Icon name="copy" size={16} /> {t('Ссылки тех, кто не вступил')}
               </button>
             )}
             <button className="btn btn-ghost-paper btn-sm" onClick={download}>
-              Скачать таблицу (CSV)
+              {t('Скачать таблицу (CSV)')}
             </button>
             {open && !adding && (
               <button className="btn btn-ghost-paper btn-sm" onClick={() => setAdding(true)}>
-                <Icon name="plus" size={16} /> Добавить людей
+                <Icon name="plus" size={16} /> {t('Добавить людей')}
               </button>
             )}
           </div>
           {adding && form}
           {items.length > 8 && (
-            <input className="input" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Найти по имени или контакту" aria-label="Поиск по списку" />
+            <input className="input" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('Найти по имени или контакту')} aria-label={t('Поиск по списку')} />
           )}
           <ul className="invite-rows">
             {(all || filter ? shown : shown.slice(0, SHOW)).map((i) => (
@@ -145,20 +150,20 @@ export function InviteList({ groupId, groupName, open }: { groupId: string; grou
                 <div className="invite-who">
                   <strong>{i.name}</strong>
                   <small className="muted">
-                    {i.joined ? `вступил(а)${i.joinedName && i.joinedName !== i.name ? ` как ${i.joinedName}` : ''}` : i.contact ?? 'ждём'}
+                    {i.joined ? joinedText(i.joinedName && i.joinedName !== i.name ? i.joinedName : null) : i.contact ?? t('ждём')}
                   </small>
                 </div>
                 {i.joined ? (
-                  <span className="chip chip-ok" aria-label="Вступил(а)">
+                  <span className="chip chip-ok" aria-label={t('Вступил(а)')}>
                     <Icon name="check" size={14} />
                   </span>
                 ) : (
                   open && (
                     <>
-                      <button className="icon-btn dark" onClick={() => copyOne(i)} aria-label={`Скопировать ссылку для ${i.name}`}>
+                      <button className="icon-btn dark" onClick={() => copyOne(i)} aria-label={t('Скопировать ссылку для {name}', { name: i.name })}>
                         <Icon name="copy" size={18} />
                       </button>
-                      <button className="icon-btn dark" onClick={() => del.mutate(i.id)} disabled={del.isPending} aria-label={`Убрать ${i.name} из списка`}>
+                      <button className="icon-btn dark" onClick={() => del.mutate(i.id)} disabled={del.isPending} aria-label={t('Убрать {name} из списка', { name: i.name })}>
                         <Icon name="x" size={18} />
                       </button>
                     </>
@@ -169,10 +174,10 @@ export function InviteList({ groupId, groupName, open }: { groupId: string; grou
           </ul>
           {!filter && !all && shown.length > SHOW && (
             <button className="btn btn-ghost-paper btn-sm" onClick={() => setAll(true)}>
-              Показать всех · {shown.length}
+              {t('Показать всех · {n}', { n: shown.length })}
             </button>
           )}
-          {filter && !shown.length && <p className="muted">Никого не нашли.</p>}
+          {filter && !shown.length && <p className="muted">{t('Никого не нашли.')}</p>}
         </>
       )}
     </section>

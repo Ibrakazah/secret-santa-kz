@@ -18,11 +18,12 @@ import { Confetti } from '../components/Confetti';
 import { useToast } from '../components/Toast';
 import { plural } from '../lib/format';
 
+import { locale, t } from '../i18n';
 const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
 
 const SOURCE_NOTE: Record<string, string> = {
-  api: 'Нашли в каталоге магазина',
-  page: 'Нашли карточку товара',
+  api: t('Нашли в каталоге магазина'),
+  page: t('Нашли карточку товара'),
 };
 
 /** Что парсер достал по ссылке: фото, название, цена, магазин и откуда данные. */
@@ -51,21 +52,20 @@ function ProductPreview(p: {
             </small>
           )}
         </div>
-        <strong>{p.title || f?.title || 'Без названия'}</strong>
+        <strong>{p.title || f?.title || t('Без названия')}</strong>
         {p.price != null && p.price > 0 && <PriceChip price={p.price} currency={p.currency ?? p.groupCurrency} groupCurrency={p.groupCurrency} />}
-        {f?.priceNote && <small className="muted">Цена {f.priceNote} — проверьте на сайте.</small>}
+        {f?.priceNote && <small className="muted">{t('Цена {note} — проверьте на сайте.', { note: f.priceNote })}</small>}
         {geo &&
           (store?.id === 'kaspi' ? (
             <small className="muted">
-              Kaspi не отдаёт карточку серверам за пределами Казахстана, поэтому название взяли из ссылки. Чтобы подтянуть точное название и цену — нажмите
-              «Поделиться» в приложении Kaspi и вставьте сюда текст целиком.
+              {t('Kaspi не отдаёт карточку серверам за пределами Казахстана, поэтому название взяли из ссылки. Чтобы подтянуть точное название и цену — нажмите «Поделиться» в приложении Kaspi и вставьте сюда текст целиком.')}
             </small>
           ) : (
-            <small className="muted">{store ? `${store.name} не отдал карточку товара` : 'Магазин не отдал карточку товара'} — название взяли из ссылки, проверьте его.</small>
+            <small className="muted">{store ? t('{name} не отдал карточку товара — название взяли из ссылки, проверьте его.', { name: store.name }) : t('Магазин не отдал карточку товара — название взяли из ссылки, проверьте его.')}</small>
           ))}
         {p.imageUrl && (
           <button type="button" className="btn btn-link-danger btn-xs" onClick={p.onDropImage}>
-            Убрать фото
+            {t('Убрать фото')}
           </button>
         )}
       </div>
@@ -181,10 +181,10 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     <Sheet
       open={!!item}
       onClose={onClose}
-      title={editing ? 'Изменить желание' : 'Новое желание'}
+      title={editing ? t('Изменить желание') : t('Новое желание')}
       footer={
         <button type="submit" form="wish-form" className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending || fetching}>
-          {save.isPending ? 'Сохраняем…' : fetching ? 'Ищем товар…' : 'Сохранить'}
+          {save.isPending ? t('Сохраняем…') : fetching ? t('Ищем товар…') : t('Сохранить')}
         </button>
       }
     >
@@ -197,8 +197,8 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
         }}
       >
         <label className="field">
-          <span>Ссылка на товар (необязательно)</span>
-          <small className="muted">Вставьте ссылку — сами найдём фото, название и цену. Подходит и весь текст из кнопки «Поделиться».</small>
+          <span>{t('Ссылка на товар (необязательно)')}</span>
+          <small className="muted">{t('Вставьте ссылку — сами найдём фото, название и цену. Подходит и весь текст из кнопки «Поделиться».')}</small>
           <input
             className="input"
             type="url"
@@ -233,18 +233,18 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
           />
         </label>
         {!url.trim() && !imageUrl && (
-          <div className="store-strip mono" aria-label="Магазины, которые понимаем">
+          <div className="store-strip mono" aria-label={t('Магазины, которые понимаем')}>
             {FEATURED_STORES.map((id) => (
               <StoreBadge key={id} store={storeById(id)} />
             ))}
-            <span className="muted small">и любые магазины с карточкой товара</span>
+            <span className="muted small">{t('и любые магазины с карточкой товара')}</span>
           </div>
         )}
         {fetching && (
           <div className="product-preview loading" aria-live="polite">
             <div className="thumb thumb-empty shimmer" aria-hidden="true" />
             <div className="item-body">
-              <small className="muted">Ищем товар{storeOf(url) ? ` в ${storeOf(url)!.name}` : ''}…</small>
+              <small className="muted">{storeOf(url) ? t('Ищем товар в {name}…', { name: storeOf(url)!.name }) : t('Ищем товар…')}</small>
               <span className="shimmer-line" />
               <span className="shimmer-line short" />
             </div>
@@ -267,16 +267,16 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
         )}
         {hasPreview && title.trim() && !titleOpen ? (
           <button type="button" className="btn-link wish-title-edit" onClick={() => setTitleOpen(true)}>
-            <Icon name="edit" size={16} /> Изменить название
+            <Icon name="edit" size={16} /> {t('Изменить название')}
           </button>
         ) : (
           <label className="field">
-            <span>Название</span>
+            <span>{t('Название')}</span>
             <input
               className="input"
               value={title}
               maxLength={120}
-              placeholder="Например, тёплый плед"
+              placeholder={t('Например, тёплый плед')}
               onChange={(e) => {
                 titleTouched.current = true;
                 setTitle(e.target.value);
@@ -285,24 +285,24 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
           </label>
         )}
         <label className="field">
-          <span>Цена, примерно{currency && currency !== groupCurrency ? `, ${currency}` : ''}</span>
+          <span>{t('Цена, примерно')}{currency && currency !== groupCurrency ? `, ${currency}` : ''}</span>
           <input className="input" inputMode="numeric" value={price} onChange={(e) => {
               priceTouched.current = true;
               setPrice(e.target.value.replace(/[^\d]/g, ''));
             }}
-            placeholder="Необязательно"
+            placeholder={t('Необязательно')}
           />
           {(() => {
             const n = Number(price);
             const inGroup = n > 0 ? (currency && currency !== groupCurrency ? convert(n, currency, groupCurrency) : n) : null;
             return inGroup != null && budget > 0 && inGroup > budget ? (
-              <small className="muted">Дороже бюджета группы ({budget.toLocaleString('ru-RU')} ₸). Можно оставить — Санта поймёт, что это мечта, но лучше добавить и вариант попроще.</small>
+              <small className="muted">{t('Дороже бюджета группы ({budget} ₸). Можно оставить — Санта поймёт, что это мечта, но лучше добавить и вариант попроще.', { budget: budget.toLocaleString(locale()) })}</small>
             ) : null;
           })()}
         </label>
         <label className="field">
-          <span>Комментарий</span>
-          <textarea className="input" rows={3} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Цвет, размер, модель…" />
+          <span>{t('Комментарий')}</span>
+          <textarea className="input" rows={3} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('Цвет, размер, модель…')} />
         </label>
       </form>
     </Sheet>
@@ -362,22 +362,22 @@ function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
   return (
     <section className="card stack-sm">
       <div className="card-head">
-        <h2>О чём важно знать</h2>
+        <h2>{t('О чём важно знать')}</h2>
         <span className="save-state" aria-live="polite">
-          {state === 'saving' ? 'Сохраняем…' : state === 'saved' ? '✓ Сохранено' : state === 'error' ? (
+          {state === 'saving' ? t('Сохраняем…') : state === 'saved' ? t('✓ Сохранено') : state === 'error' ? (
             <button type="button" className="save-retry" onClick={() => void flush()}>
-              Не сохранено. Повторить
+              {t('Не сохранено. Повторить')}
             </button>
           ) : ''}
         </span>
       </div>
       <label className="field">
-        <span>Что точно не дарить</span>
-        <textarea className="input" rows={3} maxLength={1000} value={dontGift} onChange={(e) => setDontGift(e.target.value)} placeholder="Парфюм, свечи, кружки…" />
+        <span>{t('Что точно не дарить')}</span>
+        <textarea className="input" rows={3} maxLength={1000} value={dontGift} onChange={(e) => setDontGift(e.target.value)} placeholder={t('Парфюм, свечи, кружки…')} />
       </label>
       <label className="field">
-        <span>Размеры</span>
-        <textarea className="input" rows={2} maxLength={300} value={sizes} onChange={(e) => setSizes(e.target.value)} placeholder="Одежда M, обувь 39, перчатки S…" />
+        <span>{t('Размеры')}</span>
+        <textarea className="input" rows={2} maxLength={300} value={sizes} onChange={(e) => setSizes(e.target.value)} placeholder={t('Одежда M, обувь 39, перчатки S…')} />
       </label>
     </section>
   );
@@ -406,15 +406,15 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
             <Illu name="santa-silhouette" size={empty ? 66 : 54} />
           </div>
           <div className="quiz-cta-text">
-            <strong>{empty ? 'Не знаете, что попросить?' : 'Добавить ещё идей?'}</strong>
-            <small>Пять вопросов — и готовый вишлист под бюджет группы.</small>
+            <strong>{empty ? t('Не знаете, что попросить?') : t('Добавить ещё идей?')}</strong>
+            <small>{t('Пять вопросов — и готовый вишлист под бюджет группы.')}</small>
           </div>
           <div className="quiz-cta-btns">
             <button className="btn btn-gold btn-sm" onClick={() => setQuiz(true)}>
-              <Icon name="sparkle" size={18} /> Пройти опросник
+              <Icon name="sparkle" size={18} /> {t('Пройти опросник')}
             </button>
             <Link className="btn-link on-dark-link" to={`/ideas?g=${groupId}&budget=${budget}&cur=${currency}`}>
-              Смотреть подборки
+              {t('Смотреть подборки')}
             </Link>
           </div>
         </section>
@@ -425,22 +425,22 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
       {empty && cta}
       <section className="card">
         <div className="card-head">
-          <h2>Мой вишлист</h2>
+          <h2>{t('Мой вишлист')}</h2>
           <button className="btn btn-primary btn-sm" onClick={() => setEditor('new')}>
-            <Icon name="plus" size={18} /> Добавить
+            <Icon name="plus" size={18} /> {t('Добавить')}
           </button>
         </div>
         {q.data.items.length === 0 ? (
           <Empty
             art={<IlluWishlist />}
-            title="Расскажите, что бы вам хотелось"
+            title={t('Расскажите, что бы вам хотелось')}
             action={
               <button className="btn btn-primary btn-sm" onClick={() => setEditor('new')}>
-                <Icon name="plus" size={18} /> Добавить желание
+                <Icon name="plus" size={18} /> {t('Добавить желание')}
               </button>
             }
           >
-            Пройдите опросник выше или добавьте пару идей сами — можно просто вставить ссылку на товар.
+            {t('Пройдите опросник выше или добавьте пару идей сами — можно просто вставить ссылку на товар.')}
           </Empty>
         ) : (
           <ul className="items">
@@ -449,10 +449,10 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
                 <Thumb url={it.imageUrl} title={it.title} />
                 <ItemBody item={it} groupCurrency={currency} />
                 <div className="item-actions">
-                  <button className="icon-btn dark" aria-label={`Изменить «${it.title}»`} onClick={() => setEditor(it)}>
+                  <button className="icon-btn dark" aria-label={t('Изменить «{title}»', { title: it.title })} onClick={() => setEditor(it)}>
                     <Icon name="edit" size={18} />
                   </button>
-                  <button className="icon-btn dark" aria-label={`Удалить «${it.title}»`} onClick={() => setDel(it)}>
+                  <button className="icon-btn dark" aria-label={t('Удалить «{title}»', { title: it.title })} onClick={() => setDel(it)}>
                     <Icon name="trash" size={18} />
                   </button>
                 </div>
@@ -473,20 +473,20 @@ export function WishlistTab({ groupId, budget, currency }: { groupId: string; bu
         onDone={(n) => {
           setMetaKey((k) => k + 1);
           setBurst((b) => b + 1);
-          toast(n > 0 ? `${n} ${plural(n, 'желание', 'желания', 'желаний')} положили в конверт` : 'Ответы сохранены', 'ok');
+          toast(n > 0 ? t('{n} {unit} положили в конверт', { n, unit: plural(n, 'желание', 'желания', 'желаний') }) : t('Ответы сохранены'), 'ok');
         }}
       />
       <ItemEditor groupId={groupId} item={editor} onClose={() => setEditor(null)} groupCurrency={currency} budget={budget} />
       <ConfirmSheet
         open={!!del}
         onClose={() => setDel(null)}
-        title="Удалить желание?"
-        confirmLabel="Удалить"
+        title={t('Удалить желание?')}
+        confirmLabel={t('Удалить')}
         danger
         busy={remove.isPending}
         onConfirm={() => del && remove.mutate(del.id)}
       >
-        <p>«{del?.title}» исчезнет из вашего вишлиста.</p>
+        <p>{t('«{title}» исчезнет из вашего вишлиста.', { title: del?.title ?? '' })}</p>
       </ConfirmSheet>
     </div>
   );

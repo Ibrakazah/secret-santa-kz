@@ -11,9 +11,9 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { RevealTimeField, defaultRevealState, revealIso } from '../components/RevealTimeField';
 
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 const BUDGETS = [5000, 10000, 15000, 20000];
-const nf = new Intl.NumberFormat('ru-RU');
+const nf = new Intl.NumberFormat(locale());
 const nbsp = (n: number) => `${nf.format(n).replace(/\s/g, '\u00a0')}\u00a0₸`;
 type BudgetMode = 'preset' | 'custom' | 'none';
 

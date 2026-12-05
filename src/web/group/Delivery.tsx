@@ -6,6 +6,7 @@ import { useAct } from '../lib/hooks';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 
+import { locale, t } from '../i18n';
 // Анонимная доставка (ADR-38). Получатель указывает пункт выдачи или постамат — не домашний адрес.
 // Его видит только Санта получателя; Санта оставляет место и код получения, получатель видит посылку без имени отправителя.
 
@@ -13,7 +14,7 @@ const key = (groupId: string) => ['delivery', groupId];
 const useDelivery = (groupId: string, status: GroupStatus) =>
   useQuery({ queryKey: [...key(groupId), status], queryFn: () => api<DeliveryState>(`/groups/${groupId}/delivery`), refetchInterval: 60_000 });
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+const when = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 
 /** «Кому я дарю»: пункт выдачи получателя и форма «отправил посылку». */
 export function GiveDelivery({ groupId, status }: { groupId: string; status: GroupStatus }) {
@@ -30,7 +31,7 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
       qc.setQueriesData({ queryKey: key(groupId) }, r);
       qc.invalidateQueries({ queryKey: ['group', groupId] });
       setEditing(false);
-      toast('Получатель узнает, где забрать подарок, — но не от кого он');
+      toast(t('Получатель узнает, где забрать подарок, — но не от кого он'));
     },
   });
   const cancel = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/parcel`, { method: 'DELETE' }), {
@@ -47,10 +48,10 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
   };
   return (
     <section className="card stack-sm delivery" aria-labelledby="delivery-give-title">
-      <h2 id="delivery-give-title">Отправить посылкой</h2>
+      <h2 id="delivery-give-title">{t('Отправить посылкой')}</h2>
       {d.recipient && (
         <div className="delivery-point">
-          <small className="muted">Получатель просит доставку сюда — это пункт выдачи, не домашний адрес:</small>
+          <small className="muted">{t('Получатель просит доставку сюда — это пункт выдачи, не домашний адрес:')}</small>
           <p className="delivery-place">
             <strong>{d.recipient.city}</strong>, {d.recipient.point}
           </p>
@@ -60,18 +61,18 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
       {d.sent && !editing && (
         <div className="delivery-parcel">
           <p className="small">
-            <Icon name="check" size={14} /> Вы отправили {when(d.sent.sentAt)}: {d.sent.place}
-            {d.sent.code ? <> · код <strong>{d.sent.code}</strong></> : null}
+            <Icon name="check" size={14} /> {t('Вы отправили {when}: {place}', { when: when(d.sent.sentAt), place: d.sent.place })}
+            {d.sent.code ? <> · {t('код')} <strong>{d.sent.code}</strong></> : null}
           </p>
           {d.sent.receivedAt ? (
-            <span className="chip chip-ok">Получатель забрал посылку {when(d.sent.receivedAt)}</span>
+            <span className="chip chip-ok">{t('Получатель забрал посылку {when}', { when: when(d.sent.receivedAt) })}</span>
           ) : open ? (
             <div className="row-gap wrap">
               <button className="btn btn-ghost-paper btn-sm" onClick={start}>
-                <Icon name="edit" size={16} /> Изменить
+                <Icon name="edit" size={16} /> {t('Изменить')}
               </button>
               <button className="btn btn-link-danger btn-sm" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-                Отменить отправку
+                {t('Отменить отправку')}
               </button>
             </div>
           ) : null}
@@ -80,11 +81,10 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
       {!d.sent && !editing && open && (
         <>
           <p className="muted small">
-            Закажите подарок в этот пункт выдачи на своё имя и номер, а сюда впишите код получения. Получатель увидит место и код от «Тайного Санты» —
-            ваше имя он не узнает.
+            {t('Закажите подарок в этот пункт выдачи на своё имя и номер, а сюда впишите код получения. Получатель увидит место и код от «Тайного Санты» — ваше имя он не узнает.')}
           </p>
           <button className="btn btn-gold btn-block" onClick={start}>
-            <Icon name="gift" size={18} /> Я отправил(а) подарок
+            <Icon name="gift" size={18} /> {t('Я отправил(а) подарок')}
           </button>
         </>
       )}
@@ -97,24 +97,24 @@ export function GiveDelivery({ groupId, status }: { groupId: string; status: Gro
           }}
         >
           <label className="field">
-            <span>Где забрать</span>
-            <input className="input" value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} placeholder="Постамат, пункт выдачи…" />
+            <span>{t('Где забрать')}</span>
+            <input className="input" value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} placeholder={t('Постамат, пункт выдачи…')} />
           </label>
           <label className="field">
-            <span>Код получения (если есть)</span>
-            <input className="input" value={code} maxLength={64} autoComplete="off" onChange={(e) => setCode(e.target.value)} placeholder="Например, 482913" />
+            <span>{t('Код получения (если есть)')}</span>
+            <input className="input" value={code} maxLength={64} autoComplete="off" onChange={(e) => setCode(e.target.value)} placeholder={t('Например, 482913')} />
           </label>
           <label className="field">
-            <span>Записка (необязательно)</span>
-            <input className="input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Не подписывайтесь — имена скрываются" />
+            <span>{t('Записка (необязательно)')}</span>
+            <input className="input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={t('Не подписывайтесь — имена скрываются')} />
           </label>
-          <p className="muted small">В SMS от магазина может стоять имя заказчика — пересылайте только код.</p>
+          <p className="muted small">{t('В SMS от магазина может стоять имя заказчика — пересылайте только код.')}</p>
           <div className="row-gap">
             <button className="btn btn-primary" disabled={place.trim().length < 3 || send.isPending}>
-              {d.sent ? 'Сохранить' : 'Сообщить получателю'}
+              {d.sent ? t('Сохранить') : t('Сообщить получателю')}
             </button>
             <button type="button" className="btn btn-ghost-paper" onClick={() => setEditing(false)}>
-              Отмена
+              {t('Отмена')}
             </button>
           </div>
         </form>
@@ -136,20 +136,20 @@ export function SantaDelivery({ groupId, status }: { groupId: string; status: Gr
     onSuccess: (r) => {
       qc.setQueriesData({ queryKey: key(groupId) }, r);
       setEditing(false);
-      toast('Пункт выдачи увидит только ваш Санта');
+      toast(t('Пункт выдачи увидит только ваш Санта'));
     },
   });
   const drop = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/me`, { method: 'DELETE' }), {
     onSuccess: (r) => {
       qc.setQueriesData({ queryKey: key(groupId) }, r);
-      toast('Пункт выдачи удалён');
+      toast(t('Пункт выдачи удалён'));
     },
   });
   const got = useAct(() => api<DeliveryState>(`/groups/${groupId}/delivery/received`, { body: {} }), {
     onSuccess: (r) => {
       qc.setQueriesData({ queryKey: key(groupId) }, r);
       qc.invalidateQueries({ queryKey: ['group', groupId] });
-      toast('Санта узнает, что подарок у вас 🎉');
+      toast(t('Санта узнает, что подарок у вас 🎉'));
     },
   });
   const d = q.data;
@@ -164,24 +164,24 @@ export function SantaDelivery({ groupId, status }: { groupId: string; status: Gr
   };
   return (
     <section className="card stack-sm delivery" aria-labelledby="delivery-santa-title">
-      <h2 id="delivery-santa-title">Доставка</h2>
+      <h2 id="delivery-santa-title">{t('Доставка')}</h2>
       {d.incoming && (
         <div className="delivery-parcel delivery-incoming">
           <span className="chip chip-gold">
-            <Icon name="gift" size={14} /> Санта отправил вам подарок
+            <Icon name="gift" size={14} /> {t('Санта отправил вам подарок')}
           </span>
           <p className="delivery-place">{d.incoming.place}</p>
           {d.incoming.code && (
             <p>
-              Код получения: <strong className="delivery-code">{d.incoming.code}</strong>
+              {t('Код получения:')} <strong className="delivery-code">{d.incoming.code}</strong>
             </p>
           )}
           {d.incoming.note && <p className="small">«{d.incoming.note}»</p>}
           {d.incoming.receivedAt ? (
-            <span className="chip chip-ok">Вы забрали {when(d.incoming.receivedAt)}</span>
+            <span className="chip chip-ok">{t('Вы забрали {when}', { when: when(d.incoming.receivedAt) })}</span>
           ) : (
             <button className="btn btn-primary btn-sm" onClick={() => got.mutate()} disabled={got.isPending}>
-              <Icon name="check" size={16} /> Забрал(а)
+              <Icon name="check" size={16} /> {t('Забрал(а)')}
             </button>
           )}
         </div>
@@ -189,27 +189,26 @@ export function SantaDelivery({ groupId, status }: { groupId: string; status: Gr
       {canEdit && !editing && (
         d.mine ? (
           <div className="delivery-point">
-            <small className="muted">Ваш пункт выдачи — его видит только ваш Санта:</small>
+            <small className="muted">{t('Ваш пункт выдачи — его видит только ваш Санта:')}</small>
             <p className="delivery-place">
               <strong>{d.mine.city}</strong>, {d.mine.point}
             </p>
             <div className="row-gap wrap">
               <button className="btn btn-ghost-paper btn-sm" onClick={start}>
-                <Icon name="edit" size={16} /> Изменить
+                <Icon name="edit" size={16} /> {t('Изменить')}
               </button>
               <button className="btn btn-link-danger btn-sm" onClick={() => drop.mutate()} disabled={drop.isPending}>
-                Убрать
+                {t('Убрать')}
               </button>
             </div>
           </div>
         ) : (
           <>
             <p className="muted small">
-              Вы в другом городе? Укажите пункт выдачи или постамат — Санта отправит подарок туда, а вы получите код. Домашний адрес не нужен, и кто
-              отправитель, вы не узнаете до раскрытия.
+              {t('Вы в другом городе? Укажите пункт выдачи или постамат — Санта отправит подарок туда, а вы получите код. Домашний адрес не нужен, и кто отправитель, вы не узнаете до раскрытия.')}
             </p>
             <button className="btn btn-ghost-paper btn-block" onClick={start}>
-              Указать пункт выдачи
+              {t('Указать пункт выдачи')}
             </button>
           </>
         )
@@ -223,24 +222,24 @@ export function SantaDelivery({ groupId, status }: { groupId: string; status: Gr
           }}
         >
           <label className="field">
-            <span>Город</span>
-            <input className="input" value={city} maxLength={60} onChange={(e) => setCity(e.target.value)} placeholder="Алматы" />
+            <span>{t('Город')}</span>
+            <input className="input" value={city} maxLength={60} onChange={(e) => setCity(e.target.value)} placeholder={t('Алматы')} />
           </label>
           <label className="field">
-            <span>Пункт выдачи или постамат</span>
-            <input className="input" value={point} maxLength={200} onChange={(e) => setPoint(e.target.value)} placeholder="Постамат Kaspi, ТРЦ Mega, 1 этаж" />
+            <span>{t('Пункт выдачи или постамат')}</span>
+            <input className="input" value={point} maxLength={200} onChange={(e) => setPoint(e.target.value)} placeholder={t('Постамат Kaspi, ТРЦ Mega, 1 этаж')} />
           </label>
           <label className="field">
-            <span>Пожелание (необязательно)</span>
-            <input className="input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Например, забираю после 18:00" />
+            <span>{t('Пожелание (необязательно)')}</span>
+            <input className="input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={t('Например, забираю после 18:00')} />
           </label>
-          <p className="muted small">Не пишите домашний адрес и телефон. После раскрытия пар пункт удалится сам.</p>
+          <p className="muted small">{t('Не пишите домашний адрес и телефон. После раскрытия пар пункт удалится сам.')}</p>
           <div className="row-gap">
             <button className="btn btn-primary" disabled={!city.trim() || point.trim().length < 3 || save.isPending}>
-              Сохранить
+              {t('Сохранить')}
             </button>
             <button type="button" className="btn btn-ghost-paper" onClick={() => setEditing(false)}>
-              Отмена
+              {t('Отмена')}
             </button>
           </div>
         </form>

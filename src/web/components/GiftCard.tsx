@@ -5,6 +5,7 @@ import { storeOf } from '../../shared/stores';
 import { money } from '../lib/format';
 import { Icon } from './Icon';
 
+import { locale } from '../i18n';
 /** Идея подарка в одном виде: и из встроенного списка (Recommended), и «по ответам» с сервера (SuggestedIdea). */
 export type IdeaView = {
   id: string;
@@ -84,7 +85,7 @@ export function CategoryGlyph({ id, title, size = 28 }: { id: string; title: str
 function LetterStamp({ text, size }: { text: string; size: number }) {
   return (
     <span className="gc-stamp" style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">
-      {(text.trim().charAt(0) || '·').toLocaleUpperCase('ru-RU')}
+      {(text.trim().charAt(0) || '·').toLocaleUpperCase(locale())}
     </span>
   );
 }

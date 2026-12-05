@@ -227,21 +227,21 @@ export function GroupPage() {
           requestAnimationFrame(() => barRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[n]?.focus());
         }}
       >
-        {tabs.map((t) => (
+        {tabs.map((tb) => (
           <button
-            key={t.id}
-            id={`tab-${t.id}`}
+            key={tb.id}
+            id={`tab-${tb.id}`}
             role="tab"
             aria-controls="group-panel"
-            tabIndex={active === t.id ? 0 : -1}
-            aria-selected={active === t.id}
-            className={`tab ${active === t.id ? 'on' : ''}`}
-            onClick={() => nav(`/g/${id}/${t.id}`, { replace: true })}
+            tabIndex={active === tb.id ? 0 : -1}
+            aria-selected={active === tb.id}
+            className={`tab ${active === tb.id ? 'on' : ''}`}
+            onClick={() => nav(`/g/${id}/${tb.id}`, { replace: true })}
           >
-            <Icon name={TAB_ICON[t.id]} size={18} />
-            {t.label}
-            {((!!t.badge && t.badge > 0) || (t.fresh && active !== t.id)) && (
-              <span className="tab-new" role="img" aria-label={t.badge ? t('Непрочитанных: {badge}', { badge: t.badge }) : t('Есть новое')} />
+            <Icon name={TAB_ICON[tb.id]} size={18} />
+            {tb.label}
+            {((!!tb.badge && tb.badge > 0) || (tb.fresh && active !== tb.id)) && (
+              <span className="tab-new" role="img" aria-label={tb.badge ? t('Непрочитанных: {badge}', { badge: tb.badge }) : t('Есть новое')} />
             )}
           </button>
         ))}
