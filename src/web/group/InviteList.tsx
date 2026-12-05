@@ -9,6 +9,7 @@ import { useToast } from '../components/Toast';
 import { Icon } from '../components/Icon';
 
 import { t } from '../i18n';
+import { csvCell } from '../lib/csv';
 // Корпоративный режим (ADR-36): организатор вставляет список сотрудников — у каждого своя ссылка,
 // и видно, кто уже вступил. Писем приложение не рассылает: ссылки уходят через рабочую почту или мессенджер.
 
@@ -20,8 +21,7 @@ function joinedText(name?: string | null) {
 }
 
 function csv(items: PersonalInvite[]) {
-  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
-  const rows = items.map((i) => [i.name, i.contact ?? '', linkOf(i.code), i.joined ? joinedText(i.joinedName) : t('ждём')].map(q).join(';'));
+  const rows = items.map((i) => [i.name, i.contact ?? '', linkOf(i.code), i.joined ? joinedText(i.joinedName) : t('ждём')].map(csvCell).join(';'));
   // BOM — чтобы Excel открыл кириллицу без «кракозябр»
   return '﻿' + [t('Имя;Контакт;Ссылка;Статус'), ...rows].join('\r\n');
 }

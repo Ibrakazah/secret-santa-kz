@@ -275,10 +275,8 @@ groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
         .where(and(eq(groupInvites.id, personal.id), sql`${groupInvites.joinedUserId} is null`));
     };
     const existing = await tx.select().from(memberships).where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
-    if (existing.length) {
-      await markPersonal();
-      return g.id; // идемпотентно
-    }
+    // уже участник (организатор проверяет ссылку, коллега открыл чужую) — чужую строку списка «вступившей» не отмечаем
+    if (existing.length) return g.id; // идемпотентно
     if (g.status !== 'open') throw conflict('Жеребьёвка уже прошла — вступить нельзя', 'already_drawn');
     // Демо-аккаунты общие (при AUTH_MODE=mock в них входит кто угодно), поэтому демо и настоящие люди в одной группе
     // не смешиваются: иначе посторонний под демо-входом увидел бы получателя-человека, его вишлист и чат.
@@ -317,7 +315,8 @@ export function parseInviteList(text: string): { rows: { name: string; contact: 
   const seen = new Set<string>();
   let skipped = 0;
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
+    // управляющие символы и переключатели направления текста: NUL Postgres не примет (500), U+202E подменяет видимое имя
+    const line = raw.replace(/[\u0000-\u0008\u000a-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
     if (!line) continue;
     const looksContact = (x: string) => /@|^\+?\d[\d\s()-]{6,}$/.test(x);
     let parts = line.split(/[;\t]/);
@@ -409,6 +408,8 @@ export async function removeMember(tx: DBorTx, groupId: string, userId: string) 
   await tx.delete(exclusions).where(and(eq(exclusions.groupId, groupId), or(eq(exclusions.userA, userId), eq(exclusions.userB, userId))));
   await tx.delete(deliveryPrefs).where(and(eq(deliveryPrefs.groupId, groupId), eq(deliveryPrefs.userId, userId)));
   await tx.delete(memberships).where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId)));
+  // в списке организатора человек снова «ждём»: иначе удалённый из группы числился бы вступившим
+  await tx.update(groupInvites).set({ joinedUserId: null, joinedAt: null }).where(and(eq(groupInvites.groupId, groupId), eq(groupInvites.joinedUserId, userId)));
   // бот существует только внутри своей группы — вместе с участием удаляем и его самого
   await tx.delete(users).where(and(eq(users.id, userId), eq(users.isBot, true), eq(users.botGroupId, groupId)));
 }
@@ -419,7 +420,7 @@ groupsRoutes.delete('/groups/:id/members/:userId', requireAuth, async (c) => {
   const target = c.req.param('userId');
   if (!isUuid(target)) throw notFound();
   const { group, isOrganizer } = await loadMember(db, c.req.param('id'), me);
-  if (target === me && isOrganizer) throw conflict('Организатор не может выйти из группы — удалите группу или передайте её');
+  if (target === me && isOrganizer) throw conflict('Организатор не может выйти из группы — её можно только удалить');
   if (target !== me && !isOrganizer) throw forbidden('Удалять участников может только организатор');
   await forbidDemoMemberRemoval(db, group.id, target);
   await db.transaction(async (tx) => {

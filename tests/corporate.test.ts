@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { setup, makeGroup, Client } from './helpers';
 import { parseInviteList } from '../src/server/routes/groups';
 import { draw, cryptoRng } from '../src/server/draw/algorithm';
+import { csvCell } from '../src/web/lib/csv';
 
 describe('разбор списка участников', () => {
   it('понимает «имя; контакт», табуляцию из таблицы, CSV с запятой, одну колонку с почтой; пропускает заголовок и повторы', () => {
@@ -115,4 +116,45 @@ describe('офис за одним NAT', () => {
     for (let i = 40; i < REGISTER_PER_IP_HOUR; i++) await new Client(env.app).register(`Коллега ${i}`);
     expect((await new Client(env.app).post('/auth/mock-register', { name: 'Лишний', avatar: 'elf' })).status).toBe(429);
   }, 60_000);
+});
+
+describe('корпоративный режим: раунд атак №29', () => {
+  it('организатор, проверивший чужую ссылку, не отмечает человека вступившим', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['Орг', 'Б', 'В']);
+    const r = await clients[0].post(`/groups/${group.id}/invites/import`, { text: 'Гульнара; g@corp.kz' });
+    const code = r.json.items[0].code;
+    expect((await clients[0].post(`/invites/${code}/join`)).status).toBe(200);
+    expect((await clients[1].post(`/invites/${code}/join`)).status).toBe(200);
+    const list = (await clients[0].get(`/groups/${group.id}/invites`)).json;
+    expect(list.joined).toBe(0);
+    expect(list.items[0]).toMatchObject({ joined: false });
+  });
+
+  it('удалённый из группы снова «ждём» в списке организатора', async () => {
+    const env = await setup();
+    const { clients, group } = await makeGroup(env.app, ['Орг', 'Б', 'В']);
+    const code = (await clients[0].post(`/groups/${group.id}/invites/import`, { text: 'Гульнара; g@corp.kz' })).json.items[0].code;
+    const guest = new Client(env.app, 'гость');
+    await guest.register('Гуля');
+    await guest.post(`/invites/${code}/join`);
+    const me = (await guest.get('/me')).json;
+    expect((await clients[0].get(`/groups/${group.id}/invites`)).json.joined).toBe(1);
+    expect((await clients[0].del(`/groups/${group.id}/members/${me.id}`)).status).toBeLessThan(300);
+    const list = (await clients[0].get(`/groups/${group.id}/invites`)).json;
+    expect(list.joined).toBe(0);
+    expect(list.items[0]).toMatchObject({ joined: false });
+  });
+
+  it('управляющие символы и переключатели направления из вставленного списка вычищаются', () => {
+    const { rows } = parseInviteList('Ab\u0000c; n@c.kz\nЕвгений‮теп\tq@c.kz');
+    expect(rows[0].name).toBe('Ab c');
+    expect(rows[1]).toEqual({ name: 'Евгений теп', contact: 'q@c.kz' });
+  });
+
+  it('CSV-экспорт: имя-формула не становится формулой в Excel', () => {
+    expect(csvCell('=HYPERLINK("http://e.x","x")')).toBe(`"'=HYPERLINK(""http://e.x"",""x"")"`);
+    for (const s of ['+cmd|calc', '-2+3', '@SUM(1)']) expect(csvCell(s).startsWith(`"'`)).toBe(true);
+    expect(csvCell('Гульнара')).toBe('"Гульнара"');
+  });
 });
