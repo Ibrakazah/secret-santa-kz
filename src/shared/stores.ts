@@ -52,6 +52,8 @@ export function storeOf(url: string | null | undefined): Store | null {
 
 /** Магазины, которые показываем в подсказке «откуда можно вставить ссылку». */
 export const FEATURED_STORES: StoreId[] = ['kaspi', 'wildberries', 'ozon', 'flip', 'sulpak', 'technodom', 'alser', 'halyk'];
+/** Все известные магазины (для проверки перевода названий в фронте). */
+export const allStores = (): Store[] => LIST.map(({ host: _h, ...s }) => s);
 export const storeById = (id: StoreId): Store => {
   const { host: _h, ...s } = LIST.find((x) => x.id === id)!;
   return s;

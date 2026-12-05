@@ -15,6 +15,7 @@ import { useToast } from '../components/Toast';
 import { BotsBlock } from './Bots';
 import { useDrawAction } from './ManageTab';
 
+import { t } from '../i18n';
 /** Знак-подарок в центре QR (data-URI, чтобы не тянуть файл). */
 const QR_GIFT =
   'data:image/svg+xml;utf8,' +
@@ -24,7 +25,7 @@ const QR_GIFT =
 
 function QrStamp({ link, size }: { link: string; size: number }) {
   return (
-    <div className="qr" aria-label="QR-код приглашения" role="img">
+    <div className="qr" aria-label={t('QR-код приглашения')} role="img">
       <QRCodeSVG
         value={link}
         size={size}
@@ -45,27 +46,27 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
     invalidate: [['group', groupId]],
     onSuccess: () => {
       setConfirmReset(false);
-      toast('Новый код готов — старая ссылка больше не работает');
+      toast(t('Новый код готов — старая ссылка больше не работает'));
     },
   });
   const link = `${location.origin}/j/${code}`;
   const share = async () => {
-    if (shareInTelegram(link, `Присоединяйтесь к группе «${name}» — тайный обмен подарками`)) return;
+    if (shareInTelegram(link, t('Присоединяйтесь к группе «{name}» — тайный обмен подарками', { name }))) return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Тайный Санта', text: `Присоединяйтесь к группе «${name}» — тайный обмен подарками`, url: link });
+        await navigator.share({ title: t('Тайный Санта'), text: t('Присоединяйтесь к группе «{name}» — тайный обмен подарками', { name }), url: link });
         return;
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return;
       }
     }
-    toast((await copyText(link)) ? 'Ссылка скопирована' : 'Не удалось скопировать — выделите ссылку вручную');
+    toast((await copyText(link)) ? t('Ссылка скопирована') : t('Не удалось скопировать — выделите ссылку вручную'));
   };
   const [qrOpen, setQrOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyLink = async () => {
     const ok = await copyText(link);
-    toast(ok ? 'Ссылка скопирована' : 'Не удалось скопировать — выделите ссылку вручную');
+    toast(ok ? t('Ссылка скопирована') : t('Не удалось скопировать — выделите ссылку вручную'));
     if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
@@ -73,18 +74,18 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
   };
   return (
     <section className="card postcard invite-block">
-      <h2>Пригласить</h2>
-      <p className="muted">Отправьте ссылку, покажите QR или назовите код.</p>
+      <h2>{t('Пригласить')}</h2>
+      <p className="muted">{t('Отправьте ссылку, покажите QR или назовите код.')}</p>
       <div className="invite-main">
         <div className="qr-inline">
           <QrStamp link={link} size={132} />
         </div>
         <div className="code-box">
-          <span className="eyebrow">Код группы</span>
+          <span className="eyebrow">{t('Код группы')}</span>
           <button
             className="big-code"
-            aria-label={`Код ${code.split('').join(' ')}. Нажмите, чтобы скопировать`}
-            onClick={async () => toast((await copyText(code)) ? 'Код скопирован' : 'Не удалось скопировать')}
+            aria-label={t('Код {code}. Нажмите, чтобы скопировать', { code: code.split('').join(' ') })}
+            onClick={async () => toast((await copyText(code)) ? t('Код скопирован') : t('Не удалось скопировать'))}
           >
             {code}
           </button>
@@ -92,39 +93,39 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
       </div>
       <div className="link-field">
         <Icon name="link" size={18} />
-        <span className="link-field-text" aria-label={`Ссылка-приглашение: ${link}`}>…/j/{code}</span>
-        <button className="icon-btn dark" aria-label="Копировать ссылку" onClick={copyLink}>
+        <span className="link-field-text" aria-label={t('Ссылка-приглашение: {link}', { link })}>…/j/{code}</span>
+        <button className="icon-btn dark" aria-label={t('Копировать ссылку')} onClick={copyLink}>
           <Icon name={copied ? 'check' : 'copy'} size={20} />
         </button>
       </div>
       <div className="row-btns invite-actions">
         <button className="btn btn-ghost-paper qr-open" onClick={() => setQrOpen(true)}>
-          <Icon name="qr" size={18} /> Показать QR
+          <Icon name="qr" size={18} /> {t('Показать QR')}
         </button>
         <button className="btn btn-primary" onClick={share}>
-          <Icon name="share" size={18} /> Поделиться
+          <Icon name="share" size={18} /> {t('Поделиться')}
         </button>
       </div>
-      <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title="QR-код приглашения">
+      <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title={t('QR-код приглашения')}>
         <div className="qr-sheet">
           <QrStamp link={link} size={200} />
-          <p className="muted">Покажите этот код — достаточно навести камеру.</p>
+          <p className="muted">{t('Покажите этот код — достаточно навести камеру.')}</p>
         </div>
       </Sheet>
       {canReset && (
         <button className="btn btn-link" onClick={() => setConfirmReset(true)}>
-          Код попал не туда? Выпустить новый
+          {t('Код попал не туда? Выпустить новый')}
         </button>
       )}
       <ConfirmSheet
         open={confirmReset}
-        title="Выпустить новый код?"
-        confirmLabel="Выпустить"
+        title={t('Выпустить новый код?')}
+        confirmLabel={t('Выпустить')}
         busy={reset.isPending}
         onClose={() => setConfirmReset(false)}
         onConfirm={() => reset.mutate()}
       >
-        <p>Старые код и ссылка перестанут работать. Те, кто уже в группе, останутся в ней.</p>
+        <p>{t('Старые код и ссылка перестанут работать. Те, кто уже в группе, останутся в ней.')}</p>
       </ConfirmSheet>
     </section>
   );
@@ -148,7 +149,7 @@ function MemberMenu({ member, onRemove }: { member: Member; onRemove: () => void
   }, [open]);
   return (
     <div className="member-menu" ref={ref}>
-      <button className="icon-btn dark" aria-label={`Действия: ${member.name}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button className="icon-btn dark" aria-label={t('Действия: {name}', { name: member.name })} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Icon name="more" size={20} />
       </button>
       {open && (
@@ -160,7 +161,7 @@ function MemberMenu({ member, onRemove }: { member: Member; onRemove: () => void
               onRemove();
             }}
           >
-            Убрать из группы
+            {t('Убрать из группы')}
           </button>
         </div>
       )}
@@ -205,10 +206,10 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
   // Жеребьёвка запускается прямо отсюда; при отказе (исключения, мало людей) ведём в «Управление», где причина видна подробно.
   const drawAction = useDrawAction(detail, (e) => {
     if (e instanceof ApiError && (e.code === 'draw_impossible' || e.code === 'too_few_members')) {
-      toast('С такими исключениями жеребьёвка невозможна — проверьте «Управление»', 'error');
+      toast(t('С такими исключениями жеребьёвка невозможна — проверьте «Управление»'), 'error');
       nav(`/g/${group.id}/manage`);
     } else {
-      toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
+      toast(e instanceof ApiError ? e.message : t('Не получилось'), 'error');
     }
   });
 
@@ -221,14 +222,14 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
               {alive} {plural(alive, 'участник', 'участника', 'участников')}
             </strong>
             <span aria-hidden="true"> · </span>
-            <span>Жеребьёвка {dateTimeRu(group.drawAt, group.tz)}</span>
+            <span>{t('Жеребьёвка {when}', { when: dateTimeRu(group.drawAt, group.tz) })}</span>
           </p>
           {me.isOrganizer && (
             <>
               <button className="btn btn-gold btn-lg" onClick={() => drawAction.setConfirm(true)} disabled={alive < 3}>
-                <Icon name="dice" size={20} /> Провести жеребьёвку
+                <Icon name="dice" size={20} /> {t('Провести жеребьёвку')}
               </button>
-              {alive < 3 && <small className="muted">Нужно минимум 3 участника — позовите ещё {3 - alive}.</small>}
+              {alive < 3 && <small className="muted">{t('Нужно минимум 3 участника — позовите ещё {n}.', { n: 3 - alive })}</small>}
             </>
           )}
         </section>
@@ -236,9 +237,9 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
       {open && <InviteBlock code={group.inviteCode} name={group.name} groupId={group.id} canReset={me.isOrganizer} />}
       {me.isOrganizer && !myself?.isDemo && !trial && <InviteList groupId={group.id} groupName={group.name} open={open} />}
       <section className="card">
-        <h2>Участники · {members.length}</h2>
+        <h2>{t('Участники · {n}', { n: members.length })}</h2>
         {members.length > 12 && (
-          <input className="input people-search" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Найти участника" aria-label="Поиск участника" />
+          <input className="input people-search" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('Найти участника')} aria-label={t('Поиск участника')} />
         )}
         <ul className="people">
           {members.filter((m) => !find.trim() || (!m.gone && m.name.toLowerCase().includes(find.trim().toLowerCase()))).map((m) => (
@@ -246,27 +247,27 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
               {m.gone ? <GoneAvatar size={46} /> : <Avatar id={m.avatar} size={46} />}
               <div className="people-name">
                 <strong>
-                  {m.gone ? 'Участник вышел' : m.name}
+                  {m.gone ? t('Участник вышел') : m.name}
                   {m.isOrganizer && !m.gone && (
-                    <span className="crown" title="Организатор">
+                    <span className="crown" title={t('Организатор')}>
                       <Icon name="crown" size={16} />
-                      <span className="sr-only">Организатор</span>
+                      <span className="sr-only">{t('Организатор')}</span>
                     </span>
                   )}
                 </strong>
-                {m.userId === myself?.id && <small>это вы</small>}
+                {m.userId === myself?.id && <small>{t('это вы')}</small>}
               </div>
-              {m.isBot && <span className="chip chip-bot">бот</span>}
+              {m.isBot && <span className="chip chip-bot">{t('бот')}</span>}
               {open && me.isOrganizer && !m.isOrganizer && !m.isBot && !m.gone && <MemberMenu member={m} onRemove={() => setTarget(m)} />}
             </li>
           ))}
         </ul>
         {open && alive < 3 && !me.isOrganizer && (
-          <p className="notice notice-info">Для жеребьёвки нужно минимум 3 участника — позовите ещё {3 - alive}.</p>
+          <p className="notice notice-info">{t('Для жеребьёвки нужно минимум 3 участника — позовите ещё {n}.', { n: 3 - alive })}</p>
         )}
         {open && !me.isOrganizer && (
           <button className="btn btn-link-danger" onClick={() => setLeave(true)}>
-            Выйти из группы
+            {t('Выйти из группы')}
           </button>
         )}
       </section>
@@ -277,24 +278,24 @@ export function PeopleTab({ detail }: { detail: GroupDetail }) {
       <ConfirmSheet
         open={!!target}
         onClose={() => setTarget(null)}
-        title="Убрать из группы?"
-        confirmLabel="Убрать"
+        title={t('Убрать из группы?')}
+        confirmLabel={t('Убрать')}
         danger
         busy={kick.isPending}
         onConfirm={() => target && kick.mutate(target.userId)}
       >
-        <p>{target?.name} больше не будет участвовать в обмене. Его вишлист удалится, а исключения с ним — тоже.</p>
+        <p>{t('{name} больше не будет участвовать в обмене. Его вишлист удалится, а исключения с ним — тоже.', { name: target?.name ?? '' })}</p>
       </ConfirmSheet>
       <ConfirmSheet
         open={leave}
         onClose={() => setLeave(false)}
-        title="Выйти из группы?"
-        confirmLabel="Выйти"
+        title={t('Выйти из группы?')}
+        confirmLabel={t('Выйти')}
         danger
         busy={leaveGroup.isPending}
         onConfirm={() => leaveGroup.mutate()}
       >
-        <p>Ваш вишлист в этой группе удалится. Вернуться можно по тому же приглашению, пока не прошла жеребьёвка.</p>
+        <p>{t('Ваш вишлист в этой группе удалится. Вернуться можно по тому же приглашению, пока не прошла жеребьёвка.')}</p>
       </ConfirmSheet>
     </div>
   );

@@ -6,11 +6,12 @@ import { Icon } from './Icon';
 import { GiftPhoto, GiftPrice, GiftRibbon, GiftSparks, ribbonFor } from './GiftParts';
 import { StoreBadge, host } from './WishlistView';
 
+import { t } from '../i18n';
 /** «Почему подходит» одной строкой: по какому интересу нашли товар. */
 export function whyFits(item: CatalogItem, interests: string[]): string {
-  const hit = item.tags.filter((t) => interests.includes(t)).map((t) => tagTitle(t).toLowerCase());
-  if (hit.length) return `по интересу: ${hit.slice(0, 2).join(', ')}`;
-  return 'подходит под бюджет группы';
+  const hit = item.tags.filter((t) => interests.includes(t)).map((x) => t(tagTitle(x)).toLowerCase());
+  if (hit.length) return t('по интересу: {list}', { list: hit.slice(0, 2).join(', ') });
+  return t('подходит под бюджет группы');
 }
 
 /** Первый интерес товара — нужен заглушке, чтобы подобрать запасной значок. */
@@ -37,7 +38,7 @@ export function GiftProductCard({ item, currency: _currency, interests = [], com
   const ribbon = ribbonFor(item);
   const topics = item.tags.filter((t) => tagKind(t) === 'interest').slice(0, 2);
   const selectable = !!onToggle;
-  const note = why ?? (topics.length && !compact ? topics.map(tagTitle).join(' · ') : null);
+  const note = why ?? (topics.length && !compact ? topics.map((x) => t(tagTitle(x))).join(' · ') : null);
 
   const inner = (
     <>
@@ -47,7 +48,7 @@ export function GiftProductCard({ item, currency: _currency, interests = [], com
         <GiftSparks />
         {!compact && <span className="gcard-price-slot"><GiftPrice price={item.price} currency={item.currency} /></span>}
         {onReport && (
-          <button type="button" className="gcard-report" aria-label={`Пожаловаться на карточку «${item.title}»`} title="Пожаловаться: неверная цена, ссылка или не подарок" disabled={reporting} onClick={onReport}>
+          <button type="button" className="gcard-report" aria-label={t('Пожаловаться на карточку «{title}»', { title: item.title })} title={t('Пожаловаться: неверная цена, ссылка или не подарок')} disabled={reporting} onClick={onReport}>
             <Icon name="flag" size={16} />
           </button>
         )}
@@ -61,8 +62,8 @@ export function GiftProductCard({ item, currency: _currency, interests = [], com
         {note && <small className="gcard-note">{note}</small>}
         {compact && <GiftPrice price={item.price} currency={item.currency} />}
         <div className="gcard-actions">
-          <a className={selectable ? 'gcard-link' : 'btn btn-sm btn-ghost-paper'} href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Открыть в магазине: ${item.title}`}>
-            {selectable ? 'В магазине' : 'Открыть в магазине'} <span aria-hidden="true">↗</span>
+          <a className={selectable ? 'gcard-link' : 'btn btn-sm btn-ghost-paper'} href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Открыть в магазине: {title}', { title: item.title })}>
+            {selectable ? t('В магазине') : t('Открыть в магазине')} <span aria-hidden="true">↗</span>
           </a>
           {action}
         </div>
@@ -74,7 +75,7 @@ export function GiftProductCard({ item, currency: _currency, interests = [], com
   if (selectable) {
     return (
       <label className={cls}>
-        <input type="checkbox" className="gcard-check" checked={!!selected} onChange={onToggle} aria-label={`Добавить в вишлист: ${item.title}`} />
+        <input type="checkbox" className="gcard-check" checked={!!selected} onChange={onToggle} aria-label={t('Добавить в вишлист: {title}', { title: item.title })} />
         {inner}
       </label>
     );

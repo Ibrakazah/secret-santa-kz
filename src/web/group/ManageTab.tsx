@@ -14,6 +14,7 @@ import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { startDrawShuffle } from '../components/DrawShuffle';
 
+import { t } from '../i18n';
 type Blockers = { userId: string; name: string }[];
 
 const keyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -63,7 +64,7 @@ function ProgressGarland({ total, bought, received }: { total: number; bought: n
   const rowH = 44;
   return (
     <div className={`garland-prog ${seen ? 'seen' : ''}`} ref={ref}>
-      <svg viewBox={`0 0 ${w} ${rows * rowH}`} width={w} role="img" aria-label={`Лампочки участников: ${received} получили, ${bought} купили из ${n}`} focusable="false">
+      <svg viewBox={`0 0 ${w} ${rows * rowH}`} width={w} role="img" aria-label={t('Лампочки участников: {received} получили, {bought} купили из {n}', { received, bought, n })} focusable="false">
         {Array.from({ length: rows }, (_, r) => (
           <path
             key={r}
@@ -97,27 +98,27 @@ function ProgressBlock({ id, remind }: { id: string; remind?: ReactNode }) {
   const p: Progress | undefined = q.data;
   return (
     <section className="card stack-sm">
-      <h2>Как идут подарки</h2>
-      <p className="muted">Только общие цифры — кто кому дарит, не видит никто, кроме самого Санты.</p>
+      <h2>{t('Как идут подарки')}</h2>
+      <p className="muted">{t('Только общие цифры — кто кому дарит, не видит никто, кроме самого Санты.')}</p>
       {!p ? (
         <Spinner />
       ) : (
         <div className="progress-panel">
           <p className="progress-sum">
-            <b>{p.bought}</b> из {p.total} уже купили <span aria-hidden="true">·</span> <b>{p.received}</b> получили
+            <b>{p.bought}</b> {t('из {total} уже купили', { total: p.total })} <span aria-hidden="true">·</span> <b>{p.received}</b> {t('получили')}
           </p>
           <ProgressGarland total={p.total} bought={p.bought} received={p.received} />
           <ul className="progress-legend">
             <li>
-              <i className="dot dot-bought" /> купили
+              <i className="dot dot-bought" /> {t('купили')}
             </li>
             <li>
-              <i className="dot dot-received" /> получили
+              <i className="dot dot-received" /> {t('получили')}
             </li>
           </ul>
           <div className="progress-rings">
-            <Ring value={p.bought} total={p.total} label="купили" color="#b3263f" />
-            <Ring value={p.received} total={p.total} label="получили" color="#2f8f5b" />
+            <Ring value={p.bought} total={p.total} label={t('купили')} color="#b3263f" />
+            <Ring value={p.received} total={p.total} label={t('получили')} color="#2f8f5b" />
           </div>
           {remind}
         </div>
@@ -160,12 +161,12 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
 
   return (
     <section className="card stack-sm">
-      <h2>Кто кому не дарит</h2>
-      <p className="muted">Например, пары и семьи. Эти люди не вытянут друг друга.</p>
+      <h2>{t('Кто кому не дарит')}</h2>
+      <p className="muted">{t('Например, пары и семьи. Эти люди не вытянут друг друга.')}</p>
       {q.isPending ? (
         <Spinner />
       ) : current.length === 0 ? (
-        <p className="notice notice-info">Исключений нет — жеребьёвка пройдёт среди всех.</p>
+        <p className="notice notice-info">{t('Исключений нет — жеребьёвка пройдёт среди всех.')}</p>
       ) : (
         <ul className="pairs">
           {current.map(([a, b]) => (
@@ -173,11 +174,11 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
               <span className="pair-who">
                 <Avatar id={byId.get(a)!.avatar} size={30} /> {byId.get(a)!.name}
               </span>
-              <span aria-label="не дарят друг другу">↔</span>
+              <span aria-label={t('не дарят друг другу')}>↔</span>
               <span className="pair-who">
                 <Avatar id={byId.get(b)!.avatar} size={30} /> {byId.get(b)!.name}
               </span>
-              <button className="icon-btn dark" aria-label="Убрать исключение" onClick={() => remove(a, b)} disabled={put.isPending}>
+              <button className="icon-btn dark" aria-label={t('Убрать исключение')} onClick={() => remove(a, b)} disabled={put.isPending}>
                 <Icon name="x" size={18} />
               </button>
             </li>
@@ -186,32 +187,32 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
       )}
       <div className="row-btns">
         <button className="btn btn-ghost-paper" onClick={() => setMode('pair')} disabled={members.length < 2}>
-          Добавить пару
+          {t('Добавить пару')}
         </button>
         <button className="btn btn-ghost-paper" onClick={() => setMode('family')} disabled={members.length < 3}>
-          Добавить семью
+          {t('Добавить семью')}
         </button>
       </div>
 
       <Sheet
         open={mode === 'pair'}
         onClose={() => setMode(null)}
-        title="Добавить пару"
+        title={t('Добавить пару')}
         footer={
           <button
             className="btn btn-primary btn-block"
             disabled={!pairSel[0] || !pairSel[1] || pairSel[0] === pairSel[1] || put.isPending}
             onClick={() => add([[pairSel[0], pairSel[1]]])}
           >
-            Добавить
+            {t('Добавить')}
           </button>
         }
       >
         <div className="stack-sm">
-          <p>Выберите двоих, кто не должен дарить друг другу.</p>
+          <p>{t('Выберите двоих, кто не должен дарить друг другу.')}</p>
           {[0, 1].map((i) => (
             <label key={i} className="field">
-              <span>{i === 0 ? 'Первый' : 'Второй'}</span>
+              <span>{i === 0 ? t('Первый') : t('Второй')}</span>
               <select
                 className="input"
                 value={pairSel[i]}
@@ -221,7 +222,7 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
                   setPairSel(n);
                 }}
               >
-                <option value="">— выберите —</option>
+                <option value="">{t('— выберите —')}</option>
                 {members.map((m) => (
                   <option key={m.userId} value={m.userId}>
                     {m.name}
@@ -236,19 +237,19 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
       <Sheet
         open={mode === 'family'}
         onClose={() => setMode(null)}
-        title="Добавить семью"
+        title={t('Добавить семью')}
         footer={
           <button
             className="btn btn-primary btn-block"
             disabled={famSel.length < 2 || put.isPending}
             onClick={() => add(familyPairs(famSel))}
           >
-            {famSel.length >= 2 ? `Добавить (${familyPairs(famSel).length} пар)` : 'Выберите минимум двоих'}
+            {famSel.length >= 2 ? t('Добавить ({length} пар)', { length: familyPairs(famSel).length }) : t('Выберите минимум двоих')}
           </button>
         }
       >
         <div className="stack-sm">
-          <p>Отметьте всех членов семьи: никто из них не вытянет другого.</p>
+          <p>{t('Отметьте всех членов семьи: никто из них не вытянет другого.')}</p>
           <ul className="check-list">
             {members.map((m: Member) => {
               const on = famSel.includes(m.userId);
@@ -295,13 +296,13 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
   const draw = useAct(() => api<GroupDetail>(`/groups/${id}/draw`, { method: 'POST' }), {
     invalidate: [['group', id], ['groups']],
     silent: true,
-    errors: { already_drawn: 'Жеребьёвка уже прошла' },
+    errors: { already_drawn: t('Жеребьёвка уже прошла') },
     onSuccess: () => {
       setConfirm(false);
       // тасовка конвертов поверх экрана, тост — после неё (слой живёт в оболочке и переживает перерисовку вкладки)
       startDrawShuffle(
         detail.members.filter((m) => !m.gone).map((m) => m.avatar),
-        () => toast('Пары готовы — откройте «Кому я дарю»'),
+        () => toast(t('Пары готовы — откройте «Кому я дарю»')),
       );
     },
     onError: (e) => {
@@ -310,17 +311,17 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
     },
   });
   const sheet = (
-    <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title="Провести жеребьёвку?" confirmLabel="Провести" busy={draw.isPending} onConfirm={() => draw.mutate()}>
-      <p>Пары определятся прямо сейчас. После жеребьёвки в группу уже не вступить; отменить её можно до раскрытия во вкладке «Управление», но тогда все пары и чаты удалятся.</p>
-      {n === 3 && <p className="notice notice-warn">В группе из 3 человек пары легко вычислить — лучше 4 и больше.</p>}
+    <ConfirmSheet open={confirm} onClose={() => setConfirm(false)} title={t('Провести жеребьёвку?')} confirmLabel={t('Провести')} busy={draw.isPending} onConfirm={() => draw.mutate()}>
+      <p>{t('Пары определятся прямо сейчас. После жеребьёвки в группу уже не вступить; отменить её можно до раскрытия во вкладке «Управление», но тогда все пары и чаты удалятся.')}</p>
+      {n === 3 && <p className="notice notice-warn">{t('В группе из 3 человек пары легко вычислить — лучше 4 и больше.')}</p>}
       {hint && n > 3 && (
         <p className="notice notice-warn">
-          С такими исключениями вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.
+          {t('С такими исключениями вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.')}
         </p>
       )}
       {detail.members.some((m) => m.isBot && !m.gone) && (
         <p className="notice notice-warn">
-          В группе есть боты ({detail.members.filter((m) => m.isBot && !m.gone).length}). Они участвуют наравне со всеми: кому-то из людей Сантой может выпасть бот, а кто-то будет дарить боту. Для настоящего обмена подарками уберите ботов во вкладке «Участники».
+          {t('В группе есть боты ({n}). Они участвуют наравне со всеми: кому-то из людей Сантой может выпасть бот, а кто-то будет дарить боту. Для настоящего обмена подарками уберите ботов во вкладке «Участники».', { n: detail.members.filter((m) => m.isBot && !m.gone).length })}
         </p>
       )}
     </ConfirmSheet>
@@ -361,38 +362,38 @@ function DrawBlock({ detail }: { detail: GroupDetail }) {
     } else if (e instanceof ApiError && e.code === 'too_few_members') {
       setRes({ ok: false, reason: 'too_few', blockers: [] });
     } else {
-      toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
+      toast(e instanceof ApiError ? e.message : t('Не получилось'), 'error');
     }
   });
 
   return (
     <section className="card stack-sm">
-      <h2>Жеребьёвка</h2>
+      <h2>{t('Жеребьёвка')}</h2>
       <p className="muted">
-        Каждый подарит одному и получит от одного. Результат увидит только сам даритель — даже вы не узнаете чужие пары.
+        {t('Каждый подарит одному и получит от одного. Результат увидит только сам даритель — даже вы не узнаете чужие пары.')}
       </p>
 
-      {res?.ok && !res.warning && <p className="notice notice-ok">Всё в порядке: жеребьёвка возможна.</p>}
+      {res?.ok && !res.warning && <p className="notice notice-ok">{t('Всё в порядке: жеребьёвка возможна.')}</p>}
       {res?.ok && res.warning === 'small_group' && (
         <p className="notice notice-warn">
-          <strong>Жеребьёвка возможна, но…</strong> в группе из 3 пары легко вычислить, лучше 4+.
+          <strong>{t('Жеребьёвка возможна, но…')}</strong> {t('в группе из 3 пары легко вычислить, лучше 4+.')}
         </p>
       )}
       {res?.ok && res.warning === 'organizer_hint' && (
         <p className="notice notice-warn">
-          <strong>Жеребьёвка возможна, но…</strong> с такими исключениями и таким числом людей вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.
+          <strong>{t('Жеребьёвка возможна, но…')}</strong> {t('с такими исключениями и таким числом людей вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.')}
         </p>
       )}
       {res && !res.ok && (
         <div className="notice notice-no" role="alert">
           {res.reason === 'too_few' ? (
-            <strong>Нужно минимум 3 участника.</strong>
+            <strong>{t('Нужно минимум 3 участника.')}</strong>
           ) : (
             <>
-              <strong>С такими исключениями жеребьёвка невозможна.</strong>
+              <strong>{t('С такими исключениями жеребьёвка невозможна.')}</strong>
               {res.blockers.length > 0 && (
                 <p>
-                  Не хватает вариантов для: <b>{res.blockers.map((b) => b.name).join(', ')}</b>. Уберите часть исключений или позовите ещё людей.
+                  {t('Не хватает вариантов для:')} <b>{res.blockers.map((b) => b.name).join(', ')}</b>. {t('Уберите часть исключений или позовите ещё людей.')}
                 </p>
               )}
             </>
@@ -401,20 +402,20 @@ function DrawBlock({ detail }: { detail: GroupDetail }) {
       )}
       {failBlockers && (
         <div className="notice notice-no" role="alert">
-          <strong>Жеребьёвка невозможна.</strong>
-          {failBlockers.length > 0 && <p>Не хватает вариантов для: <b>{failBlockers.map((b) => b.name).join(', ')}</b>.</p>}
+          <strong>{t('Жеребьёвка невозможна.')}</strong>
+          {failBlockers.length > 0 && <p>{t('Не хватает вариантов для:')} <b>{failBlockers.map((b) => b.name).join(', ')}</b>.</p>}
         </div>
       )}
 
       <div className="row-btns">
-        <button className="btn btn-ghost-paper" onClick={() => check.mutate()} disabled={check.isPending} title="Проверить, что пары с учётом исключений возможны, — без запуска жеребьёвки">
-          {check.isPending ? 'Проверяем…' : 'Проверить без запуска'}
+        <button className="btn btn-ghost-paper" onClick={() => check.mutate()} disabled={check.isPending} title={t('Проверить, что пары с учётом исключений возможны, — без запуска жеребьёвки')}>
+          {check.isPending ? t('Проверяем…') : t('Проверить без запуска')}
         </button>
         <button className="btn btn-primary" onClick={() => action.setConfirm(true)} disabled={n < 3}>
-          Провести жеребьёвку
+          {t('Провести жеребьёвку')}
         </button>
       </div>
-      {n < 3 && <small className="muted">Осталось: минимум 3 участника — позовите ещё {3 - n}.</small>}
+      {n < 3 && <small className="muted">{t('Осталось: минимум 3 участника — позовите ещё {n}.', { n: 3 - n })}</small>}
       {action.sheet}
     </section>
   );
@@ -460,45 +461,45 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
     <Sheet
       open={open}
       onClose={onClose}
-      title="Параметры группы"
+      title={t('Параметры группы')}
       footer={
         <button className="btn btn-primary btn-block" disabled={!name.trim() || !exchangeDate || save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? 'Сохраняем…' : 'Сохранить'}
+          {save.isPending ? t('Сохраняем…') : t('Сохранить')}
         </button>
       }
     >
       <div className="stack-sm">
         <label className="field">
-          <span>Название</span>
+          <span>{t('Название')}</span>
           <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
-          <span>Бюджет, ₸</span>
+          <span>{t('Бюджет, ₸')}</span>
           <input className="input" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ''))} />
         </label>
         <div className="field">
-          <span>Дата вручения</span>
-          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawn ? dateInput(new Date()) : drawDate} label="Дата вручения" />
+          <span>{t('Дата вручения')}</span>
+          <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawn ? dateInput(new Date()) : drawDate} label={t('Дата вручения')} />
         </div>
         {g.status !== 'revealed' && <RevealTimeField value={reveal} onChange={setReveal} exchangeDate={exchangeDate} minDate={drawn ? dateInput(new Date()) : drawDate} drawLocal={drawn ? undefined : `${drawDate}T${drawTime}`} />}
         {!drawn && (
           <>
             <div className="field">
-              <span>Дата жеребьёвки</span>
+              <span>{t('Дата жеребьёвки')}</span>
               <DatePicker
                 value={drawDate}
                 onChange={(v) => {
                   setDrawDate(v);
                   if (exchangeDate < v) setExchangeDate(v);
                 }}
-                label="Дата жеребьёвки"
+                label={t('Дата жеребьёвки')}
               />
             </div>
             <div className="field">
-              <span>Время жеребьёвки</span>
-              <TimePicker value={drawTime} onChange={setDrawTime} label="Время жеребьёвки" minTime={drawDate === dateInput(new Date()) ? new Date().toTimeString().slice(0, 5) : undefined} />
+              <span>{t('Время жеребьёвки')}</span>
+              <TimePicker value={drawTime} onChange={setDrawTime} label={t('Время жеребьёвки')} minTime={drawDate === dateInput(new Date()) ? new Date().toTimeString().slice(0, 5) : undefined} />
             </div>
-            <Switch checked={autoDraw} onChange={setAutoDraw} label="Автожеребьёвка" hint="Пройдёт сама в назначенное время" />
+            <Switch checked={autoDraw} onChange={setAutoDraw} label={t('Автожеребьёвка')} hint={t('Пройдёт сама в назначенное время')} />
           </>
         )}
       </div>
@@ -522,13 +523,13 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
       // получателя больше нет: убираем из кеша, а не перезапрашиваем (перезапрос до обновления группы даёт 404)
       qc.removeQueries({ queryKey: ['recipient', g.id] });
       setUndo(false);
-      toast('Жеребьёвка отменена — группа снова открыта');
+      toast(t('Жеребьёвка отменена — группа снова открыта'));
     },
   });
 
   const remind = useAct(() => api(`/groups/${g.id}/remind`, { method: 'POST' }), {
-    onSuccess: () => toast('Напомнили всем'),
-    errors: { rate_limited: 'Напоминали совсем недавно — повторить можно через 10 минут' },
+    onSuccess: () => toast(t('Напомнили всем')),
+    errors: { rate_limited: t('Напоминали совсем недавно — повторить можно через 10 минут') },
   });
   const remove = useAct(() => api(`/groups/${g.id}`, { method: 'DELETE' }), {
     invalidate: [['groups']],
@@ -539,23 +540,23 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
     <div className="stack">
       <section className="card stack-sm">
         <div className="card-head">
-          <h2>Параметры</h2>
+          <h2>{t('Параметры')}</h2>
           <button className="btn btn-ghost-paper btn-sm" onClick={() => setEdit(true)}>
-            <Icon name="edit" size={16} /> Изменить
+            <Icon name="edit" size={16} /> {t('Изменить')}
           </button>
         </div>
         <ul className="facts">
           <li>
-            <span>Вручение</span>
+            <span>{t('Вручение')}</span>
             <strong>{dateRu(g.exchangeDate)}</strong>
           </li>
           <li>
-            <span>Раскрытие</span>
+            <span>{t('Раскрытие')}</span>
             <strong>{dateTimeRu(g.revealAt, g.tz)}</strong>
           </li>
           <li>
-            <span>Автожеребьёвка</span>
-            <strong>{g.autoDraw ? 'включена' : 'выключена'}</strong>
+            <span>{t('Автожеребьёвка')}</span>
+            <strong>{g.autoDraw ? t('включена') : t('выключена')}</strong>
           </li>
         </ul>
       </section>
@@ -570,9 +571,9 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
             g.status === 'drawn' ? (
               <div className="progress-remind">
                 <button className="btn btn-gold btn-sm" onClick={() => remind.mutate()} disabled={remind.isPending}>
-                  <Icon name="bell" size={16} /> Напомнить всем
+                  <Icon name="bell" size={16} /> {t('Напомнить всем')}
                 </button>
-                <small>Отправим всем участникам напоминание о дате вручения и подарках.</small>
+                <small>{t('Отправим всем участникам напоминание о дате вручения и подарках.')}</small>
               </div>
             ) : null
           }
@@ -581,16 +582,18 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
 
       {g.status === 'drawn' && (
         <section className={`card stack-sm ${goneCount ? 'card-alert' : ''}`}>
-          <h2>Провести жеребьёвку заново</h2>
+          <h2>{t('Провести жеребьёвку заново')}</h2>
           {goneCount > 0 ? (
             <p className="notice notice-warn">
-              {goneCount === 1 ? 'Один участник удалил аккаунт' : `${goneCount} участника удалили аккаунт`} — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.
+              {goneCount === 1
+                ? t('Один участник удалил аккаунт — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.')
+                : t('{goneCount} участника удалили аккаунт — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.', { goneCount })}
             </p>
           ) : (
-            <p className="muted">Если кто-то ушёл или нужно добавить человека — отмените жеребьёвку. Группа снова откроется для вступления.</p>
+            <p className="muted">{t('Если кто-то ушёл или нужно добавить человека — отмените жеребьёвку. Группа снова откроется для вступления.')}</p>
           )}
           <button className="btn btn-ghost-paper btn-block" onClick={() => setUndo(true)}>
-            Отменить жеребьёвку
+            {t('Отменить жеребьёвку')}
           </button>
         </section>
       )}
@@ -598,7 +601,7 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
       {open && (
         <div className="danger-zone">
           <button className="btn btn-link-danger" onClick={() => setDel(true)}>
-            Удалить группу
+            {t('Удалить группу')}
           </button>
         </div>
       )}
@@ -606,25 +609,25 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
       <ConfirmSheet
         open={undo}
         onClose={() => setUndo(false)}
-        title="Отменить жеребьёвку?"
-        confirmLabel="Отменить жеребьёвку"
+        title={t('Отменить жеребьёвку?')}
+        confirmLabel={t('Отменить жеребьёвку')}
         danger
         busy={cancel.isPending}
         onConfirm={() => cancel.mutate()}
       >
-        <p>Текущие пары, анонимные чаты и отметки «купил» и «получил» удалятся. Ушедшие участники уйдут из группы. Всем придёт уведомление, что будут новые пары.</p>
-        <p>Вы по-прежнему не узнаете, кто кому дарил.</p>
+        <p>{t('Текущие пары, анонимные чаты и отметки «купил» и «получил» удалятся. Ушедшие участники уйдут из группы. Всем придёт уведомление, что будут новые пары.')}</p>
+        <p>{t('Вы по-прежнему не узнаете, кто кому дарил.')}</p>
       </ConfirmSheet>
       <ConfirmSheet
         open={del}
         onClose={() => setDel(false)}
-        title="Удалить группу?"
-        confirmLabel="Удалить"
+        title={t('Удалить группу?')}
+        confirmLabel={t('Удалить')}
         danger
         busy={remove.isPending}
         onConfirm={() => remove.mutate()}
       >
-        <p>Группа «{g.name}» исчезнет у всех участников вместе с вишлистами. Это нельзя отменить.</p>
+        <p>{t('Группа «{name}» исчезнет у всех участников вместе с вишлистами. Это нельзя отменить.', { name: g.name })}</p>
       </ConfirmSheet>
     </div>
   );

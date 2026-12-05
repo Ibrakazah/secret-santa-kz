@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
+import { t } from '../i18n';
 /** Нижняя шторка на мобильном, по центру на широком экране. */
 export function Sheet({
   open,
@@ -65,7 +66,7 @@ export function Sheet({
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
           <h2 id={titleId}>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
+          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
             <Icon name="x" />
           </button>
         </div>
@@ -104,10 +105,10 @@ export function ConfirmSheet({
       footer={
         <div className="row-btns">
           <button className="btn btn-ghost-paper" onClick={onClose} disabled={busy}>
-            Отмена
+            {t('Отмена')}
           </button>
           <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
-            {busy ? 'Секунду…' : confirmLabel}
+            {busy ? t('Секунду…') : confirmLabel}
           </button>
         </div>
       }

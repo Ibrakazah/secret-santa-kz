@@ -2,25 +2,26 @@ import { CATEGORIES } from '../../shared/gifts';
 import { CategoryGlyph } from './GiftCard';
 import { ANSWER_MAX, interestQuestions, type AnswerValue, type InterestAnswers, type InterestDetails, type InterestQuestion } from '../../shared/quiz';
 
+import { t } from '../i18n';
 const CAT = new Map(CATEGORIES.map((c) => [c.id, c] as const));
 
 /** Заголовки блоков уточнений: вопрос человеческим языком вместо названия категории. */
 const HEADINGS: Record<string, string> = {
-  music: 'Что слушаете?',
-  coffee: 'Как пьёте кофе и чай?',
-  books: 'Что читаете?',
-  games: 'Во что играете?',
-  sport: 'Каким спортом занимаетесь?',
-  art: 'Чем творите?',
-  photo: 'Что и чем снимаете?',
-  travel: 'Как путешествуете?',
-  home: 'Какой уют вам по душе?',
-  tech: 'Какая у вас техника?',
-  food: 'Что любите поесть?',
-  plants: 'Какие растения у вас живут?',
-  beauty: 'Как отдыхаете и заботитесь о себе?',
+  music: t('Что слушаете?'),
+  coffee: t('Как пьёте кофе и чай?'),
+  books: t('Что читаете?'),
+  games: t('Во что играете?'),
+  sport: t('Каким спортом занимаетесь?'),
+  art: t('Чем творите?'),
+  photo: t('Что и чем снимаете?'),
+  travel: t('Как путешествуете?'),
+  home: t('Какой уют вам по душе?'),
+  tech: t('Какая у вас техника?'),
+  food: t('Что любите поесть?'),
+  plants: t('Какие растения у вас живут?'),
+  beauty: t('Как отдыхаете и заботитесь о себе?'),
 };
-export const headingOf = (interestId: string) => HEADINGS[interestId] ?? CAT.get(interestId)?.title ?? 'Расскажите подробнее';
+export const headingOf = (interestId: string) => HEADINGS[interestId] ?? (CAT.get(interestId) ? t(CAT.get(interestId)!.title) : t('Расскажите подробнее'));
 
 /** Интересы, по которым есть уточняющие вопросы. */
 export const interestsWithQuestions = (interests: string[]) => interests.filter((i) => interestQuestions(i).length > 0);
@@ -33,12 +34,12 @@ function Question({ q, value, onChange }: { q: InterestQuestion; value: AnswerVa
     const s = typeof value === 'string' ? value : '';
     return (
       <label className="field gq-q">
-        <span>{q.label}</span>
+        <span>{t(q.label)}</span>
         <input
           className="input"
           value={s}
           maxLength={ANSWER_MAX}
-          placeholder={q.placeholder}
+          placeholder={q.placeholder ? t(q.placeholder) : undefined}
           onChange={(e) => onChange(e.target.value ? e.target.value : undefined)}
           enterKeyHint="next"
         />
@@ -54,12 +55,12 @@ function Question({ q, value, onChange }: { q: InterestQuestion; value: AnswerVa
     } else onChange(picked[0] === id ? undefined : id);
   };
   return (
-    <div className="field gq-q" role="group" aria-label={q.label}>
-      <span>{q.label}{multi && <small className="gq-hint"> — можно несколько</small>}</span>
+    <div className="field gq-q" role="group" aria-label={t(q.label)}>
+      <span>{t(q.label)}{multi && <small className="gq-hint"> {t('— можно несколько')}</small>}</span>
       <div className="pick-grid">
         {q.options!.map((o) => (
           <button key={o.id} type="button" className={`pick gq-pick ${picked.includes(o.id) ? 'on' : ''}`} aria-pressed={picked.includes(o.id)} onClick={() => toggle(o.id)}>
-            {o.label}
+            {t(o.label)}
           </button>
         ))}
       </div>
@@ -108,7 +109,7 @@ export function InterestDetailsForm({ interests, details, onChange, openId, onOp
               <span className="gq-emoji" aria-hidden="true"><CategoryGlyph id={id} title={c?.title ?? id} size={28} /></span>
               <span className="gq-head-text">
                 <strong>{headingOf(id)}</strong>
-                <small>{c?.title}{n ? ` · отвечено: ${n}` : ' · можно пропустить'}</small>
+                <small>{c ? t(c.title) : ''}{n ? ` · ${t('отвечено: {n}', { n })}` : ` · ${t('можно пропустить')}`}</small>
               </span>
               <span className="gq-chev" aria-hidden="true">{open ? '−' : '+'}</span>
             </button>
@@ -128,7 +129,7 @@ export function RecipientTags({ details }: { details: InterestDetails }) {
         .map((q) => {
           const v = answers?.[q.id];
           if (v === undefined) return null;
-          const tags = (Array.isArray(v) ? v : [v]).map((x) => (q.type === 'text' ? x : q.options?.find((o) => o.id === x)?.label ?? x)).filter(Boolean);
+          const tags = (Array.isArray(v) ? v : [v]).map((x) => (q.type === 'text' ? x : t(q.options?.find((o) => o.id === x)?.label ?? x))).filter(Boolean);
           return tags.length ? { q, tags } : null;
         })
         .filter((x): x is { q: InterestQuestion; tags: string[] } => !!x);
@@ -142,10 +143,10 @@ export function RecipientTags({ details }: { details: InterestDetails }) {
         const c = CAT.get(b.id);
         return (
           <div key={b.id} className="gtags-block" style={{ ['--tint' as string]: c?.tint ?? 'var(--cran)' }}>
-            <h3 className="gtags-title"><CategoryGlyph id={b.id} title={c?.title ?? b.id} size={18} />{c?.title ?? b.id}</h3>
+            <h3 className="gtags-title"><CategoryGlyph id={b.id} title={c?.title ?? b.id} size={18} />{c ? t(c.title) : b.id}</h3>
             {b.rows.map(({ q, tags }) => (
               <div key={q.id} className="gtags-row">
-                <small>{q.label}</small>
+                <small>{t(q.label)}</small>
                 <ul>
                   {tags.map((t, i) => (
                     <li key={i} className={`gtag ${q.type === 'text' ? 'gtag-text' : ''}`}>{t}</li>

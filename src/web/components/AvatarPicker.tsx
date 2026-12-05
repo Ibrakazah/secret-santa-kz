@@ -3,6 +3,7 @@ import type { Avatar as AvatarId } from '../../shared/api';
 import { AVATAR_IDS, AVATAR_LABELS } from '../lib/avatars';
 import { Avatar } from './Avatar';
 
+import { t } from '../i18n';
 /**
  * Выбор аватара. Без `limit` показывает весь набор (как раньше).
  * С `limit` — первые N + кнопка «Ещё», выбранный аватар всегда виден.
@@ -17,7 +18,7 @@ export function AvatarPicker({ value, onChange, limit }: { value: AvatarId; onCh
   }
   return (
     <div className="avatar-picker">
-      <div className="avatar-grid" role="radiogroup" aria-label="Аватар">
+      <div className="avatar-grid" role="radiogroup" aria-label={t('Аватар')}>
         {ids.map((a) => (
           <button
             key={a}
@@ -33,7 +34,7 @@ export function AvatarPicker({ value, onChange, limit }: { value: AvatarId; onCh
         ))}
         {limit != null && (
           <button type="button" className="avatar-more" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-            {all ? 'Меньше' : 'Ещё'}
+            {all ? t('Меньше') : t('Ещё')}
           </button>
         )}
       </div>

@@ -1,6 +1,7 @@
 import { dateInput, localInputToIso } from '../lib/format';
 import { DatePicker, TimePicker } from './DatePicker';
 
+import { t } from '../i18n';
 /** custom=false — «как по умолчанию»: день вручения, 12:00 (следует за датой вручения). */
 export type RevealTimeState = { custom: boolean; date: string; time: string };
 
@@ -34,22 +35,22 @@ export function RevealTimeField({
   const nowTime = new Date().toTimeString().slice(0, 5);
   return (
     <div className="field">
-      <span id="reveal-time-label">Время раскрытия</span>
+      <span id="reveal-time-label">{t('Время раскрытия')}</span>
       <div className="rv-time" role="group" aria-labelledby="reveal-time-label">
-        <DatePicker value={date} onChange={(d) => onChange({ custom: true, date: d, time })} min={minDate} chips={[]} label="Дата раскрытия" />
-        <TimePicker value={time} onChange={(t) => onChange({ custom: true, date, time: t })} label="Время раскрытия" minTime={date === dateInput(new Date()) ? nowTime : undefined} />
+        <DatePicker value={date} onChange={(d) => onChange({ custom: true, date: d, time })} min={minDate} chips={[]} label={t('Дата раскрытия')} />
+        <TimePicker value={time} onChange={(t) => onChange({ custom: true, date, time: t })} label={t('Время раскрытия')} minTime={date === dateInput(new Date()) ? nowTime : undefined} />
         <small className="rv-time-note">
-          Все пары раскроются одновременно.{' '}
+          {t('Все пары раскроются одновременно.')}{' '}
           {value.custom ? (
             <button type="button" className="btn-link" onClick={() => onChange(defaultRevealState())}>
-              Сбросить: в день вручения в 12:00
+              {t('Сбросить: в день вручения в 12:00')}
             </button>
           ) : (
-            'По умолчанию: в день вручения в 12:00.'
+            t('По умолчанию: в день вручения в 12:00.')
           )}
         </small>
         {defaultTooEarly && (
-          <small className="notice notice-warn">12:00 дня вручения раньше жеребьёвки: пары раскроются через час после неё. Чтобы выбрать другое время, поменяйте дату или время выше.</small>
+          <small className="notice notice-warn">{t('12:00 дня вручения раньше жеребьёвки: пары раскроются через час после неё. Чтобы выбрать другое время, поменяйте дату или время выше.')}</small>
         )}
       </div>
     </div>

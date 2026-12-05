@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Фото подарка к благодарности (ADR-35): перекодируем на устройстве в JPEG ≤ 1024 px по длинной стороне.
 // Перерисовка через canvas выбрасывает EXIF целиком (геометку, модель телефона, время съёмки) — на сервер уходят только пиксели.
 
@@ -26,7 +27,7 @@ async function decode(file: File): Promise<{ src: CanvasImageSource; w: number; 
       await img.decode();
     } catch {
       // браузер не умеет этот формат (чаще всего HEIC с iPhone в Chrome на компьютере) — сообщение браузера английское
-      throw new Error('Не получилось открыть фото. Попробуйте JPG или PNG — на iPhone можно сделать скриншот снимка');
+      throw new Error(t('Не получилось открыть фото. Попробуйте JPG или PNG — на iPhone можно сделать скриншот снимка'));
     }
     return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: () => {} };
   } finally {
@@ -46,10 +47,10 @@ async function blobToBase64(blob: Blob) {
 
 /** Любая картинка → JPEG ≤ 1024 px и ≤ ~250 КБ. Если не влезает с качеством 0.8, снижаем качество, затем размер. */
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
-  if (!file.type.startsWith('image/') && file.type !== '') throw new Error('Это не картинка');
+  if (!file.type.startsWith('image/') && file.type !== '') throw new Error(t('Это не картинка'));
   const img = await decode(file);
   try {
-    if (!img.w || !img.h) throw new Error('Не удалось прочитать фото');
+    if (!img.w || !img.h) throw new Error(t('Не удалось прочитать фото'));
     let side = PHOTO_MAX_SIDE;
     for (let attempt = 0; attempt < 4; attempt++) {
       const k = Math.min(1, side / Math.max(img.w, img.h));
@@ -59,20 +60,20 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Браузер не умеет обрабатывать фото');
+      if (!ctx) throw new Error(t('Браузер не умеет обрабатывать фото'));
       ctx.fillStyle = '#fff'; // прозрачный PNG иначе станет чёрным
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img.src, 0, 0, w, h);
       for (const q of [0.8, 0.7, 0.6]) {
         const blob = await toBlob(canvas, q);
-        if (!blob) throw new Error('Не удалось сжать фото');
+        if (!blob) throw new Error(t('Не удалось сжать фото'));
         if (blob.size <= PHOTO_TARGET_BYTES) {
           return { base64: await blobToBase64(blob), bytes: blob.size, previewUrl: URL.createObjectURL(blob) };
         }
       }
       side = Math.round(side * 0.75);
     }
-    throw new Error('Фото слишком детальное, выберите другое');
+    throw new Error(t('Фото слишком детальное, выберите другое'));
   } finally {
     img.close();
   }

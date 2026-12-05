@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { draftKey, readDraft, writeDraft } from '../lib/drafts';
 import type { ChatSide, Message } from '../../shared/api';
 import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
-import { timeRu } from '../lib/format';
+import { dfmt, timeRu } from '../lib/format';
 import { Avatar, SantaSilhouette } from '../components/Avatar';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { noteTab, useMarkNotesRead } from '../lib/notes';
 
+import { locale, t } from '../i18n';
 /** Текст сообщения: скрытые сервером фрагменты (▒▒▒) выделены и поясняют, почему скрыты. */
 function MessageText({ m }: { m: Message }) {
   if (!m.masked) return <p>{m.text}</p>;
@@ -18,7 +19,7 @@ function MessageText({ m }: { m: Message }) {
       <p>
         {m.text.split(/(▒+)/).map((part, i) =>
           part.startsWith('▒') ? (
-            <span key={i} className="mask" tabIndex={0} role="img" aria-label="Имя скрыто для анонимности" title="Имя скрыто для анонимности">
+            <span key={i} className="mask" tabIndex={0} role="img" aria-label={t('Имя скрыто для анонимности')} title={t('Имя скрыто для анонимности')}>
               {part}
             </span>
           ) : (
@@ -26,7 +27,7 @@ function MessageText({ m }: { m: Message }) {
           ),
         )}
       </p>
-      <small className="bubble-masknote">Имя скрыто для анонимности</small>
+      <small className="bubble-masknote">{t('Имя скрыто для анонимности')}</small>
     </>
   );
 }
@@ -41,12 +42,12 @@ function dayLabel(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
   const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (dayKey(iso) === dayKey(now.toISOString())) return 'Сегодня';
-  if (dayKey(iso) === dayKey(yest.toISOString())) return 'Вчера';
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }).replace(/\s?г\.$/, '');
+  if (dayKey(iso) === dayKey(now.toISOString())) return t('Сегодня');
+  if (dayKey(iso) === dayKey(yest.toISOString())) return t('Вчера');
+  return dfmt(d, { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
-const STARTERS = ['Какой у тебя любимый цвет?', 'Есть ли аллергия?', 'Что ты давно хочешь?'];
+const STARTERS = [t('Какой у тебя любимый цвет?'), t('Есть ли аллергия?'), t('Что ты давно хочешь?')];
 
 type Unread = { total: number; recipient: number; santa: number };
 
@@ -129,13 +130,13 @@ function Conversation({
   }, [lastSeq, q.isPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = () => {
-    const t = text.trim();
+    const body = text.trim();
     // ref, а не post.isPending: состояние мутации доходит до рендера через setTimeout(0),
     // и два быстрых Enter успевали отправить одно сообщение дважды.
-    if (!t || sending.current) return;
+    if (!body || sending.current) return;
     sending.current = true;
     writeDraft(dKey, '');
-    post.mutate(t, {
+    post.mutate(body, {
       onSettled: () => {
         sending.current = false;
       },
@@ -148,7 +149,7 @@ function Conversation({
         if (!a || a === document.body || (a as HTMLElement).classList?.contains('send-btn')) inputRef.current?.focus({ preventScroll: true });
         if (sent.masked) {
           // сервер скрыл имя или контакт: мягко объясняем, что так и задумано
-          toast('Мы скрыли имя или контакт, чтобы вы остались анонимными', 'info');
+          toast(t('Мы скрыли имя или контакт, чтобы вы остались анонимными'), 'info');
           setHit(true);
           setTimeout(() => setHit(false), 6000);
         }
@@ -166,15 +167,15 @@ function Conversation({
         </div>
       </div>
       <div className="chat-log" role="log" aria-live="polite" aria-relevant="additions">
-        {q.isPending ? <Spinner label="Открываем чат…" /> : q.isError && msgs.length === 0 ? (
+        {q.isPending ? <Spinner label={t('Открываем чат…')} /> : q.isError && msgs.length === 0 ? (
           <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
         ) : msgs.length === 0 ? (
           <div className="chat-empty">
-            <Empty art={<Illu name="chat-empty" size={120} />} title="Пока ни слова">
-              {side === 'recipient' ? 'Напишите первым — получатель не узнает, кто вы.' : 'Тайный Санта ещё не писал. Можно написать первым.'}
+            <Empty art={<Illu name="chat-empty" size={120} />} title={t('Пока ни слова')}>
+              {side === 'recipient' ? t('Напишите первым — получатель не узнает, кто вы.') : t('Тайный Санта ещё не писал. Можно написать первым.')}
             </Empty>
             {side === 'recipient' && (
-              <div className="chat-starters" role="group" aria-label="Заготовки вопросов">
+              <div className="chat-starters" role="group" aria-label={t('Заготовки вопросов')}>
                 {STARTERS.map((t) => (
                   <button key={t} type="button" className="chat-pick" onClick={() => { setText(t); inputRef.current?.focus(); }}>
                     {t}
@@ -220,8 +221,8 @@ function Conversation({
           rows={1}
           value={text}
           maxLength={1000}
-          placeholder={side === 'recipient' ? 'Сообщение получателю…' : 'Ответить Санте…'}
-          aria-label="Сообщение"
+          placeholder={side === 'recipient' ? t('Сообщение получателю…') : t('Ответить Санте…')}
+          aria-label={t('Сообщение')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -233,14 +234,14 @@ function Conversation({
         <button
           className="send-btn"
           disabled={!text.trim() || post.isPending}
-          aria-label="Отправить"
+          aria-label={t('Отправить')}
           // касание кнопки не уводит фокус из поля: клавиатура телефона остаётся открытой
           onPointerDown={(e) => e.preventDefault()}
         >
           <Icon name="send" size={20} />
         </button>
         <p className={`composer-note ${hit ? 'hit' : ''}`}>
-          {hit ? 'Мы скрыли имя или контакт, чтобы вы остались анонимными.' : 'Не называйте имён и контактов: они скрываются автоматически.'}
+          {hit ? t('Мы скрыли имя или контакт, чтобы вы остались анонимными.') : t('Не называйте имён и контактов: они скрываются автоматически.')}
         </p>
       </form>
     </div>
@@ -257,10 +258,10 @@ export function ChatSection({ groupId, side, jump }: { groupId: string; side: Ch
     <section className="chat-section stack-sm" id="chat" aria-labelledby={hid}>
       <div className="chat-section-head">
         <h2 id={hid} className="section-title">
-          {side === 'recipient' ? 'Тайный чат с получателем' : 'Тайный чат с Сантой'}
+          {side === 'recipient' ? t('Тайный чат с получателем') : t('Тайный чат с Сантой')}
         </h2>
         <p className="on-dark small">
-          {side === 'recipient' ? 'Спросите о вкусах — получатель увидит только «Тайный Санта».' : 'Санта может задать вопрос о подарке. Кто он — узнаете при раскрытии.'}
+          {side === 'recipient' ? t('Спросите о вкусах — получатель увидит только «Тайный Санта».') : t('Санта может задать вопрос о подарке. Кто он — узнаете при раскрытии.')}
         </p>
       </div>
       {side === 'recipient' ? (
@@ -270,14 +271,14 @@ export function ChatSection({ groupId, side, jump }: { groupId: string; side: Ch
           active
           jump={jump}
           other={{
-            name: rec.data?.name ?? 'Получатель',
+            name: rec.data?.name ?? t('Получатель'),
             avatar: rec.data ? <Avatar id={rec.data.avatar} size={34} /> : <SantaSilhouette size={34} />,
             head: rec.data ? <Avatar id={rec.data.avatar} size={36} /> : <SantaSilhouette size={36} />,
-            note: 'Он(а) не знает, кто вы',
+            note: t('Он(а) не знает, кто вы'),
           }}
         />
       ) : (
-        <Conversation groupId={groupId} side="santa" active jump={jump} other={{ name: 'Тайный Санта', avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: 'Вы не знаете, кто это' }} />
+        <Conversation groupId={groupId} side="santa" active jump={jump} other={{ name: t('Тайный Санта'), avatar: <SantaSilhouette size={34} />, head: <Illu name="santa-silhouette" size={36} />, note: t('Вы не знаете, кто это') }} />
       )}
     </section>
   );

@@ -11,15 +11,16 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { RevealTimeField, defaultRevealState, revealIso } from '../components/RevealTimeField';
 
+import { locale, t } from '../i18n';
 const BUDGETS = [5000, 10000, 15000, 20000];
-const nf = new Intl.NumberFormat('ru-RU');
+const nf = new Intl.NumberFormat(locale());
 const nbsp = (n: number) => `${nf.format(n).replace(/\s/g, '\u00a0')}\u00a0₸`;
 type BudgetMode = 'preset' | 'custom' | 'none';
 
 const dayDiff = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000);
 
 export function NewGroupPage() {
-  useTitle('Новая группа');
+  useTitle(t('Новая группа'));
   const nav = useNavigate();
   const now = new Date();
   const todayStr = dateInput(now);
@@ -66,22 +67,22 @@ export function NewGroupPage() {
   const budgetNum = mode === 'none' ? 0 : Math.max(0, Math.round(Number(budget) || 0));
   const exchangeNote = useMemo(() => {
     const n = dayDiff(drawDate, exchangeDate);
-    if (n <= 0) return 'в день жеребьёвки';
-    return `через ${n} ${plural(n, 'день', 'дня', 'дней')} после жеребьёвки`;
+    if (n <= 0) return t('в день жеребьёвки');
+    return t('через {n} {unit} после жеребьёвки', { n, unit: plural(n, 'день', 'дня', 'дней') });
   }, [drawDate, exchangeDate]);
   const exchangeChips = useMemo(
-    () => [{ label: 'Через 3 дня', value: shiftDate(drawDate, 3) }, { label: 'Через неделю', value: shiftDate(drawDate, 7) }, ...newYearChips(drawDate)],
+    () => [{ label: t('Через 3 дня'), value: shiftDate(drawDate, 3) }, { label: t('Через неделю'), value: shiftDate(drawDate, 7) }, ...newYearChips(drawDate)],
     [drawDate],
   );
-  const missing = [!name.trim() && 'название', revealBad && 'время раскрытия'].filter(Boolean) as string[];
+  const missing = [!name.trim() && t('название'), revealBad && t('время раскрытия')].filter(Boolean) as string[];
   const drawLabel = `${dateRu(drawDate, false)}, ${drawTime}`;
 
   return (
     <div className="stack np">
       <Link to="/" className="back-link">
-        <Icon name="back" size={18} /> Мои группы
+        <Icon name="back" size={18} /> {t('Мои группы')}
       </Link>
-      <h1>Новая группа</h1>
+      <h1>{t('Новая группа')}</h1>
       <form
         className="card postcard np-form"
         onSubmit={(e) => {
@@ -90,17 +91,17 @@ export function NewGroupPage() {
         }}
       >
         <section className="np-sec" aria-labelledby="np-s-group">
-          <h2 className="np-sec-title" id="np-s-group">Группа</h2>
+          <h2 className="np-sec-title" id="np-s-group">{t('Группа')}</h2>
           <label className="field">
-            <span>Название</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Офис 2026" required autoComplete="off" />
+            <span>{t('Название')}</span>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={t('Офис 2026')} required autoComplete="off" />
           </label>
         </section>
 
         <section className="np-sec" aria-labelledby="np-s-budget">
-          <h2 className="np-sec-title" id="np-s-budget">Бюджет</h2>
+          <h2 className="np-sec-title" id="np-s-budget">{t('Бюджет')}</h2>
           <div className="field">
-            <span id="budget-label">Бюджет подарка</span>
+            <span id="budget-label">{t('Бюджет подарка')}</span>
             <div className="np-budget" role="group" aria-labelledby="budget-label">
               {BUDGETS.map((b) => {
                 const sel = mode === 'preset' && budget === String(b);
@@ -122,10 +123,10 @@ export function NewGroupPage() {
             </div>
             <div className="np-budget-more">
               <button type="button" className={`dp-chip ${mode === 'custom' ? 'sel' : ''}`} aria-pressed={mode === 'custom'} onClick={() => setMode('custom')}>
-                Другая
+                {t('Другая')}
               </button>
               <button type="button" className={`dp-chip ${mode === 'none' ? 'sel' : ''}`} aria-pressed={mode === 'none'} onClick={() => setMode('none')}>
-                Без лимита
+                {t('Без лимита')}
               </button>
             </div>
             {mode === 'custom' && (
@@ -135,8 +136,8 @@ export function NewGroupPage() {
                   inputMode="numeric"
                   value={budget ? nf.format(Number(budget)) : ''}
                   onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
-                  aria-label="Своя сумма бюджета в тенге"
-                  placeholder="Своя сумма"
+                  aria-label={t('Своя сумма бюджета в тенге')}
+                  placeholder={t('Своя сумма')}
                   autoFocus
                 />
                 <span className="budget-cur" aria-hidden="true">₸</span>
@@ -146,37 +147,37 @@ export function NewGroupPage() {
         </section>
 
         <section className="np-sec" aria-labelledby="np-s-dates">
-          <h2 className="np-sec-title" id="np-s-dates">Сроки</h2>
+          <h2 className="np-sec-title" id="np-s-dates">{t('Сроки')}</h2>
           <div className="field">
-            <span>Жеребьёвка</span>
-            <DatePicker value={drawDate} onChange={pickDrawDate} label="Дата жеребьёвки" />
-            <TimePicker value={drawTime} onChange={setDrawTime} label="Время жеребьёвки" minTime={drawDate === todayStr ? nowTime : undefined} />
+            <span>{t('Жеребьёвка')}</span>
+            <DatePicker value={drawDate} onChange={pickDrawDate} label={t('Дата жеребьёвки')} />
+            <TimePicker value={drawTime} onChange={setDrawTime} label={t('Время жеребьёвки')} minTime={drawDate === todayStr ? nowTime : undefined} />
           </div>
           <div className="field">
-            <span>Вручение подарков</span>
-            <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawDate} label="Дата вручения подарков" chips={exchangeChips} />
+            <span>{t('Вручение подарков')}</span>
+            <DatePicker value={exchangeDate} onChange={setExchangeDate} min={drawDate} label={t('Дата вручения подарков')} chips={exchangeChips} />
             <small className="np-note">{exchangeNote}</small>
           </div>
 
           <RevealTimeField value={reveal} onChange={setReveal} exchangeDate={exchangeDate} minDate={drawDate} drawLocal={drawAt} />
-          {revealBad && <p className="notice notice-warn">Раскрытие не может быть раньше жеребьёвки. Выберите время позже.</p>}
+          {revealBad && <p className="notice notice-warn">{t('Раскрытие не может быть раньше жеребьёвки. Выберите время позже.')}</p>}
 
           <Switch
             checked={autoDraw}
             onChange={setAutoDraw}
-            label="Автожеребьёвка"
-            hint={autoDraw ? 'Жеребьёвка пройдёт сама в назначенное время' : 'Выключена: вы запустите жеребьёвку вручную'}
+            label={t('Автожеребьёвка')}
+            hint={autoDraw ? t('Жеребьёвка пройдёт сама в назначенное время') : t('Выключена: вы запустите жеребьёвку вручную')}
           />
         </section>
 
         <div className="np-dock">
-          <div className="np-invite" aria-label="Предпросмотр приглашения">
+          <div className="np-invite" aria-label={t('Предпросмотр приглашения')}>
             <Avatar id={me?.avatar ?? 'santa'} size={40} className="np-invite-ava" />
             <div className="np-invite-text">
-              <span className="np-invite-eye">Вас приглашает {me?.name ?? 'организатор'}</span>
-              <strong className={name.trim() ? '' : 'empty'}>{name.trim() || 'Название группы'}</strong>
+              <span className="np-invite-eye">{t('Вас приглашает {organizerName}', { organizerName: me?.name ?? t('организатор') })}</span>
+              <strong className={name.trim() ? '' : 'empty'}>{name.trim() || t('Название группы')}</strong>
               <span className="np-invite-meta">
-                {budgetNum > 0 ? `до\u00a0${nbsp(budgetNum)}` : 'без лимита'} · жеребьёвка {drawLabel}
+                {budgetNum > 0 ? t('до {sum}', { sum: nbsp(budgetNum) }).replace(' ', '\u00a0') : t('без лимита')} · {t('жеребьёвка {when}', { when: drawLabel })}
               </span>
             </div>
             <span className="np-invite-stamp" aria-hidden="true">
@@ -184,11 +185,11 @@ export function NewGroupPage() {
             </span>
           </div>
           <button className="btn btn-primary btn-block" disabled={missing.length > 0 || !drawAt || !exchangeDate || create.isPending}>
-            {create.isPending ? 'Создаём…' : 'Создать группу'}
+            {create.isPending ? t('Создаём…') : t('Создать группу')}
           </button>
           {missing.length > 0 && (
             <small className="np-why" aria-live="polite">
-              Осталось: {missing.join(', ')}
+              {t('Осталось: {list}', { list: missing.join(', ') })}
             </small>
           )}
         </div>

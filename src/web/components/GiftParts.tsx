@@ -3,6 +3,7 @@ import type { CatalogItem } from '../../shared/api';
 import { money } from '../lib/format';
 import { GiftPlaceholder } from './GiftIcon';
 
+import { locale, t } from '../i18n';
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
 /**
@@ -53,10 +54,10 @@ function PhotoInner({ url, title, category, className }: { url: string | null; t
 
 /** Ленточка-уголок: «Новинка» — проверена за последнюю неделю, «Хит» — совпало несколько интересов, иначе «Из каталога». */
 export function ribbonFor(item: Pick<CatalogItem, 'matched' | 'checkedAt'>): { label: string; kind: 'new' | 'hit' | 'cat' } {
-  if (item.matched >= 2) return { label: 'Хит', kind: 'hit' };
-  const t = item.checkedAt ? Date.parse(item.checkedAt) : NaN;
-  if (Number.isFinite(t) && Date.now() - t < 7 * 86_400_000) return { label: 'Новинка', kind: 'new' };
-  return { label: 'Из каталога', kind: 'cat' };
+  if (item.matched >= 2) return { label: t('Хит'), kind: 'hit' };
+  const at = item.checkedAt ? Date.parse(item.checkedAt) : NaN;
+  if (Number.isFinite(at) && Date.now() - at < 7 * 86_400_000) return { label: t('Новинка'), kind: 'new' };
+  return { label: t('Из каталога'), kind: 'cat' };
 }
 
 export function GiftRibbon({ label, kind = 'cat' }: { label: string; kind?: 'new' | 'hit' | 'cat' | 'idea' | 'special' }) {
@@ -65,13 +66,13 @@ export function GiftRibbon({ label, kind = 'cat' }: { label: string; kind?: 'new
 
 /** Золотая плашка цены. Цены всегда в тенге (чужая валюта пересчитывается с «≈»). */
 export function GiftPrice({ price, currency }: { price: number | null; currency?: string | null }) {
-  if (price == null || price <= 0) return <span className="gprice gprice-none">цена не указана</span>;
+  if (price == null || price <= 0) return <span className="gprice gprice-none">{t('цена не указана')}</span>;
   return <span className="gprice">{money(price, currency)}</span>;
 }
 
 /** Диапазон цены для идеи без конкретного товара: «5 000–12 000 ₸». */
 export function GiftPriceRange({ min, max }: { min: number; max: number }) {
-  const nf = new Intl.NumberFormat('ru-RU');
+  const nf = new Intl.NumberFormat(locale());
   return <span className="gprice">{min >= max ? `${nf.format(max)} ₸` : `${nf.format(min)}–${nf.format(max)} ₸`}</span>;
 }
 
@@ -88,7 +89,7 @@ export function GiftSparks() {
 /** Скелетон карточки, пока каталог грузится. */
 export function GiftSkeleton({ count = 3, compact = false }: { count?: number; compact?: boolean }) {
   return (
-    <div className={`gcard-grid ${compact ? 'compact' : ''}`} role="status" aria-label="Загружаем подарки">
+    <div className={`gcard-grid ${compact ? 'compact' : ''}`} role="status" aria-label={t('Загружаем подарки')}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={`gcard gcard-skel ${compact ? 'compact' : ''}`} aria-hidden="true">
           <div className="gphoto"><span className="gphoto-skel shimmer" /></div>

@@ -13,11 +13,13 @@ main.page:focus { outline: none; }
 .topbar { background: rgba(7, 28, 25, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .topbar-in { max-width: 688px; min-height: 56px; padding: 6px 16px; }
 @media (min-width: 1024px) { .topbar-in { max-width: 960px; } }
-.topbar .brand { gap: 8px; font-size: .82rem; line-height: 1; }
+.topbar .brand { gap: 8px; font-size: .82rem; line-height: 1; min-width: 0; flex: 0 1 auto; }
 .topbar .brand img { flex: none; }
-.topbar .brand-name { white-space: nowrap; font-size: .82rem; }
+.topbar .brand-name { white-space: nowrap; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 359px) { .topbar .brand-name { display: none; } }
-.topbar-right { position: relative; gap: 4px; }
+.topbar-right { position: relative; gap: 4px; flex: none; }
+/* «Жасырын Аяз Ата» длиннее «Тайного Санты»: на узком экране название уступает место кнопкам */
+@media (max-width: 420px) { .topbar-in { gap: 8px; } .lang-switch { min-width: 38px; } .topbar .brand-name { white-space: normal; line-height: 1.1; max-width: 8.5em; } }
 .me-chip { position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; background: transparent; flex: none; }
 .me-chip > :first-child { border-radius: 50%; transition: box-shadow var(--d-base) var(--ease-out); }
 .me-chip.active > :first-child { box-shadow: var(--ring-gold); }
@@ -71,3 +73,9 @@ section:first-child > .ntf-group { margin-top: 4px; }
 .toasts .toast-error .toast-ico { background: var(--cran); color: #fff; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .toasts .toast { animation: none; } .skip-link { transition: none; } }
+
+/* переключатель языка (ADR-40): нативный select поверх подписи — доступен с клавиатуры и экранного диктора */
+.lang-switch { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; border-radius: 12px; color: var(--snow, #fff); }
+.lang-switch select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.lang-switch-face { font: 800 .78rem/1 var(--font-body); letter-spacing: .04em; padding: 6px 7px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); pointer-events: none; }
+.lang-switch:focus-within .lang-switch-face { box-shadow: inset 0 0 0 2px var(--gold, #f2c14e); }

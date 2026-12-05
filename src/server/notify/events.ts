@@ -3,24 +3,37 @@
 import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DBorTx, DB } from '../db/index.js';
 import { notifications, users } from '../db/schema.js';
-import { botIdsAmong } from '../bots/store.js';
+import type { Lang } from '../../shared/api.js';
+import { asLang, sx } from '../i18n.js';
 
-type N = { userId: string; groupId: string | null; kind: string; title: string; body: string; link: string | null; dedupeKey?: string; createdAt?: Date };
+type Var = string | number | ((l: Lang) => string);
+/** title и body — русские шаблоны (ключи перевода из server/i18n.ts); переводятся на язык каждого получателя при записи. */
+type N = { userId: string; groupId: string | null; kind: string; title: string; body: string; vars?: Record<string, Var>; link: string | null; dedupeKey?: string; createdAt?: Date };
 
 async function push(tx: DBorTx, items: N[]) {
+  const ids = [...new Set(items.map((n) => n.userId))];
+  if (!ids.length) return;
+  const rows = await tx.select({ id: users.id, isBot: users.isBot, lang: users.lang }).from(users).where(inArray(users.id, ids));
+  const who = new Map(rows.map((r) => [r.id, r]));
   // ботам уведомления не нужны: они не входят в приложение и не получают Telegram
-  const bots = await botIdsAmong(tx, [...new Set(items.map((n) => n.userId))]);
-  items = items.filter((n) => !bots.has(n.userId));
+  items = items.filter((n) => who.get(n.userId) && !who.get(n.userId)!.isBot);
   if (!items.length) return;
   await tx
     .insert(notifications)
-    .values(items.map((n) => ({ ...n, dedupeKey: n.dedupeKey ?? null })))
+    .values(
+      items.map(({ vars, ...n }) => {
+        const l = asLang(who.get(n.userId)!.lang);
+        const v = vars && Object.fromEntries(Object.entries(vars).map(([k, x]) => [k, typeof x === 'function' ? x(l) : x]));
+        return { ...n, title: sx(l, n.title, v), body: sx(l, n.body, v), dedupeKey: n.dedupeKey ?? null };
+      }),
+    )
     .onConflictDoNothing({ target: notifications.dedupeKey });
 }
 
-const fmtDate = (d: string) => {
+const LOCALE: Record<Lang, string> = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-GB' };
+const fmtDate = (d: string, l: Lang) => {
   const [y, m, day] = d.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString(LOCALE[l], { day: 'numeric', month: 'long', timeZone: 'UTC' });
 };
 
 /**
@@ -53,7 +66,8 @@ export async function onDrawn(tx: DBorTx, g: { id: string; name: string }, membe
       groupId: g.id,
       kind: 'drawn',
       title: 'Жеребьёвка прошла',
-      body: `В группе «${g.name}» определились пары — посмотрите, кому вы дарите подарок.`,
+      body: 'В группе «{group}» определились пары — посмотрите, кому вы дарите подарок.',
+      vars: { group: g.name },
       link: `/g/${g.id}/give`,
       // жеребьёвку можно отменить и провести заново — тогда снова нужно уведомить
       dedupeKey: `drawn:${g.id}:${userId}:${Date.now()}`,
@@ -95,7 +109,8 @@ export async function onMessage(
       groupId: g.id,
       kind: 'message',
       title: 'Тайный Санта написал вам',
-      body: `Новое сообщение от вашего Тайного Санты в группе «${g.name}».`,
+      body: 'Новое сообщение от вашего Тайного Санты в группе «{group}».',
+      vars: { group: g.name },
       link: `/g/${g.id}/chat?side=santa`,
       dedupeKey: key,
       createdAt: now,
@@ -105,8 +120,9 @@ export async function onMessage(
       userId: a.giverId,
       groupId: g.id,
       kind: 'message',
-      title: `${receiverName} ответил(а)`,
-      body: `Ваш получатель в группе «${g.name}» прислал сообщение.`,
+      title: '{name} ответил(а)',
+      body: 'Ваш получатель в группе «{group}» прислал сообщение.',
+      vars: { name: receiverName, group: g.name },
       link: `/g/${g.id}/chat?side=recipient`,
       dedupeKey: key,
       createdAt: now,
@@ -121,7 +137,7 @@ export async function onReminder(
   kind: 'd3' | 'd1' | 'd0' | 'manual',
   dedupeSuffix: string,
 ) {
-  const when = { d3: 'через 3 дня', d1: 'завтра', d0: 'сегодня', manual: fmtDate(g.exchangeDate) }[kind];
+  const when = (l: Lang) => (kind === 'manual' ? fmtDate(g.exchangeDate, l) : sx(l, { d3: 'через 3 дня', d1: 'завтра', d0: 'сегодня' }[kind]));
   const title = kind === 'manual' ? 'Напоминание от организатора' : kind === 'd0' ? 'Сегодня день вручения!' : 'Скоро вручение подарков';
   await push(
     tx,
@@ -130,7 +146,8 @@ export async function onReminder(
       groupId: g.id,
       kind: 'reminder',
       title,
-      body: `Вручение подарков в группе «${g.name}» — ${when}. Не забудьте отметить «подарок куплен».`,
+      body: 'Вручение подарков в группе «{group}» — {when}. Не забудьте отметить «подарок куплен».',
+      vars: { group: g.name, when },
       link: `/g/${g.id}`,
       dedupeKey: `remind:${g.id}:${kind}:${dedupeSuffix}:${userId}`,
     })),
@@ -146,7 +163,8 @@ export async function onRevealed(tx: DBorTx, g: { id: string; name: string }, me
       groupId: g.id,
       kind: 'reveal',
       title: 'Раскрытие! Кто чей Санта',
-      body: `Сейчас раскроются все пары в группе «${g.name}» — загляните, кто был вашим Тайным Сантой.`,
+      body: 'Сейчас раскроются все пары в группе «{group}» — загляните, кто был вашим Тайным Сантой.',
+      vars: { group: g.name },
       link: `/g/${g.id}/reveal`,
       dedupeKey: `reveal:${g.id}:${userId}`,
     })),
@@ -159,7 +177,8 @@ export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; 
     groupId: g.id,
     kind: 'autodraw_fail',
     title: 'Автожеребьёвка не прошла',
-    body: `Группа «${g.name}»: ${reason} Автожеребьёвка выключена — проведите жеребьёвку вручную.`,
+    body: 'Группа «{group}»: {reason} Автожеребьёвка выключена — проведите жеребьёвку вручную.',
+    vars: { group: g.name, reason: (l: Lang) => sx(l, reason) },
     link: `/g/${g.id}`,
     dedupeKey: `autodraw_fail:${g.id}:${Date.now()}`,
   }]);
@@ -175,7 +194,8 @@ export async function onDrawCancelled(tx: DBorTx, g: { id: string; name: string 
       groupId: g.id,
       kind: 'draw_cancelled',
       title: 'Жеребьёвку проведут заново',
-      body: `Организатор группы «${g.name}» отменил жеребьёвку. Скоро будут новые пары — прежние больше не действуют.`,
+      body: 'Организатор группы «{group}» отменил жеребьёвку. Скоро будут новые пары — прежние больше не действуют.',
+      vars: { group: g.name },
       link: `/g/${g.id}`,
       dedupeKey: `undraw:${g.id}:${userId}:${stamp}`,
     })),
@@ -192,7 +212,8 @@ export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, 
       groupId: g.id,
       kind: 'pool',
       title: 'Складчина на подарок 🎁',
-      body: `В группе «${g.name}» собирают на подарок для ${receiverName}. Можно скинуться — получатель не узнает до раскрытия.`,
+      body: 'В группе «{group}» собирают на подарок для {name}. Можно скинуться — получатель не узнает до раскрытия.',
+      vars: { group: g.name, name: receiverName },
       link: `/g/${g.id}/give`,
       dedupeKey: `pool:${g.id}:${userId}:${stamp}`,
     })),
@@ -206,7 +227,8 @@ export async function onParcelSent(tx: DBorTx, g: { id: string; name: string }, 
     groupId: g.id,
     kind: 'parcel',
     title: edited ? 'Санта обновил данные посылки 📦' : 'Тайный Санта отправил вам подарок 📦',
-    body: `Группа «${g.name}»: где забрать и код — во вкладке «Мой Санта».`,
+    body: 'Группа «{group}»: где забрать и код — во вкладке «Мой Санта».',
+    vars: { group: g.name },
     link: `/g/${g.id}/santa`,
   }]);
 }
@@ -218,7 +240,8 @@ export async function onParcelReceived(tx: DBorTx, g: { id: string; name: string
     groupId: g.id,
     kind: 'parcel_got',
     title: 'Подарок забрали 🎉',
-    body: `Ваш получатель в группе «${g.name}» забрал посылку.`,
+    body: 'Ваш получатель в группе «{group}» забрал посылку.',
+    vars: { group: g.name },
     link: `/g/${g.id}/give`,
   }]);
 }
@@ -229,7 +252,8 @@ export async function onRecipientGone(tx: DBorTx, g: { id: string; name: string 
     groupId: g.id,
     kind: 'gone',
     title: 'Получатель удалил аккаунт',
-    body: `Ваш получатель в группе «${g.name}» удалил аккаунт. Организатор может провести жеребьёвку заново.`,
+    body: 'Ваш получатель в группе «{group}» удалил аккаунт. Организатор может провести жеребьёвку заново.',
+    vars: { group: g.name },
     link: `/g/${g.id}`,
   }]);
 }

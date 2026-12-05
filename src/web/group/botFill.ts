@@ -4,10 +4,11 @@ import { recommend } from '../../shared/gifts';
 import { api } from '../lib/api';
 import { fitsBudget } from '../lib/catalog';
 
+import { t } from '../i18n';
 export const botQs = (botId: string) => `asBot=${encodeURIComponent(botId)}`;
 
-const DONT = ['сладкое', 'парфюм', 'свечи', 'кружки', 'носки', 'игрушки'];
-const SIZES = ['Одежда M, обувь 41', 'Одежда S, обувь 37', 'Одежда L, обувь 43', 'Одежда XS, обувь 36', 'Одежда XL, обувь 44', 'Одежда M, обувь 39'];
+const DONT = [t('сладкое'), t('парфюм'), t('свечи'), t('кружки'), t('носки'), t('игрушки')];
+const SIZES = [t('Одежда M, обувь 41'), t('Одежда S, обувь 37'), t('Одежда L, обувь 43'), t('Одежда XS, обувь 36'), t('Одежда XL, обувь 44'), t('Одежда M, обувь 39')];
 
 const shuffle = <T,>(a: T[]): T[] => {
   const r = [...a];

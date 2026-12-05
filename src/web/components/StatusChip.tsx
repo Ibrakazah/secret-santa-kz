@@ -1,9 +1,10 @@
 import type { GroupStatus } from '../../shared/api';
 
+import { t } from '../i18n';
 const L: Record<GroupStatus, string> = {
-  open: 'Набор участников',
-  drawn: 'Жеребьёвка прошла',
-  revealed: 'Раскрытие',
+  open: t('Набор участников'),
+  drawn: t('Жеребьёвка прошла'),
+  revealed: t('Раскрытие'),
 };
 
 export function StatusChip({ status }: { status: GroupStatus }) {

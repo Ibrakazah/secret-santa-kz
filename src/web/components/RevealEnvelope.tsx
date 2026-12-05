@@ -1,5 +1,6 @@
 import { plural } from '../lib/format';
 
+import { t } from '../i18n';
 export type EnvState = 'sealed' | 'shaking' | 'cracked' | 'open';
 
 const STARS = [
@@ -27,7 +28,7 @@ export function RevealEnvelope({ state }: { state: EnvState }) {
         <div className="rv-env-back" />
         <div className="rv-letter">
           <Star size={22} />
-          <b>Кто кому дарил</b>
+          <b>{t('Кто кому дарил')}</b>
           <i />
           <i />
         </div>
@@ -59,15 +60,15 @@ export function splitLeft(totalSec: number) {
 
 /** Живой обратный отсчёт: дни, часы, минуты, секунды. Дни показываются, только если они есть. */
 export function RevealCountdown({ seconds }: { seconds: number }) {
-  const t = splitLeft(seconds);
+  const left = splitLeft(seconds);
   const cells = [
-    ...(t.d > 0 ? [{ v: String(t.d), u: plural(t.d, 'день', 'дня', 'дней'), k: 'd' }] : []),
-    { v: pad(t.h), u: plural(t.h, 'час', 'часа', 'часов'), k: 'h' },
-    { v: pad(t.m), u: plural(t.m, 'минута', 'минуты', 'минут'), k: 'm' },
-    { v: pad(t.s), u: plural(t.s, 'секунда', 'секунды', 'секунд'), k: 's' },
+    ...(left.d > 0 ? [{ v: String(left.d), u: plural(left.d, 'день', 'дня', 'дней'), k: 'd' }] : []),
+    { v: pad(left.h), u: plural(left.h, 'час', 'часа', 'часов'), k: 'h' },
+    { v: pad(left.m), u: plural(left.m, 'минута', 'минуты', 'минут'), k: 'm' },
+    { v: pad(left.s), u: plural(left.s, 'секунда', 'секунды', 'секунд'), k: 's' },
   ];
   return (
-    <div className="rv-count" role="timer" aria-label={`До раскрытия: ${t.d} дн ${t.h} ч ${t.m} мин ${t.s} с`}>
+    <div className="rv-count" role="timer" aria-label={t('До раскрытия: {d} дн {h} ч {m} мин {s} с', { d: left.d, h: left.h, m: left.m, s: left.s })}>
       {cells.map((c) => (
         <div key={c.k} className={`rv-cell rv-cell-${c.k}`}>
           <strong key={c.v}>{c.v}</strong>

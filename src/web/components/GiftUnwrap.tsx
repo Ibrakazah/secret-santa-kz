@@ -6,6 +6,7 @@ import { isUnwrapped, markUnwrapped } from '../lib/unwrap';
 import { chime } from '../lib/sound';
 import { haptic } from '../lib/telegram';
 
+import { t } from '../i18n';
 type Stage = 'wrapped' | 'opening' | 'done';
 
 /** Тайминги сцены распаковки, мс: бант → лента → крышка → получатель поднимается → обычная карточка. */
@@ -95,7 +96,7 @@ export function GiftUnwrap({ groupId, avatar, name, children }: { groupId: strin
 
   const live = (
     <p className="gu-sr" aria-live="polite">
-      {stage !== 'wrapped' ? `Ваш получатель: ${name}` : ''}
+      {stage !== 'wrapped' ? t('Ваш получатель: {name}', { name }) : ''}
     </p>
   );
 
@@ -107,9 +108,9 @@ export function GiftUnwrap({ groupId, avatar, name, children }: { groupId: strin
         <div className={fresh ? 'gu-after' : undefined}>{children}</div>
       ) : (
       <section className={`card postcard gu-card${stage === 'opening' ? ' gu-opening' : ''}`} aria-labelledby="gu-title">
-        <p className="eyebrow">Жеребьёвка прошла</p>
-        <h2 id="gu-title">Ваш получатель внутри</h2>
-        <p className="muted">Только вы узнаете, кто это. Даже организатор не знает.</p>
+        <p className="eyebrow">{t('Жеребьёвка прошла')}</p>
+        <h2 id="gu-title">{t('Ваш получатель внутри')}</h2>
+        <p className="muted">{t('Только вы узнаете, кто это. Даже организатор не знает.')}</p>
         <div className="gu-stage" ref={boxRef}>
           {/* коробку можно просто коснуться; для клавиатуры и экранного диктора — кнопка ниже */}
           <div className="gu-box" onClick={open} aria-hidden="true">
@@ -123,7 +124,7 @@ export function GiftUnwrap({ groupId, avatar, name, children }: { groupId: strin
           )}
         </div>
         <button type="button" className="btn btn-gold btn-lg btn-block gu-cta" onClick={open} disabled={stage !== 'wrapped'}>
-          Развязать бант
+          {t('Развязать бант')}
         </button>
       </section>
       )}

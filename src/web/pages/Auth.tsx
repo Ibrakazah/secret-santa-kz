@@ -16,12 +16,13 @@ import { AVATAR_IDS } from '../lib/avatars';
 import { useTgAuthError } from '../components/TgBridge';
 import { onTablistKeyDown } from '../lib/tabs';
 
+import { t } from '../i18n';
 export function AuthPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const inviteCode = /^\/j\/([^/?#]+)/.exec(next)?.[1];
   const invitePreview = useInvite(inviteCode ? decodeURIComponent(inviteCode) : '', !!inviteCode);
-  useTitle('Вход');
+  useTitle(t('Вход'));
   const tgError = useTgAuthError();
   const { data: me, isPending } = useMe();
   const config = useQuery({ queryKey: ['auth-config'], queryFn: () => api<AuthConfig>('/auth/config'), retry: false });
@@ -42,7 +43,7 @@ export function AuthPage() {
         : api<Me>('/auth/register', { body: { email: email.trim(), password, name: regName.trim(), avatar: regAvatar } }),
     {
       onSuccess: () => resetSession(next),
-      errors: { unauthorized: 'Неверная почта или пароль', conflict: 'Эта почта уже занята — попробуйте войти' },
+      errors: { unauthorized: t('Неверная почта или пароль'), conflict: t('Эта почта уже занята — попробуйте войти') },
     },
   );
   const [name, setName] = useState('');
@@ -71,38 +72,38 @@ export function AuthPage() {
         ) : (
           <>
             <Illu name="pair" size={{ width: 280, height: 160 }} />
-            <h1>Кто-то уже думает, что вам подарить</h1>
+            <h1>{t('Кто-то уже думает, что вам подарить')}</h1>
             <p className="lead">
               {invite
-                ? 'Вас пригласили в группу обмена подарками. Войдите, чтобы вступить.'
-                : 'Анонимный обмен подарками: жеребьёвка, чат с неизвестным и раскрытие в день вручения.'}
+                ? t('Вас пригласили в группу обмена подарками. Войдите, чтобы вступить.')
+                : t('Анонимный обмен подарками: жеребьёвка, чат с неизвестным и раскрытие в день вручения.')}
             </p>
           </>
         )}
-        {showInvite && <h1 className="sr-only">Вход в Тайного Санту</h1>}
+        {showInvite && <h1 className="sr-only">{t('Вход в Тайного Санту')}</h1>}
         {!showInvite && (
           <ol className="auth-steps">
             <li>
               <span className="auth-step-ico">
                 <Icon name="dice" size={22} />
               </span>
-              Жеребьёвка
+              {t('Жеребьёвка')}
             </li>
             <li>
               <span className="auth-step-ico">
                 <Icon name="chat" size={22} />
               </span>
-              Тайный чат
+              {t('Тайный чат')}
             </li>
             <li>
               <span className="auth-step-ico">
                 <Icon name="gift" size={22} />
               </span>
-              Раскрытие
+              {t('Раскрытие')}
             </li>
           </ol>
         )}
-        <p className="auth-note">Бюджет в ₸, товары из Kaspi, Flip и Sulpak</p>
+        <p className="auth-note">{t('Бюджет в ₸, товары из Kaspi, Flip и Sulpak')}</p>
       </section>
 
       <div className="auth-panel stack">
@@ -113,19 +114,19 @@ export function AuthPage() {
         )}
 
         {mockOn && (
-          <div className="seg seg-wide" role="tablist" aria-label="Способ входа" onKeyDown={onTablistKeyDown}>
+          <div className="seg seg-wide" role="tablist" aria-label={t('Способ входа')} onKeyDown={onTablistKeyDown}>
             <button role="tab" tabIndex={tab === 'demo' ? 0 : -1} aria-selected={tab === 'demo'} className={tab === 'demo' ? 'sel' : ''} onClick={() => setTabSel('demo')}>
-              Выбрать героя
+              {t('Выбрать героя')}
             </button>
             <button role="tab" tabIndex={tab === 'email' ? 0 : -1} aria-selected={tab === 'email'} className={tab === 'email' ? 'sel' : ''} onClick={() => setTabSel('email')}>
-              По почте
+              {t('По почте')}
             </button>
           </div>
         )}
         {tab === 'demo' && (
           <section className="card postcard">
-            <h2>Войти как…</h2>
-            <p className="muted">Выберите любого героя — пароль не нужен.</p>
+            <h2>{t('Войти как…')}</h2>
+            <p className="muted">{t('Выберите любого героя — пароль не нужен.')}</p>
             {users.isPending && <Spinner />}
             {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
             {users.data && (
@@ -141,13 +142,13 @@ export function AuthPage() {
                     }}
                   >
                     <Avatar id={u.avatar} size={64} />
-                    <span>{busyId === u.id ? 'Входим…' : u.name}</span>
+                    <span>{busyId === u.id ? t('Входим…') : u.name}</span>
                   </button>
                 ))}
               </div>
             )}
             <details className="auth-own">
-              <summary>Войти под своим именем</summary>
+              <summary>{t('Войти под своим именем')}</summary>
               <form
                 className="stack-sm"
                 onSubmit={(e) => {
@@ -156,25 +157,25 @@ export function AuthPage() {
                 }}
               >
                 <label className="field">
-                  <span>Как вас зовут</span>
+                  <span>{t('Как вас зовут')}</span>
                   <input
                     className="input"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     maxLength={40}
-                    placeholder="Например, Айгерим"
+                    placeholder={t('Например, Айгерим')}
                     autoComplete="given-name"
                     required
                   />
                 </label>
                 <div className="field">
-                  <span>Аватар</span>
+                  <span>{t('Аватар')}</span>
                   <AvatarPicker value={avatar} onChange={setAvatar} limit={6} />
                 </div>
                 <button className="btn btn-primary btn-block" disabled={!name.trim() || register.isPending}>
-                  {register.isPending ? 'Входим…' : 'Войти'}
+                  {register.isPending ? t('Входим…') : t('Войти')}
                 </button>
-                {!name.trim() && <small className="muted">Осталось: имя</small>}
+                {!name.trim() && <small className="muted">{t('Осталось: имя')}</small>}
               </form>
             </details>
           </section>
@@ -188,32 +189,32 @@ export function AuthPage() {
               emailAuth.mutate();
             }}
           >
-            <div className="seg" role="radiogroup" aria-label="Вход или регистрация">
+            <div className="seg" role="radiogroup" aria-label={t('Вход или регистрация')}>
               <button type="button" role="radio" aria-checked={mode === 'login'} className={mode === 'login' ? 'sel' : ''} onClick={() => setMode('login')}>
-                Вход
+                {t('Вход')}
               </button>
               <button type="button" role="radio" aria-checked={mode === 'register'} className={mode === 'register' ? 'sel' : ''} onClick={() => setMode('register')}>
-                Регистрация
+                {t('Регистрация')}
               </button>
             </div>
             {mode === 'register' && (
               <>
                 <label className="field">
-                  <span>Как вас зовут</span>
+                  <span>{t('Как вас зовут')}</span>
                   <input className="input" value={regName} onChange={(e) => setRegName(e.target.value)} maxLength={40} autoComplete="given-name" required />
                 </label>
                 <div className="field">
-                  <span>Аватар</span>
+                  <span>{t('Аватар')}</span>
                   <AvatarPicker value={regAvatar} onChange={setRegAvatar} limit={6} />
                 </div>
               </>
             )}
             <label className="field">
-              <span>Почта</span>
+              <span>{t('Почта')}</span>
               <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
             </label>
             <label className="field">
-              <span>Пароль</span>
+              <span>{t('Пароль')}</span>
               <input
                 className="input"
                 type="password"
@@ -223,14 +224,14 @@ export function AuthPage() {
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 required
               />
-              {mode === 'register' && <small className="muted">Минимум 8 символов</small>}
+              {mode === 'register' && <small className="muted">{t('Минимум 8 символов')}</small>}
             </label>
             <button className="btn btn-primary btn-block" disabled={emailAuth.isPending || !email.trim() || !password || (mode === 'register' && !regName.trim())}>
-              {emailAuth.isPending ? 'Секунду…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+              {emailAuth.isPending ? t('Секунду…') : mode === 'login' ? t('Войти') : t('Зарегистрироваться')}
             </button>
             {mode === 'login' && (
               <button type="button" className="btn btn-link btn-sm" onClick={() => setResetting(true)}>
-                Забыли пароль?
+                {t('Забыли пароль?')}
               </button>
             )}
           </form>
@@ -259,27 +260,27 @@ function ResetPassword({ initialEmail, next, onBack }: { initialEmail: string; n
         else confirm.mutate();
       }}
     >
-      <h2>Новый пароль</h2>
+      <h2>{t('Новый пароль')}</h2>
       <p className="muted small">
-        Код пришлёт наш Telegram-бот — если вы подключили его в профиле. Без Telegram сбросить пароль нельзя: почтовых писем приложение не отправляет.
+        {t('Код пришлёт наш Telegram-бот — если вы подключили его в профиле. Без Telegram сбросить пароль нельзя: почтовых писем приложение не отправляет.')}
       </p>
       <label className="field">
-        <span>Почта</span>
+        <span>{t('Почта')}</span>
         <input className="input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required disabled={sent} />
       </label>
       {sent && (
         <>
           <p className="notice small" role="status">
-            Если такая почта зарегистрирована и Telegram подключён, бот уже прислал код. Он действует 15 минут.
+            {t('Если такая почта зарегистрирована и Telegram подключён, бот уже прислал код. Он действует 15 минут.')}
           </p>
           <label className="field">
-            <span>Код из Telegram</span>
+            <span>{t('Код из Telegram')}</span>
             <input className="input" inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
           </label>
           <label className="field">
-            <span>Новый пароль</span>
+            <span>{t('Новый пароль')}</span>
             <input className="input" type="password" value={password} minLength={8} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
-            <small className="muted">Минимум 8 символов</small>
+            <small className="muted">{t('Минимум 8 символов')}</small>
           </label>
         </>
       )}
@@ -287,15 +288,15 @@ function ResetPassword({ initialEmail, next, onBack }: { initialEmail: string; n
         className="btn btn-primary btn-block"
         disabled={!sent ? request.isPending || !email.trim() : confirm.isPending || code.length !== 6 || password.length < 8}
       >
-        {!sent ? (request.isPending ? 'Секунду…' : 'Прислать код') : confirm.isPending ? 'Секунду…' : 'Сохранить и войти'}
+        {!sent ? (request.isPending ? t('Секунду…') : t('Прислать код')) : confirm.isPending ? t('Секунду…') : t('Сохранить и войти')}
       </button>
       <div className="row-gap wrap">
         <button type="button" className="btn btn-link btn-sm" onClick={onBack}>
-          Назад ко входу
+          {t('Назад ко входу')}
         </button>
         {sent && (
           <button type="button" className="btn btn-link btn-sm" onClick={() => { setSent(false); setCode(''); }}>
-            Прислать код ещё раз
+            {t('Прислать код ещё раз')}
           </button>
         )}
       </div>

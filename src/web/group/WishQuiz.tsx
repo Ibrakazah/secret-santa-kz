@@ -16,11 +16,12 @@ import { Illu, type IlluName } from '../components/Illustrations';
 import { InterestDetailsForm, answeredCount, interestsWithQuestions } from '../components/GiftQuestions';
 import { useIdeaSuggestions } from '../components/GiftSuggest';
 
+import { t } from '../i18n';
 const sortKeys = (d: InterestDetails): InterestDetails => Object.fromEntries(Object.keys(d).sort().map((k) => [k, d[k]]));
-const DONT = ['сладкое', 'алкоголь', 'косметику', 'парфюм', 'свечи', 'одежду', 'кружки', 'игрушки', 'носки', 'книги'];
+const DONT = [t('сладкое'), t('алкоголь'), t('косметику'), t('парфюм'), t('свечи'), t('одежду'), t('кружки'), t('игрушки'), t('носки'), t('книги')];
 const CLOTHES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 type StepId = 'interests' | 'details' | 'kind' | 'dont' | 'sizes' | 'done';
-const STEP_LABEL: Record<StepId, string> = { interests: 'Интересы', details: 'Детали', kind: 'Формат', dont: 'Не дарить', sizes: 'Размеры', done: 'Подборка' };
+const STEP_LABEL: Record<StepId, string> = { interests: t('Интересы'), details: t('Детали'), kind: t('Формат'), dont: t('Не дарить'), sizes: t('Размеры'), done: t('Подборка') };
 const SCENE: Partial<Record<StepId, IlluName>> = { interests: 'quiz-1', kind: 'quiz-2', dont: 'quiz-3', sizes: 'quiz-4' };
 
 /**
@@ -126,7 +127,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
         if (titles.has(it.title.toLowerCase())) continue;
         await api(`/groups/${groupId}/wishlist/items`, { body: { title: it.title.slice(0, 120), url: it.url, imageUrl: it.imageUrl, price: it.price, currency: it.currency } });
       }
-      const sizes = mergeList(wishlist.sizes, [clothes && `одежда ${clothes}`, shoes && `обувь ${shoes}`].filter(Boolean) as string[]);
+      const sizes = mergeList(wishlist.sizes, [clothes && t('одежда {clothes}', { clothes }), shoes && t('обувь {shoes}', { shoes })].filter(Boolean) as string[]);
       const detailsChanged = JSON.stringify(sortKeys(cleanDetails)) !== JSON.stringify(sortKeys(wishlist.interestDetails ?? {}));
       if (dontText !== wishlist.dontGift || sizes !== wishlist.sizes || detailsChanged) {
         const r = await api<Wishlist>(`/groups/${groupId}/wishlist/meta`, {
@@ -159,28 +160,28 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
     <Sheet
       open={open}
       onClose={close}
-      title="Вишлист за минуту"
+      title={t('Вишлист за минуту')}
       footer={
         <div className="row-btns">
           {step > 0 && (
             <button className="btn btn-ghost-paper" onClick={() => go(-1)} disabled={save.isPending}>
-              Назад
+              {t('Назад')}
             </button>
           )}
           {last ? (
             <button className="btn btn-primary" onClick={() => save.mutate()} disabled={save.isPending}>
-              {save.isPending ? 'Сохраняем…' : sel.size + catSel.size ? `В вишлист: ${sel.size + catSel.size}` : 'Сохранить ответы'}
+              {save.isPending ? t('Сохраняем…') : sel.size + catSel.size ? t('В вишлист: {n}', { n: sel.size + catSel.size }) : t('Сохранить ответы')}
             </button>
           ) : (
             <button className="btn btn-primary" onClick={() => go(1)}>
-              {stepId === 'interests' && !interests.length ? 'Дальше без интересов' : stepId === 'details' && !answered ? 'Пропустить' : 'Дальше'}
+              {stepId === 'interests' && !interests.length ? t('Дальше без интересов') : stepId === 'details' && !answered ? t('Пропустить') : t('Дальше')}
             </button>
           )}
         </div>
       }
     >
       <div className="quiz">
-        <ol className="quiz-steps" style={{ gridTemplateColumns: `repeat(${stepIds.length}, 1fr)` }} aria-label={`Шаг ${step + 1} из ${stepIds.length}`}>
+        <ol className="quiz-steps" style={{ gridTemplateColumns: `repeat(${stepIds.length}, 1fr)` }} aria-label={t('Шаг {n} из {total}', { n: step + 1, total: stepIds.length })}>
           {stepIds.map((id, i) => (
             <li key={id} className={i < step ? 'done' : i === step ? 'now' : ''} aria-current={i === step ? 'step' : undefined}>
               <span>{STEP_LABEL[id]}</span>
@@ -196,8 +197,8 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
 
         {stepId === 'interests' && (
           <section className="stack-sm">
-            <h3>Чем вы увлекаетесь?</h3>
-            <p className="muted small">Отметьте всё, что откликается, — Санта увидит идеи под ваши интересы.</p>
+            <h3>{t('Чем вы увлекаетесь?')}</h3>
+            <p className="muted small">{t('Отметьте всё, что откликается, — Санта увидит идеи под ваши интересы.')}</p>
             <div className="pick-grid">
               {CATEGORIES.map((c) => (
                 <button
@@ -209,7 +210,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
                   onClick={() => toggle(interests, setInterests, c.id)}
                 >
                   {interests.includes(c.id) ? <Icon name="check" size={14} /> : <span className="pick-dot" aria-hidden="true"><CategoryGlyph id={c.id} title={c.title} size={20} /></span>}
-                  {c.title}
+                  {t(c.title)}
                 </button>
               ))}
             </div>
@@ -218,8 +219,8 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
 
         {stepId === 'details' && (
           <section className="stack-sm">
-            <h3>Расскажите подробнее</h3>
-            <p className="muted small">Пара ответов — и Санта подберёт не «что-нибудь для меломана», а конкретную вещь. Всё необязательно: можно пропустить любой вопрос.</p>
+            <h3>{t('Расскажите подробнее')}</h3>
+            <p className="muted small">{t('Пара ответов — и Санта подберёт не «что-нибудь для меломана», а конкретную вещь. Всё необязательно: можно пропустить любой вопрос.')}</p>
             <InterestDetailsForm
               interests={detailInterests}
               details={details}
@@ -232,12 +233,12 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
 
         {stepId === 'kind' && (
           <section className="stack-sm">
-            <h3>Что вам приятнее получить?</h3>
+            <h3>{t('Что вам приятнее получить?')}</h3>
             <div className="choice-list">
               {([
-                ['thing', 'gift', 'Вещь', 'Что-то, чем буду пользоваться'],
-                ['experience', 'calendar', 'Впечатление', 'Мастер-класс, концерт, спа'],
-                ['any', 'sparkle', 'И то и другое', 'Удивите меня'],
+                ['thing', 'gift', t('Вещь'), t('Что-то, чем буду пользоваться')],
+                ['experience', 'calendar', t('Впечатление'), t('Мастер-класс, концерт, спа')],
+                ['any', 'sparkle', t('И то и другое'), t('Удивите меня')],
               ] as const).map(([k, e, t, d]) => (
                 <button key={k} type="button" className={`choice ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>
                   <span className="choice-emoji" aria-hidden="true"><Icon name={e} size={22} /></span>
@@ -254,8 +255,8 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
 
         {stepId === 'dont' && (
           <section className="stack-sm">
-            <h3>Что точно не дарить?</h3>
-            <p className="muted small">Аллергии, то, чего и так много, то, что не любите.</p>
+            <h3>{t('Что точно не дарить?')}</h3>
+            <p className="muted small">{t('Аллергии, то, чего и так много, то, что не любите.')}</p>
             <div className="pick-grid">
               {DONT.map((d) => (
                 <button key={d} type="button" className={`pick pick-no ${dont.includes(d) ? 'on' : ''}`} aria-pressed={dont.includes(d)} onClick={() => toggle(dont, setDont, d)}>
@@ -265,19 +266,19 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
               ))}
             </div>
             <label className="field">
-              <span>Своё (через запятую)</span>
-              <input className="input" value={dontOther} maxLength={200} onChange={(e) => setDontOther(e.target.value)} placeholder="Например, орехи — аллергия" />
+              <span>{t('Своё (через запятую)')}</span>
+              <input className="input" value={dontOther} maxLength={200} onChange={(e) => setDontOther(e.target.value)} placeholder={t('Например, орехи — аллергия')} />
             </label>
           </section>
         )}
 
         {stepId === 'sizes' && (
           <section className="stack-sm">
-            <h3>Размеры</h3>
-            <p className="muted small">Если подарят одежду или обувь — чтобы не гадать.</p>
+            <h3>{t('Размеры')}</h3>
+            <p className="muted small">{t('Если подарят одежду или обувь — чтобы не гадать.')}</p>
             <div className="field">
-              <span>Одежда</span>
-              <div className="seg seg-fill" role="group" aria-label="Размер одежды">
+              <span>{t('Одежда')}</span>
+              <div className="seg seg-fill" role="group" aria-label={t('Размер одежды')}>
                 {CLOTHES.map((s) => (
                   <button key={s} type="button" className={clothes === s ? 'sel' : ''} onClick={() => setClothes(clothes === s ? '' : s)}>
                     {s}
@@ -286,16 +287,25 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
               </div>
             </div>
             <label className="field">
-              <span>Обувь</span>
-              <input className="input" inputMode="numeric" maxLength={4} value={shoes} onChange={(e) => setShoes(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="Например, 39" />
+              <span>{t('Обувь')}</span>
+              <input className="input" inputMode="numeric" maxLength={4} value={shoes} onChange={(e) => setShoes(e.target.value.replace(/[^\d.,]/g, ''))} placeholder={t('Например, 39')} />
             </label>
           </section>
         )}
 
         {last && (
           <section className="stack-sm">
-            <h3>Подборка: что можно попросить</h3>
-            <p className="muted small">{answered ? 'Идеи по вашим ответам и настоящие товары' : 'Настоящие товары'} под бюджет группы{interests.length ? ' и интересы' : ''}. Отметьте, что добавить, — потом всё можно поправить.</p>
+            <h3>{t('Подборка: что можно попросить')}</h3>
+            <p className="muted small">
+              {answered
+                ? interests.length
+                  ? t('Идеи по вашим ответам и настоящие товары под бюджет группы и интересы.')
+                  : t('Идеи по вашим ответам и настоящие товары под бюджет группы.')
+                : interests.length
+                  ? t('Настоящие товары под бюджет группы и интересы.')
+                  : t('Настоящие товары под бюджет группы.')}{' '}
+              {t('Отметьте, что добавить, — потом всё можно поправить.')}
+            </p>
             <QuizPicks
               interests={interests}
               currency={currency}
@@ -326,7 +336,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
             />
             {(dont.length > 0 || dontOther || clothes || shoes || answered > 0) && (
               <p className="notice notice-info small">
-                Также сохраним: {[answered ? 'уточнения' : '', dont.length || dontOther ? 'что не дарить' : '', clothes || shoes ? 'размеры' : ''].filter(Boolean).join(', ')}.
+                {t('Также сохраним: {list}.', { list: [answered ? t('уточнения') : '', dont.length || dontOther ? t('что не дарить') : '', clothes || shoes ? t('размеры') : ''].filter(Boolean).join(', ') })}
               </p>
             )}
           </section>

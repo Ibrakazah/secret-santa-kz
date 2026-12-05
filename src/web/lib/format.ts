@@ -1,11 +1,12 @@
 import { convert } from '../../shared/stores';
+import { lang, locale, t } from '../i18n';
 
 /** Приложение работает только в тенге. */
 export function currencySymbol(_c?: string | null) {
   return '₸';
 }
 
-const nf = new Intl.NumberFormat('ru-RU');
+const nf = new Intl.NumberFormat(locale());
 
 /** Сумма в тенге. Если сохранённая сумма в другой валюте (старые данные) — пересчёт с пометкой «≈». */
 export function money(amount: number, currency?: string | null) {
@@ -17,20 +18,37 @@ export function money(amount: number, currency?: string | null) {
 }
 
 export function budgetText(amount: number, currency?: string | null) {
-  return amount > 0 ? `до ${money(amount, currency)}` : 'без ограничения бюджета';
+  return amount > 0 ? t('до {sum}', { sum: money(amount, currency) }) : t('без ограничения бюджета');
+}
+
+
+// Казахских названий месяцев нет в урезанных ICU (Electron, часть Android-браузеров: «M12 11»),
+// поэтому для kk дату собираем сами; числа и часовой пояс берём из Intl.
+const KK_MONTHS = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан'];
+const KK_WD = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сб'];
+
+/** Дата/время на языке интерфейса — замена toLocaleString(locale(), opts). */
+export function dfmt(dt: Date, opts: Intl.DateTimeFormatOptions): string {
+  if (lang() !== 'kk') return dt.toLocaleString(locale(), opts).replace(/\s?г\.$/, '');
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: opts.timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(dt)
+      .map((x) => [x.type, x.value]),
+  );
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
+  const mon = KK_MONTHS[Number(p.month) - 1];
+  let out = opts.month ? `${Number(p.day)} ${opts.month === 'short' ? mon.slice(0, 3) : mon}` : '';
+  if (opts.year) out += ` ${p.year} ж.`;
+  if (opts.weekday && wd >= 0) out += `${out ? ', ' : ''}${KK_WD[wd]}`;
+  if (opts.hour) out += `${out ? ', ' : ''}${p.hour}:${p.minute}`;
+  return out;
 }
 
 /** 'YYYY-MM-DD' → «25 декабря 2026» */
 export function dateRu(iso: string, withYear = true) {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d)
-    .toLocaleDateString('ru-RU', {
-      day: 'numeric',
-      month: 'long',
-      ...(withYear ? { year: 'numeric' } : {}),
-    })
-    .replace(/\s?г\.$/, '');
+  return dfmt(new Date(y, m - 1, d), { day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
 }
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -42,35 +60,32 @@ export function dateLong(iso: string) {
   if (!y || !m || !d) return iso;
   const dt = new Date(y, m - 1, d);
   const yr = y === new Date().getFullYear() ? '' : ` ${y}`;
+  if (lang() !== 'ru') {
+    return dfmt(dt, { day: 'numeric', month: 'long', weekday: 'short', ...(yr ? { year: 'numeric' } : {}) });
+  }
   return `${d} ${MONTHS_GEN[m - 1]}${yr}, ${WD[dt.getDay()]}`;
 }
 
 export function dateTimeRu(iso: string, tz?: string) {
   try {
-    return new Date(iso).toLocaleString('ru-RU', {
-      day: 'numeric',
-      month: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: tz,
-    });
+    return dfmt(new Date(iso), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz });
   } catch {
     return iso;
   }
 }
 
 export function timeRu(iso: string) {
-  return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function relTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.round(diff / 60000);
-  if (min < 1) return 'только что';
-  if (min < 60) return `${min} мин назад`;
+  if (min < 1) return t('только что');
+  if (min < 60) return t('{n} мин назад', { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} ч назад`;
-  return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  if (h < 24) return t('{n} ч назад', { n: h });
+  return dfmt(new Date(iso), { day: 'numeric', month: 'short' });
 }
 
 /** Сегодняшняя дата в часовом поясе группы, 'YYYY-MM-DD'. */
@@ -90,7 +105,13 @@ export function daysUntil(isoDate: string, tz?: string) {
   return Math.round((a - b) / 86400000);
 }
 
+/**
+ * Русское множественное число; на других языках формы переводятся через t():
+ * в английском one/other (1 — форма «один», иначе «много»), в казахском после числа существительное в единственном.
+ */
 export function plural(n: number, one: string, few: string, many: string) {
+  if (lang() === 'en') return t(Math.abs(n) === 1 ? one : many);
+  if (lang() === 'kk') return t(one);
   const a = Math.abs(n) % 100;
   const b = a % 10;
   if (a > 10 && a < 20) return many;

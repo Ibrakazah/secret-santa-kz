@@ -11,6 +11,7 @@ import { useTitle } from './lib/title';
 import { AuthPage } from './pages/Auth';
 import { HomePage } from './pages/Home';
 import { JoinPage } from './pages/Join';
+import { t } from './i18n';
 const CuratePage = lazy(() => import('./pages/Curate').then((m) => ({ default: m.CuratePage })));
 const IdeasPage = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.IdeasPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
@@ -30,10 +31,10 @@ export class Boundary extends Component<{ children: ReactNode }, { err: boolean 
     return (
       <div className="card center-text shell-state">
         <Illu name="garland-broken" size={140} />
-        <h2>Что-то пошло не так</h2>
-        <p className="muted">Обновите страницу — все данные на месте.</p>
+        <h2>{t('Что-то пошло не так')}</h2>
+        <p className="muted">{t('Обновите страницу — все данные на месте.')}</p>
         <button className="btn btn-primary" onClick={() => location.reload()}>
-          Обновить
+          {t('Обновить')}
         </button>
       </div>
     );
@@ -55,7 +56,7 @@ function Shell() {
     <>
       <ScrollToTop />
       <a className="skip-link" href="#main">
-        К содержимому
+        {t('К содержимому')}
       </a>
       <Snow />
       <Header />
@@ -63,12 +64,12 @@ function Shell() {
       <main className="page" id="main" tabIndex={-1}>
         {/* key: ошибка рендера на одном экране не должна «залипать» на всех остальных */}
         <Boundary key={pathname}>
-          <Suspense fallback={<Spinner label="Загружаем…" />}>
+          <Suspense fallback={<Spinner label={t('Загружаем…')} />}>
             <Outlet />
           </Suspense>
         </Boundary>
       </main>
-      <footer className="foot">С Новым годом! Пары знает только Санта.</footer>
+      <footer className="foot">{t('С Новым годом! Пары знает только Санта.')}</footer>
       <DrawShuffleHost />
     </>
   );
@@ -77,17 +78,17 @@ function Shell() {
 function RequireAuth() {
   const { data, isPending, isError, refetch } = useMe();
   const loc = useLocation();
-  if (isPending) return <Spinner label="Заходим…" />;
+  if (isPending) return <Spinner label={t('Заходим…')} />;
   // Ошибка фонового опроса при уже известном пользователе не должна сносить открытый экран
   // (и всё, что в нём набрано): показываем карточку, только если данных нет вовсе.
   if (isError && data === undefined)
     return (
       <div className="card center-text shell-state">
         <Illu name="garland-broken" size={140} />
-        <h2>Не достучались до Северного полюса</h2>
-        <p className="muted">Проверьте интернет и попробуйте ещё раз.</p>
+        <h2>{t('Не достучались до Северного полюса')}</h2>
+        <p className="muted">{t('Проверьте интернет и попробуйте ещё раз.')}</p>
         <button className="btn btn-primary" onClick={() => refetch()}>
-          Повторить
+          {t('Повторить')}
         </button>
       </div>
     );
@@ -96,14 +97,14 @@ function RequireAuth() {
 }
 
 function NotFound() {
-  useTitle('Страница не найдена');
+  useTitle(t('Страница не найдена'));
   return (
     <div className="card center-text shell-state">
       <Illu name="lost-reindeer" size={160} />
-      <h2>Тут никого нет</h2>
-      <p className="muted">Такой страницы не существует.</p>
+      <h2>{t('Тут никого нет')}</h2>
+      <p className="muted">{t('Такой страницы не существует.')}</p>
       <Link className="btn btn-primary" to="/">
-        На главную
+        {t('На главную')}
       </Link>
     </div>
   );

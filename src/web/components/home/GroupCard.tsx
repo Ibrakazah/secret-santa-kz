@@ -5,6 +5,7 @@ import { Illu } from '../Illustrations';
 import { Icon } from '../Icon';
 import { StatusChip } from '../StatusChip';
 
+import { t } from '../../i18n';
 /** Минимум участников для жеребьёвки. */
 const MIN_MEMBERS = 3;
 
@@ -12,22 +13,22 @@ export function nextStep(g: GroupSummary): string {
   if (g.status === 'open') {
     if (g.memberCount < MIN_MEMBERS) {
       const n = MIN_MEMBERS - g.memberCount;
-      return `Ждём ещё ${n} ${plural(n, 'участника', 'участников', 'участников')}`;
+      return t('Ждём ещё {n} {unit}', { n, unit: plural(n, 'участника', 'участников', 'участников') });
     }
-    return g.isOrganizer ? 'Можно проводить жеребьёвку' : 'Ждём жеребьёвку от организатора';
+    return g.isOrganizer ? t('Можно проводить жеребьёвку') : t('Ждём жеребьёвку от организатора');
   }
-  if (g.status === 'drawn') return 'Выберите подарок и напишите в тайном чате';
-  return 'Пары открыты: загляните в «Раскрытие»';
+  if (g.status === 'drawn') return t('Выберите подарок и напишите в тайном чате');
+  return t('Пары открыты: загляните в «Раскрытие»');
 }
 
 function Countdown({ date }: { date: string }) {
   const d = daysUntil(date);
-  if (d < 0) return <span className="hm-count done">Вручено</span>;
-  if (d === 0) return <span className="hm-count today">Сегодня!</span>;
+  if (d < 0) return <span className="hm-count done">{t('Вручено')}</span>;
+  if (d === 0) return <span className="hm-count today">{t('Сегодня!')}</span>;
   return (
     <span className="hm-count">
       <b>{d}</b>
-      <small>{plural(d, 'день', 'дня', 'дней')} до вручения</small>
+      <small>{t('{unit} до вручения', { unit: plural(d, 'день', 'дня', 'дней') })}</small>
     </span>
   );
 }
@@ -49,9 +50,9 @@ export function GroupCard({ group: g, index }: { group: GroupSummary; index: num
           <h3>
             {g.name}
             {g.isOrganizer && (
-              <span className="hm-crown" title="Вы организатор">
+              <span className="hm-crown" title={t('Вы организатор')}>
                 <Icon name="crown" size={16} />
-                <span className="sr-only">Вы организатор</span>
+                <span className="sr-only">{t('Вы организатор')}</span>
               </span>
             )}
           </h3>
@@ -61,12 +62,12 @@ export function GroupCard({ group: g, index }: { group: GroupSummary; index: num
             {g.memberCount} {plural(g.memberCount, 'участник', 'участника', 'участников')}
           </span>
           <span>{budgetText(g.budget, g.currency)}</span>
-          <span>Вручение {dateRu(g.exchangeDate, false)}</span>
+          <span>{t('Вручение {date}', { date: dateRu(g.exchangeDate, false) })}</span>
         </span>
         <span className="hm-next">{nextStep(g)}</span>
         <StatusChip status={g.status} />
       </span>
-      {g.status === 'revealed' ? <span className="hm-count done">Пары открыты</span> : <Countdown date={g.exchangeDate} />}
+      {g.status === 'revealed' ? <span className="hm-count done">{t('Пары открыты')}</span> : <Countdown date={g.exchangeDate} />}
     </Link>
   );
 }

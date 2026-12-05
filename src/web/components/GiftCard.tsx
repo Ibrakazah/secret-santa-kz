@@ -5,6 +5,7 @@ import { storeOf } from '../../shared/stores';
 import { money } from '../lib/format';
 import { Icon } from './Icon';
 
+import { locale, t } from '../i18n';
 /** Идея подарка в одном виде: и из встроенного списка (Recommended), и «по ответам» с сервера (SuggestedIdea). */
 export type IdeaView = {
   id: string;
@@ -34,7 +35,7 @@ export function toIdeaView(r: Recommended | SuggestedIdea): IdeaView {
   }
   const c = CAT.get(r.interest);
   return {
-    id: r.id, title: r.title, why: r.why, priceMin: r.priceMin, priceMax: r.priceMax, interest: r.interest, interestTitle: c?.title ?? 'Идея',
+    id: r.id, title: r.title, why: r.why, priceMin: r.priceMin, priceMax: r.priceMax, interest: r.interest, interestTitle: c?.title ?? t('Идея'),
     tint: c?.tint ?? '#7a6a5a', emoji: r.emoji, kind: r.kind, specific: r.specific, match: false, kaspi: r.links.kaspi, wb: r.links.wildberries,
   };
 }
@@ -84,7 +85,7 @@ export function CategoryGlyph({ id, title, size = 28 }: { id: string; title: str
 function LetterStamp({ text, size }: { text: string; size: number }) {
   return (
     <span className="gc-stamp" style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">
-      {(text.trim().charAt(0) || '·').toLocaleUpperCase('ru-RU')}
+      {(text.trim().charAt(0) || '·').toLocaleUpperCase(locale())}
     </span>
   );
 }
@@ -94,9 +95,9 @@ function LetterStamp({ text, size }: { text: string; size: number }) {
 /** Нейтральная плашка магазина с точкой фирменного цвета (Kaspi, Wildberries… — без цветных заливок). */
 export function ShopTag({ url, fallback }: { url: string; fallback?: string | null }) {
   const s = storeOf(url);
-  let name = s?.name ?? fallback ?? '';
+  let name = s ? t(s.name) : fallback ?? '';
   if (!name) {
-    try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { name = 'Магазин'; }
+    try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { name = t('Магазин'); }
   }
   return (
     <span className="gc-shop">
@@ -114,8 +115,8 @@ export function WantButton({ title, added, pending, onClick }: { title: string; 
       className={`gc-wantbtn ${added ? 'is-added' : ''}`}
       disabled={added || pending}
       onClick={onClick}
-      aria-label={added ? `В вишлисте: ${title}` : `Добавить в вишлист: ${title}`}
-      title={added ? 'В вашем вишлисте' : 'Хочу'}
+      aria-label={added ? t('В вишлисте: {title}', { title }) : t('Добавить в вишлист: {title}', { title })}
+      title={added ? t('В вашем вишлисте') : t('Хочу')}
     >
       <Icon name={added ? 'check' : 'plus'} size={22} />
     </button>
@@ -167,7 +168,7 @@ function PhotoInner({ url, title, category }: { url: string | null; title: strin
 /** Скелет карточки витрины: фото-квадрат и две строки. */
 export function CardSkeleton({ count = 2, compact = false }: { count?: number; compact?: boolean }) {
   return (
-    <div className={`gc-grid ${compact ? 'is-compact' : ''}`} role="status" aria-label="Загружаем подарки">
+    <div className={`gc-grid ${compact ? 'is-compact' : ''}`} role="status" aria-label={t('Загружаем подарки')}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={`gc gc-sk ${compact ? 'gc-compact' : ''}`} aria-hidden="true">
           <div className="gc-photo"><span className="gc-skel" /></div>
@@ -193,7 +194,7 @@ export function SelectMark({ on }: { on: boolean }) {
 
 /** Цена идеи: «до 10 000 ₸» или точная сумма, если вилки нет. */
 function ideaPrice(v: IdeaView, currency: string) {
-  return v.priceMin >= v.priceMax ? money(v.priceMax, currency) : `до ${money(v.priceMax, currency)}`;
+  return v.priceMin >= v.priceMax ? money(v.priceMax, currency) : t('до {sum}', { sum: money(v.priceMax, currency) });
 }
 
 /**
@@ -220,16 +221,16 @@ export function GiftCard({ r, currency, action, compact, selected, onToggle }: {
         {selected && !compact && <SelectedBow />}
       </div>
       <div className="gc-body">
-        <small className="gc-kicker">{v.interestTitle}{v.kind === 'experience' ? ' · впечатление' : ''}</small>
-        <strong className="gc-title">{v.title}</strong>
-        {!compact && <p className="gc-why">{v.why}</p>}
+        <small className="gc-kicker">{t(v.interestTitle)}{v.kind === 'experience' ? ` · ${t('впечатление')}` : ''}</small>
+        <strong className="gc-title">{t(v.title)}</strong>
+        {!compact && <p className="gc-why">{t(v.why)}</p>}
         <div className="gc-meta">
           <span className="gc-price">{ideaPrice(v, currency)}</span>
-          {v.specific && <span className="gc-note">по ответам</span>}
+          {v.specific && <span className="gc-note">{t('по ответам')}</span>}
         </div>
         <div className="gc-links">
-          <a href={v.kaspi} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Найти в Kaspi: ${v.title}`}>Найти в Kaspi <span aria-hidden="true">↗</span></a>
-          {!compact && <a href={v.wb} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Найти на Wildberries: ${v.title}`}>Wildberries <span aria-hidden="true">↗</span></a>}
+          <a href={v.kaspi} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Найти в Kaspi: {title}', { title: t(v.title) })}>{t('Найти в Kaspi')} <span aria-hidden="true">↗</span></a>
+          {!compact && <a href={v.wb} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Найти на Wildberries: {title}', { title: t(v.title) })}>Wildberries <span aria-hidden="true">↗</span></a>}
         </div>
       </div>
     </>
@@ -239,7 +240,7 @@ export function GiftCard({ r, currency, action, compact, selected, onToggle }: {
   if (selectable) {
     return (
       <label className={cls} style={style}>
-        <input type="checkbox" className="gc-check" checked={!!selected} onChange={onToggle} aria-label={`Добавить в вишлист: ${v.title}`} />
+        <input type="checkbox" className="gc-check" checked={!!selected} onChange={onToggle} aria-label={t('Добавить в вишлист: {title}', { title: t(v.title) })} />
         {inner}
       </label>
     );

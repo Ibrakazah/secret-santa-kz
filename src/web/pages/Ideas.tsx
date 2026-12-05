@@ -14,6 +14,7 @@ import type { InterestAnswers, InterestDetails } from '../../shared/quiz';
 import { Icon } from '../components/Icon';
 import { Illu } from '../components/Illustrations';
 
+import { t } from '../i18n';
 const BUDGETS_KZT = [5000, 10000, 20000, 50000, 0];
 
 /** Сколько идей в витрине без фильтров (по 4 из каждой категории): цифра в заголовке считается и совпадает со счётчиком под фильтрами. */
@@ -25,7 +26,7 @@ const TOTAL_IDEAS = recommend({ interests: [], budget: 0, currency: 'KZT', limit
  * ?budget=&cur= — бюджет группы; ?for=coffee,books — интересы получателя; ?g=<id> — можно добавить идею в свой вишлист этой группы.
  */
 export function IdeasPage() {
-  useTitle('Что подарить');
+  useTitle(t('Что подарить'));
   const [sp] = useSearchParams();
   const currency = sp.get('cur') ?? 'KZT';
   const groupId = sp.get('g');
@@ -72,18 +73,18 @@ export function IdeasPage() {
     <div className="stack ideas-page">
       {groupId ? (
         <Link to={`/g/${groupId}`} className="back-link">
-          <Icon name="back" size={18} /> К группе
+          <Icon name="back" size={18} /> {t('К группе')}
         </Link>
       ) : (
         <Link to="/" className="back-link">
-          <Icon name="back" size={18} /> Мои группы
+          <Icon name="back" size={18} /> {t('Мои группы')}
         </Link>
       )}
       <section className="ideas-hero">
         <div className="ideas-hero-text">
-          <p className="eyebrow">Подборки</p>
-          <h1>Что подарить?</h1>
-          <p className="lead">{TOTAL_IDEAS} {plural(TOTAL_IDEAS, 'идея', 'идеи', 'идей')} — и реальные товары ниже. Отметьте интересы и бюджет, подборка перестроится сразу.</p>
+          <p className="eyebrow">{t('Подборки')}</p>
+          <h1>{t('Что подарить?')}</h1>
+          <p className="lead">{t('{n} {unit} — и реальные товары ниже. Отметьте интересы и бюджет, подборка перестроится сразу.', { n: TOTAL_IDEAS, unit: plural(TOTAL_IDEAS, 'идея', 'идеи', 'идей') })}</p>
         </div>
         <span className="ideas-hero-art">
           <Illu name="santa-bag" size={96} />
@@ -91,8 +92,8 @@ export function IdeasPage() {
       </section>
 
       <section className="stack-sm">
-        <h2 className="section-title">Интересы</h2>
-        <div className="cat-strip" role="group" aria-label="Интересы">
+        <h2 className="section-title">{t('Интересы')}</h2>
+        <div className="cat-strip" role="group" aria-label={t('Интересы')}>
           {CATEGORIES.map((c) => (
             <button
               key={c.id}
@@ -103,7 +104,7 @@ export function IdeasPage() {
               onClick={() => toggle(c.id)}
             >
               <span className="cat-emoji" aria-hidden="true"><CategoryGlyph id={c.id} title={c.title} size={28} /></span>
-              <span>{c.title}</span>
+              <span>{t(c.title)}</span>
               {picked.includes(c.id) && <span className="cat-check" aria-hidden="true"><Icon name="check" size={14} /></span>}
             </button>
           ))}
@@ -112,8 +113,8 @@ export function IdeasPage() {
 
       {refineIds.length > 0 && (
         <section className="stack-sm" aria-labelledby="ideas-refine">
-          <h2 className="section-title" id="ideas-refine">Уточните — идеи станут конкретнее</h2>
-          <p className="hint-dark cat-lead">Пара ответов по выбранным интересам: любимая группа, жанр, платформа. Это необязательно.</p>
+          <h2 className="section-title" id="ideas-refine">{t('Уточните — идеи станут конкретнее')}</h2>
+          <p className="hint-dark cat-lead">{t('Пара ответов по выбранным интересам: любимая группа, жанр, платформа. Это необязательно.')}</p>
           <InterestDetailsForm
             interests={refineIds}
             details={details}
@@ -126,14 +127,14 @@ export function IdeasPage() {
 
       {specificIdeas.length > 0 && (
         <section className="stack-sm" aria-labelledby="ideas-specific">
-          <h2 className="section-title" id="ideas-specific">По вашим ответам</h2>
+          <h2 className="section-title" id="ideas-specific">{t('По вашим ответам')}</h2>
           <div className="gc-grid">
             {specificIdeas.map((r) => (
               <GiftCard
                 key={r.id}
                 r={r}
                 currency={currency}
-                action={groupId ? <WantButton title={r.title} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate({ ...r, cur: 'KZT' })} /> : undefined}
+                action={groupId ? <WantButton title={t(r.title)} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate({ ...r, cur: 'KZT' })} /> : undefined}
               />
             ))}
           </div>
@@ -141,15 +142,15 @@ export function IdeasPage() {
       )}
 
       <section className="filters">
-        <div className="seg seg-dark" role="group" aria-label="Бюджет">
+        <div className="seg seg-dark" role="group" aria-label={t('Бюджет')}>
           {budgets.map((b) => (
             <button key={b} type="button" className={budget === b ? 'sel' : ''} onClick={() => setBudget(b)}>
-              {b ? `до ${money(b, currency)}` : 'любой'}
+              {b ? t('до {sum}', { sum: money(b, currency) }) : t('любой')}
             </button>
           ))}
         </div>
-        <div className="seg seg-dark" role="group" aria-label="Тип подарка">
-          {([['any', 'Всё'], ['thing', 'Вещи'], ['experience', 'Впечатления']] as const).map(([k, l]) => (
+        <div className="seg seg-dark" role="group" aria-label={t('Тип подарка')}>
+          {([['any', t('Всё')], ['thing', t('Вещи')], ['experience', t('Впечатления')]] as const).map(([k, l]) => (
             <button key={k} type="button" className={kind === k ? 'sel' : ''} onClick={() => setKind(k)}>
               {l}
             </button>
@@ -160,18 +161,18 @@ export function IdeasPage() {
       <p className="hint-dark ideas-count" aria-live="polite">
         {list.length
           ? list.length > shown
-            ? `Показано ${shown} из ${list.length} ${plural(list.length, 'идеи', 'идей', 'идей')}`
+            ? t('Показано {shown} из {total} {unit}', { shown, total: list.length, unit: plural(list.length, 'идеи', 'идей', 'идей') })
             : `${list.length} ${plural(list.length, 'идея', 'идеи', 'идей')}`
           : ''}
       </p>
       {!list.length && (
         <div className="ideas-empty" role="status">
           <Illu name="empty-sleigh" size={120} />
-          <strong>Под эти фильтры ничего не нашлось</strong>
-          <p>Попробуйте бюджет побольше или другие интересы.</p>
+          <strong>{t('Под эти фильтры ничего не нашлось')}</strong>
+          <p>{t('Попробуйте бюджет побольше или другие интересы.')}</p>
           <div className="ideas-empty-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setBudget(10000)}>Бюджет до {money(10000, currency)}</button>
-            <button type="button" className="btn btn-ghost" onClick={() => { setPicked([]); setShown(12); }}>Сбросить интересы</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setBudget(10000)}>{t('Бюджет до {sum}', { sum: money(10000, currency) })}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { setPicked([]); setShown(12); }}>{t('Сбросить интересы')}</button>
           </div>
         </div>
       )}
@@ -181,20 +182,20 @@ export function IdeasPage() {
             key={r.id}
             r={r}
             currency={currency}
-            action={groupId ? <WantButton title={r.title} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate(r)} /> : undefined}
+            action={groupId ? <WantButton title={t(r.title)} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate(r)} /> : undefined}
           />
         ))}
       </div>
       {list.length > shown && (
         <button type="button" className="btn btn-ghost show-more" onClick={() => setShown((n) => n + 12)}>
-          Показать ещё {Math.min(12, list.length - shown)} из {list.length - shown}
+          {t('Показать ещё {n} из {left}', { n: Math.min(12, list.length - shown), left: list.length - shown })}
         </button>
       )}
-      {list.length > 0 && <p className="hint-dark ideas-note">Цены — ориентир по Казахстану. «Найти в Kaspi» ведёт на поиск: конкретный товар и продавца выбираете вы.</p>}
+      {list.length > 0 && <p className="hint-dark ideas-note">{t('Цены — ориентир по Казахстану. «Найти в Kaspi» ведёт на поиск: конкретный товар и продавца выбираете вы.')}</p>}
       {kind !== 'experience' && (
       <section className="stack-sm" aria-labelledby="from-catalog">
-        <h2 className="section-title" id="from-catalog">Из каталога</h2>
-        <p className="hint-dark cat-lead">Реальные товары с ценой и ссылкой — их проверили кураторы{picked.length ? ' под выбранные интересы' : ''}.</p>
+        <h2 className="section-title" id="from-catalog">{t('Из каталога')}</h2>
+        <p className="hint-dark cat-lead">{picked.length ? t('Реальные товары с ценой и ссылкой — их проверили кураторы под выбранные интересы.') : t('Реальные товары с ценой и ссылкой — их проверили кураторы.')}</p>
         <CatalogFeed
           tags={picked}
           budget={budget}

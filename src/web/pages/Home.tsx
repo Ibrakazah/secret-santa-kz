@@ -10,6 +10,7 @@ import { IdeasBanner } from '../components/home/IdeasBanner';
 import { SandboxButton } from '../components/home/SandboxButton';
 import { HomeSkeleton } from '../components/home/HomeSkeleton';
 
+import { t } from '../i18n';
 /** Дней до ближайшего 1 января. */
 function daysToNewYear(now = new Date()) {
   const ny = new Date(now.getFullYear() + 1, 0, 1);
@@ -18,30 +19,29 @@ function daysToNewYear(now = new Date()) {
 }
 
 export function HomePage() {
-  useTitle('Мои группы');
+  useTitle(t('Мои группы'));
   const { data: me } = useMe();
   const groups = useGroups();
 
   const list = groups.data;
   const waiting = list ? list.filter((g) => g.status !== 'revealed').length : 0;
   const days = daysToNewYear();
-  const sub = list?.length
-    ? `До Нового года ${days} ${plural(days, 'день', 'дня', 'дней')}${
-        waiting ? ` · в ${waiting} ${plural(waiting, 'группе', 'группах', 'группах')} ждут подарка` : ''
-      }`
-    : `До Нового года ${days} ${plural(days, 'день', 'дня', 'дней')}`;
+  const left = t('До Нового года {n} {unit}', { n: days, unit: plural(days, 'день', 'дня', 'дней') });
+  const sub = list?.length && waiting
+    ? `${left} · ${t('в {n} {unit} ждут подарка', { n: waiting, unit: plural(waiting, 'группе', 'группах', 'группах') })}`
+    : left;
 
   return (
     <div className="stack home-wide">
       <section className="greet">
-        <h1>{me?.name ? `С праздником, ${me.name}!` : 'С праздником!'}</h1>
+        <h1>{me?.name ? t('С праздником, {name}!', { name: me.name }) : t('С праздником!')}</h1>
         <p className="lead">{sub}</p>
       </section>
 
       {groups.isPending && (
         <>
           <div className="section-head">
-            <h2 className="section-title">Мои группы</h2>
+            <h2 className="section-title">{t('Мои группы')}</h2>
           </div>
           <HomeSkeleton />
         </>
@@ -50,10 +50,10 @@ export function HomePage() {
       {groups.isError && !list && (
         <div className="card hm-state" role="alert">
           <Illu name="garland-broken" size={140} />
-          <h3>Не достучались до Северного полюса</h3>
-          <p>Проверьте интернет и попробуйте ещё раз.</p>
+          <h3>{t('Не достучались до Северного полюса')}</h3>
+          <p>{t('Проверьте интернет и попробуйте ещё раз.')}</p>
           <button className="btn btn-primary btn-sm" onClick={() => groups.refetch()}>
-            Повторить
+            {t('Повторить')}
           </button>
         </div>
       )}
@@ -61,9 +61,9 @@ export function HomePage() {
       {list && list.length > 0 && (
         <>
           <div className="section-head">
-            <h2 className="section-title">Мои группы</h2>
+            <h2 className="section-title">{t('Мои группы')}</h2>
             <Link to="/groups/new" className="btn btn-gold btn-sm">
-              <Icon name="plus" size={18} /> Создать
+              <Icon name="plus" size={18} /> {t('Создать')}
             </Link>
           </div>
           <GroupList groups={list} />
@@ -79,29 +79,29 @@ export function HomePage() {
         <>
           <section className="card hm-state hm-empty">
             <Illu name="empty-groups" size={160} />
-            <h3>Пока вы ни в одной группе</h3>
+            <h3>{t('Пока вы ни в одной группе')}</h3>
             <ol className="hm-steps">
               <li>
                 <span className="hm-step-ico">
                   <Icon name="plus" size={20} />
                 </span>
-                Создайте группу
+                {t('Создайте группу')}
               </li>
               <li>
                 <span className="hm-step-ico">
                   <Icon name="link" size={20} />
                 </span>
-                Позовите по ссылке
+                {t('Позовите по ссылке')}
               </li>
               <li>
                 <span className="hm-step-ico">
                   <Icon name="dice" size={20} />
                 </span>
-                Санта разыграет пары
+                {t('Санта разыграет пары')}
               </li>
             </ol>
             <Link to="/groups/new" className="btn btn-gold">
-              <Icon name="plus" size={20} /> Создать группу
+              <Icon name="plus" size={20} /> {t('Создать группу')}
             </Link>
           </section>
           <div className="hm-extras">

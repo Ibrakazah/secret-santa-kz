@@ -17,6 +17,7 @@ import { Illu } from '../components/Illustrations';
 import { ThanksPhoto } from '../components/ThanksPhoto';
 import { preparePhoto, type PreparedPhoto } from '../lib/photo';
 
+import { t } from '../i18n';
 type Pair = RevealResult['pairs'][number];
 type RevealMe = { name: string; avatar: Pair['giver']['avatar'] } | null;
 
@@ -67,7 +68,7 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
       onSuccess: () => {
         setSent(true);
         setPhoto(null);
-        toast(editing ? 'Благодарность обновлена' : 'Спасибо отправлено');
+        toast(editing ? t('Благодарность обновлена') : t('Спасибо отправлено'));
         setEditing(false);
       },
     },
@@ -78,7 +79,7 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
     try {
       setPhoto(await preparePhoto(file));
     } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : 'Не получилось открыть фото', 'error');
+      toast(e instanceof Error && e.message ? e.message : t('Не получилось открыть фото'), 'error');
     } finally {
       setPreparing(false);
       if (fileRef.current) fileRef.current.value = ''; // то же фото можно выбрать снова
@@ -87,13 +88,13 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
   if (!mine)
     return (
       <section className="card center-text" id="rv-thanks">
-        <p>Ваш Санта решил остаться тайным.</p>
+        <p>{t('Ваш Санта решил остаться тайным.')}</p>
       </section>
     );
   if ((sent || mine.thanks) && !editing)
     return (
       <section className="card center-text stack-sm" id="rv-thanks">
-        <p>Вы поблагодарили своего Санту.</p>
+        <p>{t('Вы поблагодарили своего Санту.')}</p>
         <button
           type="button"
           className="btn btn-ghost-paper btn-sm"
@@ -104,7 +105,7 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
             setEditing(true);
           }}
         >
-          Изменить текст или фото
+          {t('Изменить текст или фото')}
         </button>
       </section>
     );
@@ -117,20 +118,20 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
         if (text.trim() && !preparing) send.mutate();
       }}
     >
-      <h3>{editing ? 'Изменить благодарность' : 'Сказать спасибо Санте'}</h3>
-      <textarea id="rv-thanks-text" className="input" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Спасибо за подарок, он как раз то, что нужно!" aria-label="Благодарность" />
+      <h3>{editing ? t('Изменить благодарность') : t('Сказать спасибо Санте')}</h3>
+      <textarea id="rv-thanks-text" className="input" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Спасибо за подарок, он как раз то, что нужно!')} aria-label={t('Благодарность')} />
       {!photo && keepOld && mine.thanksPhotoUrl ? (
         <div className="thanks-photo-preview">
-          <img src={mine.thanksPhotoUrl} alt="Отправленное фото подарка" />
+          <img src={mine.thanksPhotoUrl} alt={t('Отправленное фото подарка')} />
           <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => setKeepOld(false)} disabled={send.isPending}>
-            <Icon name="trash" size={18} /> Убрать фото
+            <Icon name="trash" size={18} /> {t('Убрать фото')}
           </button>
         </div>
       ) : photo ? (
         <div className="thanks-photo-preview">
-          <img src={photo.previewUrl} alt="Выбранное фото подарка" />
+          <img src={photo.previewUrl} alt={t('Выбранное фото подарка')} />
           <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => setPhoto(null)} disabled={send.isPending}>
-            <Icon name="trash" size={18} /> Убрать фото
+            <Icon name="trash" size={18} /> {t('Убрать фото')}
           </button>
         </div>
       ) : (
@@ -143,16 +144,16 @@ function ThanksForm({ groupId, pairs }: { groupId: string; pairs: RevealResult['
             disabled={preparing || send.isPending}
             onChange={(e) => void pick(e.target.files?.[0])}
           />
-          <Icon name="plus" size={18} /> {preparing ? 'Готовим фото…' : 'Приложить фото подарка'}
+          <Icon name="plus" size={18} /> {preparing ? t('Готовим фото…') : t('Приложить фото подарка')}
         </label>
       )}
-      <p className="muted thanks-photo-hint">Необязательно. Фото уменьшим и уберём из него геометку; увидят все участники группы.</p>
+      <p className="muted thanks-photo-hint">{t('Необязательно. Фото уменьшим и уберём из него геометку; увидят все участники группы.')}</p>
       <button className="btn btn-primary btn-block" disabled={!text.trim() || send.isPending || preparing}>
-        {editing ? 'Сохранить' : 'Отправить'}
+        {editing ? t('Сохранить') : t('Отправить')}
       </button>
       {editing && (
         <button type="button" className="btn btn-ghost-paper btn-sm" onClick={() => { setEditing(false); setPhoto(null); }} disabled={send.isPending}>
-          Отмена
+          {t('Отмена')}
         </button>
       )}
     </form>
@@ -177,7 +178,7 @@ function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: n
     onSuccess: () => setAsk(false),
     onError: (e) => {
       setAsk(false);
-      toast(e instanceof ApiError ? e.message : 'Не получилось', 'error');
+      toast(e instanceof ApiError ? e.message : t('Не получилось'), 'error');
     },
   });
   return (
@@ -186,26 +187,26 @@ function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: n
         <div className={`rv-seal-art ${shaking ? 'shaking' : ''}`}>
           <Illu name="seal-closed" size={160} />
         </div>
-        <h2>{shaking ? 'Печать трескается…' : 'Конверт запечатан'}</h2>
-        {shaking ? <p className="lead">Секунду, открываем конверт для всех.</p> : <RevealCountdown seconds={seconds} />}
-        <p className="rv-when">Все пары откроются одновременно {dateTimeRu(group.revealAt, group.tz)}</p>
+        <h2>{shaking ? t('Печать трескается…') : t('Конверт запечатан')}</h2>
+        {shaking ? <p className="lead">{t('Секунду, открываем конверт для всех.')}</p> : <RevealCountdown seconds={seconds} />}
+        <p className="rv-when">{t('Все пары откроются одновременно {when}', { when: dateTimeRu(group.revealAt, group.tz) })}</p>
       </section>
-      <p className="hint-dark">До этого момента никто, даже организатор, не знает, кто кому дарит. Свою пару вы видите во вкладке «Кому я дарю».</p>
+      <p className="hint-dark">{t('До этого момента никто, даже организатор, не знает, кто кому дарит. Свою пару вы видите во вкладке «Кому я дарю».')}</p>
       {me.isOrganizer && (
         <section className="rv-organizer">
           <span className="rv-seal-wrap">
-            <button className="rv-seal-btn" style={{ clipPath: SEAL_CLIP }} disabled={open.isPending || shaking} onClick={() => setAsk(true)} aria-label="Раскрыть сейчас">
-              Раскрыть
+            <button className="rv-seal-btn" style={{ clipPath: SEAL_CLIP }} disabled={open.isPending || shaking} onClick={() => setAsk(true)} aria-label={t('Раскрыть сейчас')}>
+              {t('Раскрыть')}
               <br />
-              сейчас
+              {t('сейчас')}
             </button>
           </span>
-          <p className="muted">Время раскрытия можно поменять во вкладке «Управление». Раскрытие нельзя отменить.</p>
+          <p className="muted">{t('Время раскрытия можно поменять во вкладке «Управление». Раскрытие нельзя отменить.')}</p>
         </section>
       )}
-      <ConfirmSheet open={ask} onClose={() => setAsk(false)} title="Раскрыть всех сейчас?" confirmLabel="Раскрыть сейчас" busy={open.isPending} onConfirm={() => open.mutate()}>
-        <p>Запланировано на {dateTimeRu(group.revealAt, group.tz)}. Если раскрыть сейчас, все участники сразу увидят, кто кому дарил.</p>
-        <p>Отменить это нельзя.</p>
+      <ConfirmSheet open={ask} onClose={() => setAsk(false)} title={t('Раскрыть всех сейчас?')} confirmLabel={t('Раскрыть сейчас')} busy={open.isPending} onConfirm={() => open.mutate()}>
+        <p>{t('Запланировано на {when}. Если раскрыть сейчас, все участники сразу увидят, кто кому дарил.', { when: dateTimeRu(group.revealAt, group.tz) })}</p>
+        <p>{t('Отменить это нельзя.')}</p>
       </ConfirmSheet>
     </div>
   );
@@ -219,7 +220,7 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
     <button
       type="button"
       className={`rv-flip ${flipped ? 'rv-flipped' : ''} ${role ? 'rv-mine' : ''}`}
-      aria-label={`Пара ${index + 1}`}
+      aria-label={t('Пара {n}', { n: index + 1 })}
       aria-expanded={flipped}
       onClick={onFlip}
       style={{ ['--i' as string]: Math.min(index, 8) }}
@@ -229,18 +230,18 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
           <span className="rv-seal-44">
             <Icon name="star" size={18} />
           </span>
-          <span className="rv-flip-num">Пара {index + 1}</span>
-          <span className="rv-flip-hint">Нажмите, чтобы узнать</span>
+          <span className="rv-flip-num">{t('Пара {n}', { n: index + 1 })}</span>
+          <span className="rv-flip-hint">{t('Нажмите, чтобы узнать')}</span>
         </span>
         <span className="rv-face rv-face-front" aria-hidden={!flipped}>
-          {role && <span className="rv-badge">{role === 'recv' ? 'Ваш Санта' : 'Вы дарили'}</span>}
+          {role && <span className="rv-badge">{role === 'recv' ? t('Ваш Санта') : t('Вы дарили')}</span>}
           <span className="rv-pair">
             <span className="rv-side">
               <Avatar id={p.giver.avatar} size={56} />
               <strong>{p.giver.name}</strong>
-              <small>Санта</small>
+              <small>{t('Санта')}</small>
             </span>
-            <span className="rv-link" aria-label="дарит">
+            <span className="rv-link" aria-label={t('дарит')}>
               <span className="rv-ribbon" />
               <span className="rv-gift">
                 <Icon name="gift" size={20} />
@@ -250,12 +251,12 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
             <span className="rv-side">
               <Avatar id={p.receiver.avatar} size={56} />
               <strong>{p.receiver.name}</strong>
-              <small>Получатель</small>
+              <small>{t('Получатель')}</small>
             </span>
           </span>
           {p.thanks && (
             <span className="rv-note">
-              <span>Спасибо от получателя</span>
+              <span>{t('Спасибо от получателя')}</span>
               «{p.thanks}»
             </span>
           )}
@@ -266,7 +267,7 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
     {flipped && p.thanksPhotoUrl && <ThanksPhoto url={p.thanksPhotoUrl} receiver={p.receiver.name} />}
     </div>
     <span className="sr-only" aria-live="polite">
-      {flipped ? `Пара ${index + 1}: ${p.giver.name} дарит ${p.receiver.name}` : ''}
+      {flipped ? t('Пара {n}: {giver} дарит {receiver}', { n: index + 1, giver: p.giver.name, receiver: p.receiver.name }) : ''}
     </span>
     </>
   );
@@ -319,7 +320,7 @@ function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
   }, [pairs]);
   if (pairs.length < 2 || layout.order.length > 12) return null;
   return (
-    <section className="rv-round" aria-label="Хоровод: кто кому дарил">
+    <section className="rv-round" aria-label={t('Хоровод: кто кому дарил')}>
       <div className="rv-round-box">
         <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
           {layout.arrows.map((d, i) => (
@@ -369,7 +370,7 @@ function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
         <div className="rv-seal-art shaking">
           <Illu name="seal-closed" size={160} />
         </div>
-        <h2>Открываем конверт…</h2>
+        <h2>{t('Открываем конверт…')}</h2>
       </div>
     );
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
@@ -389,7 +390,7 @@ function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
         />
         <div className="rv-actions">
           <button className="rv-replay" onClick={() => setCeremony(0)}>
-            Показать карточками и хороводом
+            {t('Показать карточками и хороводом')}
           </button>
         </div>
       </div>
@@ -404,26 +405,26 @@ function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
     <div className="stack">
       <Confetti burst={burst} />
       <section className="reveal-head rv-head">
-        <h2>Вот кто кому дарил</h2>
+        <h2>{t('Вот кто кому дарил')}</h2>
         {total > 0 && (
           <p className="rv-progress" aria-live="polite">
-            {allOpen ? 'Все пары открыты' : `Нажмите на карточку, чтобы узнать. Открыто ${open.size} из ${total}`}
+            {allOpen ? t('Все пары открыты') : t('Нажмите на карточку, чтобы узнать. Открыто {size} из {total}', { size: open.size, total })}
           </p>
         )}
         <div className="rv-actions">
           {total > 0 && !allOpen && (
             <button className="btn btn-ghost btn-sm" onClick={() => change(new Set(pairs.map((_, i) => i)))}>
-              Открыть все
+              {t('Открыть все')}
             </button>
           )}
           <button className="rv-replay" onClick={() => setCeremony((n) => n + 1)}>
-            Показать раскрытие ещё раз
+            {t('Показать раскрытие ещё раз')}
           </button>
         </div>
       </section>
       {total === 0 ? (
         <div className="card center-text">
-          <p>В этой группе нет пар для показа.</p>
+          <p>{t('В этой группе нет пар для показа.')}</p>
         </div>
       ) : (
         <div className="rv-grid">
@@ -500,7 +501,7 @@ export function RevealTab({ detail }: { detail: GroupDetail }) {
   if (revealed && decided.current === null) decided.current = sawWaiting.current || !wasSeen(id);
 
   if (!revealed) {
-    if (st.isPending) return <Spinner label="Считаем время…" />;
+    if (st.isPending) return <Spinner label={t('Считаем время…')} />;
     if (st.isError && !st.data) return <ErrorBox error={st.error} onRetry={() => void refetch()} />;
     return <Waiting detail={detail} seconds={seconds} shaking={due} />;
   }

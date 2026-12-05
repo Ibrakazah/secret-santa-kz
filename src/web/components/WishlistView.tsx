@@ -6,6 +6,7 @@ import { Empty } from './Ui';
 import { IlluWishlist } from './Illustrations';
 import { Icon } from './Icon';
 
+import { t } from '../i18n';
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
 export function host(u: string) {
@@ -22,7 +23,7 @@ export function host(u: string) {
  */
 function ThumbFallback({ className = '' }: { title?: string; className?: string }) {
   return (
-    <div className={`thumb thumb-empty ${className}`} role="img" aria-label="Фото нет">
+    <div className={`thumb thumb-empty ${className}`} role="img" aria-label={t('Фото нет')}>
       <Icon name="gift" size={28} />
     </div>
   );
@@ -49,10 +50,10 @@ export function StoreBadge({ store, href }: { store: Store; href?: string | null
   return href ? (
     <a className="store-badge" style={style} href={href} target="_blank" rel="noopener noreferrer nofollow">
       <i className="store-dot" aria-hidden="true" />
-      {store.name} <span aria-hidden="true">↗</span>
+      {t(store.name)} <span aria-hidden="true">↗</span>
     </a>
   ) : (
-    <span className="store-badge" style={style}><i className="store-dot" aria-hidden="true" />{store.name}</span>
+    <span className="store-badge" style={style}><i className="store-dot" aria-hidden="true" />{t(store.name)}</span>
   );
 }
 
@@ -60,7 +61,7 @@ export function StoreBadge({ store, href }: { store: Store; href?: string | null
 export function PriceChip({ price, currency }: { price: number; currency: string | null; groupCurrency?: string }) {
   const foreign = !!currency && currency !== 'KZT';
   return (
-    <span className="chip chip-gold" title={foreign ? 'Пересчёт по грубому курсу — для ориентира' : undefined}>
+    <span className="chip chip-gold" title={foreign ? t('Пересчёт по грубому курсу — для ориентира') : undefined}>
       {money(price, currency)}
     </span>
   );
@@ -85,12 +86,12 @@ export function ItemBody({ item, groupCurrency, search }: { item: WishItem; grou
       </div>
       {search && (
         <div className="item-search">
-          <small>Найти:</small>
+          <small>{t('Найти:')}</small>
           {searchLinks(item.title)
             .filter((l) => l.store.id !== storeOf(item.url)?.id)
             .map((l) => (
               <a key={l.store.id} className="store-badge ghost" style={{ ['--store' as string]: l.store.color }} href={l.url} target="_blank" rel="noopener noreferrer nofollow">
-                {l.store.name}
+                {t(l.store.name)}
               </a>
             ))}
         </div>
@@ -104,8 +105,8 @@ export function WishlistView({ wishlist, groupCurrency }: { wishlist: Wishlist; 
   const hasAny = wishlist.items.length || wishlist.dontGift || wishlist.sizes;
   if (!hasAny)
     return (
-      <Empty art={<IlluWishlist />} title="Вишлист пока пуст">
-        Получатель ещё ничего не добавил. Загляните позже или попросите идею у помощника.
+      <Empty art={<IlluWishlist />} title={t('Вишлист пока пуст')}>
+        {t('Получатель ещё ничего не добавил. Загляните позже или попросите идею у помощника.')}
       </Empty>
     );
   return (
@@ -122,13 +123,13 @@ export function WishlistView({ wishlist, groupCurrency }: { wishlist: Wishlist; 
       )}
       {wishlist.dontGift && (
         <div className="notice notice-no">
-          <strong>Что точно не дарить</strong>
+          <strong>{t('Что точно не дарить')}</strong>
           <p>{wishlist.dontGift}</p>
         </div>
       )}
       {wishlist.sizes && (
         <div className="notice notice-info">
-          <strong>Размеры</strong>
+          <strong>{t('Размеры')}</strong>
           <p>{wishlist.sizes}</p>
         </div>
       )}

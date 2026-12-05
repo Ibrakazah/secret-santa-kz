@@ -51,6 +51,9 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export type ApiError = { error: { code: ErrorCode; message: string; details?: unknown } };
 
 // ---------- пользователь ----------
+export const Lang = z.enum(['ru', 'kk', 'en']);
+export type Lang = z.infer<typeof Lang>;
+
 export const Me = z.object({
   id: z.string(),
   name: z.string(),
@@ -61,6 +64,8 @@ export const Me = z.object({
   isCurator: z.boolean(),
   /** вход по почте и паролю (у демо- и мок-аккаунтов пароля нет — смены пароля в профиле им не показываем) */
   hasPassword: z.boolean(),
+  /** язык интерфейса: на нём приходят уведомления и Telegram */
+  lang: Lang,
 });
 export type Me = z.infer<typeof Me>;
 
@@ -82,7 +87,7 @@ export const ResetConfirmInput = z.object({ email, code: z.string().trim().regex
 export const AuthConfig = z.object({ mock: z.boolean(), password: z.boolean() });
 export type AuthConfig = z.infer<typeof AuthConfig>;
 
-export const PatchMeInput =z.object({ name: name.optional(), avatar: avatar.optional() });
+export const PatchMeInput = z.object({ name: name.optional(), avatar: avatar.optional(), lang: Lang.optional() });
 
 // ---------- группы ----------
 export const GroupStatus = z.enum(['open', 'drawn', 'revealed']);
