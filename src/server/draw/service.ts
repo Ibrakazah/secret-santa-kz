@@ -111,7 +111,7 @@ export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
       // дата пришла, а людей мало: один раз говорим организатору и выключаем автозапуск
       await db.transaction(async (tx) => {
         await tx.update(groups).set({ autoDraw: false }).where(eq(groups.id, g.id));
-        await onAutodrawFail(tx, g, 'в группе меньше 3 участников.');
+        await onAutodrawFail(tx, g, 'Для жеребьёвки нужно минимум 3 участника');
       });
       continue;
     }
@@ -120,7 +120,8 @@ export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
       done.push(g.id);
     } catch (e) {
       if (e instanceof HttpError && e.code === 'already_drawn') continue;
-      const reason = e instanceof HttpError ? e.message + '.' : 'внутренняя ошибка.';
+      // причина — русский текст ошибки, он же ключ серверного словаря (server/i18n.ts): получатель увидит её на своём языке
+      const reason = e instanceof HttpError ? e.message : 'Внутренняя ошибка';
       await db.transaction(async (tx) => {
         await tx.update(groups).set({ autoDraw: false }).where(eq(groups.id, g.id));
         await onAutodrawFail(tx, g, reason);

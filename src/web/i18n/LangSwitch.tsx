@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { LANGS, lang, setLang, t, type Lang } from './index';
+import { LANGS, explicitLang, lang, setLang, t, type Lang } from './index';
+
+let synced = false;
 import { api } from '../lib/api';
 
 /**
@@ -8,9 +10,17 @@ import { api } from '../lib/api';
  */
 export function LangSwitch({ signedIn, serverLang }: { signedIn: boolean; serverLang?: Lang }) {
   const cur = lang();
-  // язык на этом устройстве главный: если в профиле другой (вошли с нового устройства, сменили без сети) — догоняем
+  // Сверяем с профилем один раз за загрузку страницы (иначе две вкладки с разными языками переписывали бы друг друга
+  // на каждом опросе /me). Язык выбран на устройстве явно — он главный, догоняем профиль; не выбран (автоопределение) —
+  // берём язык из профиля: вошли с нового устройства.
   useEffect(() => {
-    if (signedIn && serverLang && serverLang !== cur) api('/me', { method: 'PATCH', body: { lang: cur } }).catch(() => {});
+    if (!signedIn || !serverLang || synced || serverLang === cur) return;
+    synced = true;
+    if (explicitLang()) api('/me', { method: 'PATCH', body: { lang: cur } }).catch(() => {});
+    else {
+      setLang(serverLang);
+      window.location.reload();
+    }
   }, [signedIn, serverLang, cur]);
   return (
     <label className="lang-switch">

@@ -7,6 +7,10 @@ import type { DBorTx } from '../db/index.js';
 import { assignments, memberships, messages, users, wishlistItems } from '../db/schema.js';
 import { onMessage } from '../notify/events.js';
 import { redactForGroup } from './redact.js';
+import { asLang, sx } from '../i18n.js';
+import type { Lang } from '../../shared/api.js';
+
+export const BOT_PHRASES = () => [...REPLIES, ...COLORS, ...ALLERGY, ...SIZES, ...THANKS, LATE, 'Люблю {color} 🎨', 'Давно мечтаю: «{wish}». Но любой подарок от души обрадует!'];
 
 const REPLIES = [
   'Ой, как приятно получить сообщение от Санты! Спасибо, что стараешься — я люблю сюрпризы, жду с нетерпением!',
@@ -28,22 +32,24 @@ const LATE = 'Больше ничего не скажу — пусть буде�
 /** Сколько раз бот отвечает в одном чате: хватает, чтобы пройти заготовки, и чат не превращается в болтовню с ботом. */
 const MAX_REPLIES = 6;
 
-async function topicReply(tx: DBorTx, groupId: string, botId: string, text: string, first: boolean): Promise<string> {
+// Заготовки русские — это ключи серверного словаря (server/i18n.ts): бот отвечает на языке организатора (ADR-40).
+// Вопросы ловим на трёх языках: заготовки чата на kk/en переведены.
+async function topicReply(tx: DBorTx, groupId: string, botId: string, text: string, first: boolean, L: Lang): Promise<string> {
   const t = text.toLowerCase();
-  if (/цвет/.test(t)) return `Люблю ${pick(COLORS, botId)} 🎨`;
-  if (/аллерг|нельзя|не ешь|непереносим/.test(t)) return pick(ALLERGY, botId);
-  if (/размер|носишь|одежд|обув/.test(t)) return pick(SIZES, botId);
-  if (/хочешь|мечта|мечтаешь|подарить|подарок|нравится|желан/.test(t)) {
+  if (/цвет|түс|colou?r/.test(t)) return sx(L, 'Люблю {color} 🎨', { color: sx(L, pick(COLORS, botId)) });
+  if (/аллерг|нельзя|не ешь|непереносим|allerg/.test(t)) return sx(L, pick(ALLERGY, botId));
+  if (/размер|носишь|одежд|обув|өлшем|киім|size|wear|cloth|shoe/.test(t)) return sx(L, pick(SIZES, botId));
+  if (/хочешь|мечта|мечтаешь|подарить|подарок|нравится|желан|қала|арман|сыйла|ұна|тіле|want|wish|dream|gift|like/.test(t)) {
     const wish = await tx
       .select({ title: wishlistItems.title })
       .from(wishlistItems)
       .where(and(eq(wishlistItems.groupId, groupId), eq(wishlistItems.userId, botId)))
       .orderBy(wishlistItems.createdAt)
       .limit(1);
-    return wish[0] ? `Давно мечтаю: «${wish[0].title}». Но любой подарок от души обрадует!` : pick(REPLIES, botId);
+    return wish[0] ? sx(L, 'Давно мечтаю: «{wish}». Но любой подарок от души обрадует!', { wish: wish[0].title }) : sx(L, pick(REPLIES, botId));
   }
-  if (/спасиб|благодар/.test(t)) return pick(THANKS, botId);
-  return first ? pick(REPLIES, botId) : pick(REPLIES, botId + text.length);
+  if (/спасиб|благодар|рахмет|алғыс|thank/.test(t)) return sx(L, pick(THANKS, botId));
+  return sx(L, first ? pick(REPLIES, botId) : pick(REPLIES, botId + text.length));
 }
 
 /** Один и тот же бот всегда выбирает одну и ту же заготовку (детерминированно, без rng). */
@@ -79,7 +85,9 @@ export async function botReply(tx: DBorTx, g: { id: string; name: string }, a: {
   const replied = Number(r.replied);
   if (replied > MAX_REPLIES) return;
   const seq = Number(r.last) + 1;
-  const answer = replied === MAX_REPLIES ? LATE : await topicReply(tx, g.id, bot.id, text, replied === 0);
+  const [giver] = await tx.select({ lang: users.lang }).from(users).where(eq(users.id, a.giverId));
+  const L = asLang(giver?.lang);
+  const answer = replied === MAX_REPLIES ? sx(L, LATE) : await topicReply(tx, g.id, bot.id, text, replied === 0, L);
   // заготовка тоже идёт через скрытие имён: правило «в чате нет имён» не имеет исключений для ботов
   const clean = await redactForGroup(tx, g.id, answer);
   await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: false, body: clean.text, masked: clean.count });

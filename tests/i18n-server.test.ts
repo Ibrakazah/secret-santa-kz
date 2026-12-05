@@ -65,3 +65,20 @@ describe('ИИ-идеи на языке Санты', () => {
     expect(systems[1]).toMatch(/searchQuery — по-русски/);
   });
 });
+
+describe('серверный словарь: запасные идеи и причины автожеребьёвки', () => {
+  it('всё переведено на kk и en', async () => {
+    const { fallbackIdeas } = await import('../src/server/ai/fallback');
+    const { kk, en } = serverKeys();
+    const need = [
+      ...fallbackIdeas(1_000_000, 'KZT', '').flatMap((i) => [i.title, i.why]),
+      'Для жеребьёвки нужно минимум 3 участника',
+      'С такими исключениями жеребьёвка невозможна',
+      'Исключений так много, что пары почти предопределены: уберите часть из них',
+      'Внутренняя ошибка',
+      'Открыть',
+    ];
+    expect(need.filter((k) => !kk.includes(k))).toEqual([]);
+    expect(need.filter((k) => !en.includes(k))).toEqual([]);
+  });
+});

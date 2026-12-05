@@ -6,6 +6,7 @@ import { GiftIdea, type IdeasResult, type Lang, type Wishlist } from '../../shar
 import { aiCache } from '../db/schema.js';
 import { rateLimit, HttpError, type Deps } from '../http.js';
 import { fallbackIdeas } from './fallback.js';
+import { sx } from '../i18n.js';
 
 // Терпимый разбор: модели иногда пропускают searchQuery/why или присылают цены строкой.
 const num = z.union([z.number(), z.string()]).transform((v) => Number(String(v).replace(/[^\d.]/g, '')) || 0);
@@ -101,7 +102,11 @@ export async function giftIdeas(
   const [cached] = await db.select().from(aiCache).where(eq(aiCache.hash, key));
   if (cached) return { ideas: cached.ideas as GiftIdea[], source: 'cache' };
 
-  const fallback = (): IdeasResult => ({ ideas: fallbackIdeas(input.budget, input.currency, input.wishlist.dontGift), source: 'fallback' });
+  // запасные идеи — русские шаблоны; гардрейлы сверяют русский текст, перевод — уже после них
+  const fallback = (): IdeasResult => ({
+    ideas: fallbackIdeas(input.budget, input.currency, input.wishlist.dontGift).map((i) => ({ ...i, title: sx(lang, i.title), why: sx(lang, i.why) })),
+    source: 'fallback',
+  });
   if (!ai || !env.AI_MODELS.length) return fallback();
 
   try {

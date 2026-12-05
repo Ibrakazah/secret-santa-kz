@@ -54,7 +54,7 @@ export async function runAllJobs(deps: Deps) {
   if (r) ran.push(`reminders:${r}`);
   const orphans = await purgeOrphanGroups(deps.db);
   if (orphans) ran.push(`orphans:${orphans}`);
-  const sent = await flushOutbox(deps.db, deps.telegram ? (id, t, l) => deps.telegram!.send(id, t, l) : null, deps.env.PUBLIC_URL);
+  const sent = await flushOutbox(deps.db, deps.telegram ? (id, t, l, b) => deps.telegram!.send(id, t, l, b) : null, deps.env.PUBLIC_URL);
   if (sent) ran.push(`telegram:${sent}`);
   return ran;
 }

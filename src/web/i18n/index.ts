@@ -14,8 +14,14 @@ export const LANGS: { id: Lang; label: string; short: string }[] = [
 const KEY = 'lang';
 // Каталог идей подарков (тексты из src/shared) лежит отдельными словарями: ключи там динамические, их достаёт t(item.title).
 // Основной словарь стоит последним — при совпадении ключа выигрывает он.
-const DICTS: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: {}, en: {} };
+const DICTS: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: Object.create(null), en: Object.create(null) };
 const CATALOG: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: {}, en: {} };
+
+/** Словарь не загрузился (нет сети): до перезагрузки работаем по-русски, выбор в localStorage не трогаем. */
+export function fallbackToRu() {
+  current = 'ru';
+  if (typeof document !== 'undefined') document.documentElement.lang = 'ru';
+}
 
 /** Загрузить словарь языка (по умолчанию текущего). Вызывать до импорта модулей, которые зовут t() при загрузке. */
 export async function loadDict(l: Lang = current): Promise<void> {
@@ -25,7 +31,7 @@ export async function loadDict(l: Lang = current): Promise<void> {
       ? await Promise.all([import('./kk').then((m) => m.kk), import('./catalog.kk').then((m) => m.catalogKk)])
       : await Promise.all([import('./en').then((m) => m.en), import('./catalog.en').then((m) => m.catalogEn)]);
   CATALOG[l] = cat;
-  DICTS[l] = { ...cat, ...main };
+  DICTS[l] = Object.assign(Object.create(null), cat, main);
   delete patterns[l];
 }
 
@@ -40,6 +46,15 @@ function detect(): Lang {
   if (/^kk/i.test(nav)) return 'kk';
   if (/^en/i.test(nav)) return 'en';
   return 'ru';
+}
+
+/** Язык выбран на этом устройстве явно (переключателем), а не определён по браузеру. */
+export function explicitLang(): boolean {
+  try {
+    return !!localStorage.getItem(KEY);
+  } catch {
+    return false;
+  }
 }
 
 let current: Lang = typeof window === 'undefined' ? 'ru' : detect();
@@ -95,7 +110,8 @@ function viaTemplate(l: Exclude<Lang, 'ru'>, ru: string): string | undefined {
       const up = v.charAt(0).toUpperCase() + v.slice(1);
       const lower = v.charAt(0) === v.charAt(0).toLowerCase();
       // значение, подставленное в нижнем регистре («рок»), ищем как «Рок» и возвращаем в нижнем
-      const tr = d[v] ?? (lower ? d[up] : undefined);
+      // переводим только нарицательные подстановки («рок»), а имена с заглавной («Рок», «Queen») — как ввёл человек
+      const tr = lower ? (d[v] ?? d[up]) : undefined;
       vars[n] = tr === undefined ? v : tr === d[v] ? tr : tr.charAt(0).toLowerCase() + tr.slice(1);
     });
     return fill(d[p.ru], vars);

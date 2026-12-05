@@ -177,7 +177,7 @@ export async function onAutodrawFail(tx: DBorTx, g: { id: string; name: string; 
     groupId: g.id,
     kind: 'autodraw_fail',
     title: 'Автожеребьёвка не прошла',
-    body: 'Группа «{group}»: {reason} Автожеребьёвка выключена — проведите жеребьёвку вручную.',
+    body: 'Группа «{group}»: {reason}. Автожеребьёвка выключена — проведите жеребьёвку вручную.',
     vars: { group: g.name, reason: (l: Lang) => sx(l, reason) },
     link: `/g/${g.id}`,
     dedupeKey: `autodraw_fail:${g.id}:${Date.now()}`,
@@ -275,7 +275,7 @@ const LEASE_SHIFT_MS = 100 * 365 * 86400_000;
  */
 export async function flushOutbox(
   db: DB,
-  send: ((chatId: number, text: string, link: string | null) => Promise<void>) | null,
+  send: ((chatId: number, text: string, link: string | null, button?: string) => Promise<void>) | null,
   publicUrl: string,
   opts: { budgetMs?: number; now?: () => Date } = {},
 ) {
@@ -289,7 +289,7 @@ export async function flushOutbox(
   const leased = new Date(t0 + LEASE_SHIFT_MS / 2);
   const available = or(isNull(notifications.tgSentAt), and(gt(notifications.tgSentAt, leased), lt(notifications.tgSentAt, staleBefore)));
   const pending = await db
-    .select({ n: notifications, chat: users.tgChatId })
+    .select({ n: notifications, chat: users.tgChatId, lang: users.lang })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.userId))
     .where(and(available, lt(notifications.tgAttempts, 5), sql`${users.tgChatId} is not null`))
@@ -298,7 +298,7 @@ export async function flushOutbox(
   let next = 0;
   const worker = async () => {
     while (next < pending.length && Date.now() < deadline) {
-      const { n, chat } = pending[next++];
+      const { n, chat, lang } = pending[next++];
       const lease = new Date(clock().getTime() + (Date.now() - startedAt) + LEASE_SHIFT_MS);
       // попытка считается при заборе: уведомление, на котором функция каждый раз умирает, не крутится вечно
       const claimed = await db
@@ -310,7 +310,7 @@ export async function flushOutbox(
       const left = deadline - Date.now();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const outcome = await Promise.race([
-        send(chat!, `<b>${escapeHtml(n.title)}</b>\n${escapeHtml(n.body)}`, n.link ? publicUrl + n.link : null).then(
+        send(chat!, `<b>${escapeHtml(n.title)}</b>\n${escapeHtml(n.body)}`, n.link ? publicUrl + n.link : null, sx(asLang(lang), 'Открыть')).then(
           () => 'ok' as const,
           () => 'fail' as const,
         ),

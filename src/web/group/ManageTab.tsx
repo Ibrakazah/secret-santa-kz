@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { DrawCheck, ExclusionsBody, GroupDetail, Member, Progress } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
 import { useAct, useExclusions, useProgress } from '../lib/hooks';
-import { dateInput, dateRu, dateTimeRu, isoToDateTime, localInputToIso } from '../lib/format';
+import { dateInput, dateRu, dateTimeRu, isoToDateTime, localInputToIso, plural } from '../lib/format';
 import { DatePicker, TimePicker } from '../components/DatePicker';
 import { RevealTimeField, revealIso, sameReveal, type RevealTimeState } from '../components/RevealTimeField';
 import { Avatar } from '../components/Avatar';
@@ -587,7 +587,7 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
             <p className="notice notice-warn">
               {goneCount === 1
                 ? t('Один участник удалил аккаунт — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.')
-                : t('{goneCount} участника удалили аккаунт — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.', { goneCount })}
+                : t('Удалили аккаунт: {goneCount} {unit} — кто-то остался без Санты. Отмените жеребьёвку и проведите её снова без ушедших.', { goneCount, unit: plural(goneCount, 'участник', 'участника', 'участников') })}
             </p>
           ) : (
             <p className="muted">{t('Если кто-то ушёл или нужно добавить человека — отмените жеребьёвку. Группа снова откроется для вступления.')}</p>

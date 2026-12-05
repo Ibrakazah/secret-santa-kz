@@ -57,7 +57,7 @@ export function createApp(deps: Deps) {
     // Изменяющий запрос мог создать уведомления — досылаем их в Telegram сразу, не дожидаясь тика.
     if (c.req.method !== 'GET' && deps.telegram) {
       deps.defer(
-        flushOutbox(deps.db, (id, t, l) => deps.telegram!.send(id, t, l), deps.env.PUBLIC_URL).catch((e) => console.error('tg flush failed', e?.message)),
+        flushOutbox(deps.db, (id, t, l, b) => deps.telegram!.send(id, t, l, b), deps.env.PUBLIC_URL).catch((e) => console.error('tg flush failed', e?.message)),
       );
     }
     deps.defer(

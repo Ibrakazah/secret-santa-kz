@@ -1,5 +1,5 @@
 import './styles.css';
-import { loadDict } from './i18n';
+import { fallbackToRu, loadDict } from './i18n';
 
 // после нового деплоя старые чанки пропадают: перезагружаем страницу один раз
 window.addEventListener('vite:preloadError', (e) => {
@@ -14,5 +14,5 @@ setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10_000);
 
 // сначала словарь языка (для ru — ничего), потом всё приложение; не загрузился — работаем по-русски
 loadDict()
-  .catch(() => {})
+  .catch(fallbackToRu)
   .finally(() => import('./root'));

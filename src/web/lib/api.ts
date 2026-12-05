@@ -1,7 +1,7 @@
 // Клиент API: fetch с cookie-сессией, ошибки — ApiError с кодом и человеческим сообщением.
 import type { ErrorCode } from '../../shared/api';
 
-import { hasT, t } from '../i18n';
+import { hasT, lang, t } from '../i18n';
 export type ClientErrorCode = ErrorCode | 'network' | 'unknown';
 
 const messages = (): Record<ClientErrorCode, string> => ({
@@ -82,5 +82,18 @@ export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
     const msg = code === 'validation' && err?.message && hasT(err.message) ? t(err.message) : messages()[code];
     throw new ApiError(code, res.status, msg, err?.details);
   }
-  return data as T;
+  return (lang() === 'ru' ? data : localizeNames(data)) as T;
+}
+
+// Подписи, которые сервер ставит вместо имени ушедшего участника, — на языке интерфейса (ADR-40).
+// Меняем только точные значения полей *name: имена людей не трогаем.
+const SERVER_NAMES = new Set(['Удалённый участник', 'Удалённый пользователь', 'Участник вышел']);
+function localizeNames(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(localizeNames);
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'string' && /name$/i.test(k) && SERVER_NAMES.has(x) ? t(x) : localizeNames(x);
+    return out;
+  }
+  return v;
 }

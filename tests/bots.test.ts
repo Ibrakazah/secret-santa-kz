@@ -199,6 +199,20 @@ describe('боты после жеребьёвки', () => {
     expect((await org.get(`/groups/${group.id}/santa`)).json.santaBought).toBe(true);
   });
 
+  it('бот отвечает на языке организатора и понимает казахские заготовки', async () => {
+    const { org, group } = await soloDemo();
+    await org.patch('/me', { lang: 'kk' });
+    await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Сенің сүйікті түсің қандай?' });
+    await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Көптен бері нені қалап жүрсің?' });
+    const m = (await org.get(`/groups/${group.id}/chat/recipient`)).json.messages;
+    expect(m[1].text).toMatch(/ұнайды/);
+    expect(m[3].text).toMatch(/Көптен армандаймын/);
+    const { BOT_PHRASES } = await import('../src/server/pairs/bots');
+    const { serverKeys } = await import('../src/server/i18n');
+    const { kk, en } = serverKeys();
+    expect(BOT_PHRASES().filter((p) => !kk.includes(p) || !en.includes(p))).toEqual([]);
+  });
+
   it('бот-получатель отвечает по смыслу (не больше 7 раз) и «получает» подарок', async () => {
     const { env, org, group, orgId } = await soloDemo();
     const rec = await org.get(`/groups/${group.id}/recipient`);
