@@ -1,7 +1,7 @@
 // Полнота перевода каталога идей подарков (ADR-40): тексты из src/shared показываются через t(item.title), то есть ключи динамические
 // и tests/i18n-web.test.ts их не видит. Здесь перебираем сами данные: категории, идеи, вопросы опросника, шаблоны «по ответам»,
 // теги каталога и названия магазинов — каждая видимая строка должна быть в словаре каталога (или в основном) для kk и en.
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeAll, describe, it, expect } from 'vitest';
 import { CATEGORIES } from '../src/shared/gifts';
 import { INTEREST_QUESTIONS } from '../src/shared/quiz';
 import { TEMPLATES } from '../src/shared/ideaTemplates';
@@ -11,7 +11,7 @@ import { kk } from '../src/web/i18n/kk';
 import { en } from '../src/web/i18n/en';
 import { catalogKk } from '../src/web/i18n/catalog.kk';
 import { catalogEn } from '../src/web/i18n/catalog.en';
-import { setLang, t } from '../src/web/i18n';
+import { loadDict, setLang, t } from '../src/web/i18n';
 
 const CYR = /[А-Яа-яЁё]/;
 
@@ -84,6 +84,10 @@ describe('перевод каталога идей подарков', () => {
 });
 
 describe('t() для идей «по ответам»', () => {
+  beforeAll(async () => {
+    await loadDict('kk');
+    await loadDict('en');
+  });
   afterEach(() => setLang('ru'));
   it('подставляет ответ в шаблон: имя остаётся, жанр переводится', () => {
     setLang('kk');

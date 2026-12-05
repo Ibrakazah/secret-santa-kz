@@ -1,12 +1,5 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
 import './styles.css';
-import { App, Boundary } from './App';
-import { queryClient } from './lib/queryClient';
-import { ToastProvider } from './components/Toast';
-import { TgAuthGate, TgBridge } from './components/TgBridge';
+import { loadDict } from './i18n';
 
 // после нового деплоя старые чанки пропадают: перезагружаем страницу один раз
 window.addEventListener('vite:preloadError', (e) => {
@@ -18,20 +11,8 @@ window.addEventListener('vite:preloadError', (e) => {
 });
 setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10_000);
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {/* Корневой предохранитель: сбой в шапке, снеге или мосте Telegram — не белый экран. */}
-    <Boundary>
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <BrowserRouter>
-          <TgBridge />
-          <TgAuthGate>
-            <App />
-          </TgAuthGate>
-        </BrowserRouter>
-      </ToastProvider>
-    </QueryClientProvider>
-    </Boundary>
-  </StrictMode>,
-);
+
+// сначала словарь языка (для ru — ничего), потом всё приложение; не загрузился — работаем по-русски
+loadDict()
+  .catch(() => {})
+  .finally(() => import('./root'));

@@ -2,10 +2,7 @@
 // t('Мои группы') → «Менің топтарым» / «My groups»; подстановки — {name}: t('Привет, {name}!', { name }).
 // Язык хранится в localStorage и (у вошедших) на сервере — чтобы уведомления и Telegram приходили на нём же.
 // Смена языка перезагружает страницу: t() читает язык в момент вызова, без контекста и лишних ререндеров.
-import { kk } from './kk';
-import { en } from './en';
-import { catalogKk } from './catalog.kk';
-import { catalogEn } from './catalog.en';
+// Словари грузятся лениво (loadDict в main.tsx до первого рендера): русскоязычные их не скачивают вовсе.
 
 export type Lang = 'ru' | 'kk' | 'en';
 export const LANGS: { id: Lang; label: string; short: string }[] = [
@@ -17,8 +14,20 @@ export const LANGS: { id: Lang; label: string; short: string }[] = [
 const KEY = 'lang';
 // Каталог идей подарков (тексты из src/shared) лежит отдельными словарями: ключи там динамические, их достаёт t(item.title).
 // Основной словарь стоит последним — при совпадении ключа выигрывает он.
-const DICTS: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: { ...catalogKk, ...kk }, en: { ...catalogEn, ...en } };
-const CATALOG: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: catalogKk, en: catalogEn };
+const DICTS: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: {}, en: {} };
+const CATALOG: Record<Exclude<Lang, 'ru'>, Record<string, string>> = { kk: {}, en: {} };
+
+/** Загрузить словарь языка (по умолчанию текущего). Вызывать до импорта модулей, которые зовут t() при загрузке. */
+export async function loadDict(l: Lang = current): Promise<void> {
+  if (l === 'ru' || Object.keys(DICTS[l]).length) return;
+  const [main, cat] =
+    l === 'kk'
+      ? await Promise.all([import('./kk').then((m) => m.kk), import('./catalog.kk').then((m) => m.catalogKk)])
+      : await Promise.all([import('./en').then((m) => m.en), import('./catalog.en').then((m) => m.catalogEn)]);
+  CATALOG[l] = cat;
+  DICTS[l] = { ...cat, ...main };
+  delete patterns[l];
+}
 
 function detect(): Lang {
   try {
