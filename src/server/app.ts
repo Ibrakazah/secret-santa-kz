@@ -56,6 +56,8 @@ export function createApp(deps: Deps) {
   app.use('*', async (c, next) => {
     await next();
     if (c.req.path === '/api/cron' || c.req.path === '/api/health' || c.req.path.startsWith('/api/relay/')) return; // агент опрашивает часто — не нагружаем его ленивым cron
+    // Ночной пересев демо идёт внутренними запросами (http://internal): события пересева — не настоящие, в Telegram их не шлём
+    if (new URL(c.req.url).host === 'internal') return;
     // Изменяющий запрос мог создать уведомления — досылаем их в Telegram сразу, не дожидаясь тика.
     if (c.req.method !== 'GET' && deps.telegram) {
       deps.defer(

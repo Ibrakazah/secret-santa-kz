@@ -1,7 +1,7 @@
 // Демо-данные. Демо-аккаунты общие для всех, кто открыл сайт, поэтому раз в сутки (cron) их группы
 // удаляются и создаются заново — проверяющий всегда застаёт сценарий в исходном виде.
 // Наполнение идёт через публичный API (мок-вход), как у живого пользователя, а не прямыми вставками в базу.
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DB } from './db/index.js';
 import { groups, messages, notifications, rateLimits, users } from './db/schema.js';
 import { purgeBots } from './bots/store.js';
@@ -295,5 +295,11 @@ export async function resetDemo(db: DB, f: Fetcher) {
   // лимит сообщений (20 в минуту на человека) не должен мешать пересеву сразу после прошлого запуска
   await db.delete(rateLimits).where(inArray(rateLimits.key, demo.map((id) => `chat:${id}`)));
   await seedDemo(f, db);
+  // Пересев создаёт «жеребьёвку», «сообщения», «раскрытие» — в ленте приложения они нужны, а в Telegram нет:
+  // к демо-аккаунту может быть привязан чей-то настоящий Telegram, и ночью туда приходила пачка уведомлений.
+  await db
+    .update(notifications)
+    .set({ tgSentAt: new Date() })
+    .where(and(inArray(notifications.userId, demo), isNull(notifications.tgSentAt)));
   return removed.length;
 }

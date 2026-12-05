@@ -108,6 +108,22 @@ describe('демо-данные', () => {
     expect(names).toEqual(['Демо: до жеребьёвки', 'Демо: после жеребьёвки', 'Демо: раскрытие']);
   }, 180_000);
 
+  it('ночной пересев не шлёт в Telegram: к демо-аккаунту может быть привязан чей-то настоящий чат (6.12 пришла пачка в 02:38)', async () => {
+    const { app, db, sent, settle } = await setup();
+    const internal = (path: string, init: RequestInit) => Promise.resolve(app.fetch(new Request('http://internal' + path, init)));
+    await seedDemo(internal, db);
+    await settle();
+    await db.update(users).set({ tgChatId: 777 }).where(eq(users.name, 'Тимур'));
+    sent.length = 0;
+    await resetDemo(db, internal);
+    await settle();
+    const { flushOutbox } = await import('../src/server/notify/events');
+    await flushOutbox(db, async (chatId, text, link) => void sent.push({ chatId, text, link }), 'https://santa.test');
+    expect(sent.filter((m) => m.chatId === 777)).toEqual([]);
+    // в ленте приложения уведомления пересева есть
+    expect(((await (await login(app, 'Тимур')).get('/notifications')).json.items as unknown[]).length).toBeGreaterThan(0);
+  }, 180_000);
+
   it('демо-аккаунты, демо-группы и их участники защищены от удаления; свои — удаляются как обычно', async () => {
     const { app, db } = await setup();
     await seedDemo(fetcher(app), db);
