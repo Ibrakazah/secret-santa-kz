@@ -16,7 +16,7 @@ import {
 import { loadWishlist } from '../routes/wishlist.js';
 import { onMessage, onReminder } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
-import { giftIdeas } from '../ai/ideas.js';
+import { translateIdeas, giftIdeas } from '../ai/ideas.js';
 import { botReceives, botReply, botSantaBuys } from './bots.js';
 import { groupNames } from './redact.js';
 import { revealIfDue, revealNow, revealStatus } from './reveal.js';
@@ -406,6 +406,21 @@ pairsRoutes.post('/groups/:id/recipient/ideas', requireAuth, async (c) => {
   const wl = await loadWishlist(deps.db, group.id, a.receiverId);
   // В модель — только вишлист и бюджет, без имён (инвариант приватности).
   return c.json(await giftIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT', lang: asLang(c.get('user').lang) }));
+});
+
+/** Перевод ИИ-подборки на язык Санты (вторым запросом — см. ai/ideas.ts). 409 — переводить нечего. */
+pairsRoutes.post('/groups/:id/recipient/ideas/translate', requireAuth, async (c) => {
+  const deps = c.get('deps');
+  const me = c.get('user').id;
+  const lang = asLang(c.get('user').lang);
+  const { group } = await loadMember(deps.db, c.req.param('id'), me);
+  const a = await asGiver(deps.db, group.id, me);
+  if (!a) throw notFound('Жеребьёвка ещё не проведена');
+  if (lang === 'ru') throw conflict('Перевод не нужен');
+  const wl = await loadWishlist(deps.db, group.id, a.receiverId);
+  const r = await translateIdeas(deps, me, { wishlist: wl, budget: group.budget, currency: 'KZT', lang });
+  if (!r) throw conflict('Не получилось перевести идеи');
+  return c.json(r);
 });
 
 // ---------- идеи по ответам опросника ----------

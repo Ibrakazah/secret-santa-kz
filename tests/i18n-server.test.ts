@@ -49,20 +49,40 @@ describe('язык пользователя на сервере', () => {
 });
 
 describe('ИИ-идеи на языке Санты', () => {
-  it('kk: модель просят писать по-казахски, кэш отдельный от русского', async () => {
+  it('kk: русская подборка сразу, перевод вторым запросом, потом — из кэша', async () => {
     const systems: string[] = [];
-    const answer = JSON.stringify({ ideas: [{ title: 'Тау туралы кітап', why: 'Тауды жақсы көреді', priceMin: 3000, priceMax: 5000, searchQuery: 'книга про горы' }] });
-    const env = await setup({ ai: { complete: async ({ system }) => (systems.push(system), answer) } });
+    const ru = JSON.stringify({ ideas: [{ title: 'Карта гор', why: 'Для походов', priceMin: 3000, priceMax: 5000, searchQuery: 'карта гор' }] });
+    const kk = JSON.stringify({ items: [{ title: 'Тау картасы', why: 'Жорыққа' }] });
+    const env = await setup({ ai: { complete: async ({ system }) => (systems.push(system), system.startsWith('Переведи') ? kk : ru) } });
     const g = await makeGroup(env.app, NAMES);
     for (const c of g.clients) await c.post(`/groups/${g.group.id}/wishlist/items`, { title: 'Книга про горы' });
     await g.clients[0].post(`/groups/${g.group.id}/draw`);
-    expect((await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`)).json.source).toBe('ai');
-    expect(systems[0]).not.toMatch(/казахском/);
     await g.clients[0].patch('/me', { lang: 'kk' });
-    const r = await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`);
-    expect(r.json.source).toBe('ai'); // не русский кэш
-    expect(systems[1]).toMatch(/на казахском языке/);
-    expect(systems[1]).toMatch(/searchQuery — по-русски/);
+    const first = (await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`)).json;
+    expect(first).toMatchObject({ source: 'ai', translate: true });
+    expect(first.ideas[0].title).toBe('Карта гор');
+    const tr = await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas/translate`);
+    expect(tr.json.ideas[0]).toMatchObject({ title: 'Тау картасы', why: 'Жорыққа', searchQuery: 'карта гор', priceMax: 5000 });
+    const again = (await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`)).json;
+    expect(again).toMatchObject({ source: 'cache' });
+    expect(again.translate).toBeUndefined();
+    expect(again.ideas[0].title).toBe('Тау картасы');
+    expect(systems).toHaveLength(2);
+    // русскому Санте перевод не нужен
+    expect((await g.clients[1].post(`/groups/${g.group.id}/recipient/ideas/translate`)).status).toBe(409);
+  });
+});
+
+describe('перевод идей: испорченный ответ модели', () => {
+  it('латиница внутри казахского слова — перевод отклонён (409), русская подборка остаётся', async () => {
+    const ru = JSON.stringify({ ideas: [{ title: 'Карта гор', why: 'Для походов', priceMin: 3000, priceMax: 5000, searchQuery: 'карта гор' }] });
+    const bad = JSON.stringify({ items: [{ title: 'Алматы таularының картасы', why: 'Жорыққа' }] });
+    const env = await setup({ ai: { complete: async ({ system }) => (system.startsWith('Переведи') ? bad : ru) } });
+    const g = await makeGroup(env.app, NAMES);
+    await g.clients[0].post(`/groups/${g.group.id}/draw`);
+    await g.clients[0].patch('/me', { lang: 'kk' });
+    expect((await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas`)).json.translate).toBe(true);
+    expect((await g.clients[0].post(`/groups/${g.group.id}/recipient/ideas/translate`)).status).toBe(409);
   });
 });
 

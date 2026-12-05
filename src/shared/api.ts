@@ -445,6 +445,8 @@ export type GiftIdea = z.infer<typeof GiftIdea>;
 export const IdeasResult = z.object({
   ideas: z.array(GiftIdea),
   source: z.enum(['ai', 'cache', 'fallback']),
+  /** идеи пока по-русски: клиент запрашивает перевод на язык Санты (POST …/recipient/ideas/translate) */
+  translate: z.boolean().optional(),
 });
 export type IdeasResult = z.infer<typeof IdeasResult>;
 

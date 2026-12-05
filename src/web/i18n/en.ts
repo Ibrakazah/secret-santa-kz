@@ -1066,4 +1066,5 @@ export const en: Record<string, string> = {
   // подписи сервера вместо имени ушедшего (lib/api.ts localizeNames)
   "Удалённый участник": "Deleted member",
   "Удалённый пользователь": "Deleted user",
+  'Переводим идеи…': 'Translating the ideas…',
 };

@@ -102,8 +102,18 @@ function HandPicks({ cats, picks, budget, currency, specific }: { cats: string[]
 
 function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; currency: string; open: boolean; onClose: () => void }) {
   const [result, setResult] = useState<IdeasResult | null>(null);
+  // kk/en: сервер отдаёт русскую подборку сразу, перевод — отдельным запросом (ADR-40); не перевелось — остаётся русская
+  const [translating, setTranslating] = useState(false);
   const ask = useAct(() => api<IdeasResult>(`/groups/${groupId}/recipient/ideas`, { method: 'POST' }), {
-    onSuccess: setResult,
+    onSuccess: (r) => {
+      setResult(r);
+      if (!r.translate) return;
+      setTranslating(true);
+      api<IdeasResult>(`/groups/${groupId}/recipient/ideas/translate`, { method: 'POST' })
+        .then((tr) => setResult((cur) => (cur === r ? tr : cur)))
+        .catch(() => {})
+        .finally(() => setTranslating(false));
+    },
     silent: true,
   });
   useEffect(() => {
@@ -128,6 +138,7 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
         <div className="stack-sm">
           <p className="muted small">{t('Идеи учитывают вишлист, бюджет и «что не дарить». Имена в помощника не отправляются.')}</p>
           {result.source === 'fallback' && <p className="muted small">{t('подборка без ИИ')}</p>}
+          {translating && <p className="muted small" role="status">{t('Переводим идеи…')}</p>}
           <ul className="ideas">
             {result.ideas.map((i, n) => (
               <li key={n} className="idea">
