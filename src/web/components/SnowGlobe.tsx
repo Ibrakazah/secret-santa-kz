@@ -82,6 +82,8 @@ function useGlobeSnow(canvas: React.RefObject<HTMLCanvasElement | null>, stage: 
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+      // «меньше движения»: один неподвижный кадр с сугробом, без цикла
+      if (prefersReducedMotion()) return;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -103,21 +105,29 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
   const poke = useRef(0);
   useGlobeSnow(canvasRef, stage, poke);
 
+  // таймеры живут в ref и гасятся только при размонтировании: смена стадии не должна отменять следующие шаги
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const afterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (stage !== 'shaking') return;
-    const t1 = setTimeout(() => setStage('settling'), T_SHAKE);
-    const t2 = setTimeout(() => {
-      chime(5);
-      haptic('success');
-      const r = globeRef.current?.getBoundingClientRect();
-      if (r) fx.current?.fire('sparks', r.left + r.width / 2, r.top + r.height * 0.4);
-    }, T_SHOW);
-    const t3 = setTimeout(() => {
-      setFresh(true);
-      setStage('done');
-    }, T_DONE);
-    return () => [t1, t2, t3].forEach(clearTimeout);
-  }, [stage]);
+    // после шара фокус — на открывшуюся карточку, а не в начало страницы
+    if (fresh) afterRef.current?.focus({ preventScroll: true });
+  }, [fresh]);
+  const runCeremony = () => {
+    timers.current = [
+      setTimeout(() => setStage('settling'), T_SHAKE),
+      setTimeout(() => {
+        chime(5);
+        haptic('success');
+        const r = globeRef.current?.getBoundingClientRect();
+        if (r) fx.current?.fire('sparks', r.left + r.width / 2, r.top + r.height * 0.4);
+      }, T_SHOW),
+      setTimeout(() => {
+        setFresh(true);
+        setStage('done');
+      }, T_DONE),
+    ];
+  };
 
   const shake = () => {
     if (stage === 'done') return;
@@ -133,6 +143,7 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
     }
     chime(0);
     setStage('shaking');
+    runCeremony();
   };
 
   // встряхнуть сам телефон (Android и браузеры без запроса разрешения; на iOS — тап или кнопка)
@@ -159,11 +170,11 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
   return (
     <>
       <p className="gu-sr" aria-live="polite">
-        {stage !== 'idle' ? t('Ваш получатель: {name}', { name }) : ''}
+        {stage === 'settling' || (stage === 'done' && fresh) ? t('Ваш получатель: {name}', { name }) : ''}
       </p>
       <RevealFx ref={fx} />
       {stage === 'done' ? (
-        <div className={fresh ? 'gu-after' : undefined}>{children}</div>
+        <div ref={afterRef} tabIndex={fresh ? -1 : undefined} style={fresh ? { outline: 'none' } : undefined} className={fresh ? 'gu-after' : undefined}>{children}</div>
       ) : (
         <section className={`card postcard gu-card sg-card sg-${stage}`} aria-labelledby="sg-title">
           <p className="eyebrow">{t('Жеребьёвка прошла')}</p>
@@ -195,7 +206,7 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
               <span className="sg-plate">{t('Тайный Санта')}</span>
             </div>
           </div>
-          <button type="button" className="btn btn-gold btn-lg btn-block gu-cta" onClick={shake} disabled={stage !== 'idle'}>
+          <button type="button" className="btn btn-gold btn-lg btn-block gu-cta" onClick={shake} aria-disabled={stage !== 'idle'}>
             {t('Встряхнуть шар')}
           </button>
         </section>

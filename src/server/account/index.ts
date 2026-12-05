@@ -48,9 +48,9 @@ export async function deleteAccount(db: DB, userId: string) {
           .where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
         await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, g.id), eq(wishlistItems.userId, userId)));
         if (g.status === 'drawn') {
-          // складчина (ADR-37) до раскрытия: сбор ушедшего Санты вести некому — закрываем; его обещания денег больше не в силе
-          const giving = await asGiver(tx, g.id, userId);
-          if (giving) await tx.delete(pools).where(eq(pools.assignmentId, giving.id));
+          // складчина (ADR-37) до раскрытия: сбор ушедшего Санты НЕ удаляем. Он виден всем, кроме получателя,
+          // и его исчезновение одновременно с появлением «призрака» выдало бы пару «призрак → получатель сбора».
+          // Сбор остаётся без ведущего до раскрытия; обещания денег самого ушедшего больше не в силе.
           const ids = (await tx.select({ id: pools.id }).from(pools).where(eq(pools.groupId, g.id))).map((p) => p.id);
           if (ids.length) await tx.delete(poolContributions).where(and(inArray(poolContributions.poolId, ids), eq(poolContributions.userId, userId)));
         }

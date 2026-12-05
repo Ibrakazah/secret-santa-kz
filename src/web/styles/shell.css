@@ -16,7 +16,7 @@ main.page:focus { outline: none; }
 .topbar .brand { gap: 8px; font-size: .82rem; line-height: 1; min-width: 0; flex: 0 1 auto; }
 .topbar .brand img { flex: none; }
 .topbar .brand-name { white-space: nowrap; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 359px) { .topbar .brand-name { display: none; } }
+@media (max-width: 359px) { .topbar .brand-name { display: none; } .topbar .brand { min-width: 44px; justify-content: center; } }
 .topbar-right { position: relative; gap: 4px; flex: none; }
 /* «Жасырын Аяз Ата» длиннее «Тайного Санты»: на узком экране название уступает место кнопкам */
 @media (max-width: 420px) { .topbar-in { gap: 8px; } .lang-switch { min-width: 38px; } .topbar .brand-name { white-space: normal; line-height: 1.1; max-width: 8.5em; } }

@@ -16,15 +16,16 @@ body::after {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 120px;
+  height: 64px;
   z-index: var(--z-bg);
   pointer-events: none;
   background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'><path d='M0 70 Q150 30 300 62 T600 58 T900 50 T1200 64 V120 H0Z' fill='%23ffffff' fill-opacity='.92'/></svg>") bottom / 100% 70px no-repeat,
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'><path d='M0 60 Q200 10 420 50 T820 36 T1200 48 V120 H0Z' fill='%23cfe2ff' fill-opacity='.55'/></svg>") bottom / 100% 110px no-repeat;
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'><path d='M0 70 Q150 30 300 62 T600 58 T900 50 T1200 64 V120 H0Z' fill='%23ffffff' fill-opacity='.92'/></svg>") bottom / 100% 38px no-repeat,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'><path d='M0 60 Q200 10 420 50 T820 36 T1200 48 V120 H0Z' fill='%23cfe2ff' fill-opacity='.4'/></svg>") bottom / 100% 60px no-repeat;
 }
 /* контент над сугробами и с запасом снизу, чтобы последняя карточка не тонула в снегу */
-#root { position: relative; z-index: var(--z-content); padding-bottom: 36px; }
+/* нижний отступ больше высоты сугробов: подвал и последняя строка страницы не ложатся на белый снег */
+#root { position: relative; z-index: var(--z-content); padding-bottom: 76px; }
 
 /* карточки — снежная бумага с инеем по краю */
 .card {

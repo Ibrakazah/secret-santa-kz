@@ -113,13 +113,15 @@ describe('доставка и складчина: краевые состоян�
     expect((await u.clients[u.S].post(`/groups/${u.gid}/pools`, { title: 'Плед', target: 1000 })).status).toBe(409);
   });
 
-  it('удалённый Санта: его сбор закрыт, обещания удалённого участника не считаются', async () => {
+  it('удалённый Санта: его сбор остаётся на виду (исчезновение выдало бы пару призрак → получатель)', async () => {
     const t = await drawn();
     const { clients: c, S, X, gid } = t;
     const pid = (await c[S].post(`/groups/${gid}/pools`, { title: 'Плед', target: 10000 })).json.pools[0].id;
     expect((await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 3000 })).status).toBe(200);
     expect((await c[S].del('/me')).status).toBeLessThan(300);
-    expect((await c[X].get(`/groups/${gid}/pools`)).json.pools).toEqual([]);
+    const after = (await c[X].get(`/groups/${gid}/pools`)).json.pools;
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: pid, pledged: 3000, mine: false });
   });
 });
 

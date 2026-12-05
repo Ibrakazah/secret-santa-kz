@@ -1047,6 +1047,7 @@ export const en: Record<string, string> = {
   "Где забрать посылку?": "Where can the parcel be collected?",
   "Дата в формате ГГГГ-ММ-ДД": "Date in YYYY-MM-DD format",
   "Дата вручения не может быть раньше жеребьёвки": "Gift day can’t be before the draw",
+  "Дата вручения слишком далеко — выберите дату в пределах двух лет": "Gift day is too far away — pick a date within two years",
   "Дата вручения уже прошла": "Gift day has already passed",
   "Дата жеребьёвки уже прошла": "The draw date has already passed",
   "Код неверный или устарел — запросите новый": "The code is wrong or expired — request a new one",

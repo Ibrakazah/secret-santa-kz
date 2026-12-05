@@ -28,6 +28,12 @@ function assertTz(tz: string) {
   }
 }
 
+/** Дата вручения — не дальше двух лет: иначе автораскрытие и напоминания уезжают в никуда. */
+function assertExchangeHorizon(exchangeDate: string, now: Date) {
+  const max = new Date(now.getTime() + 2 * 365 * 864e5).toISOString().slice(0, 10);
+  if (exchangeDate > max) throw new HttpError(400, 'validation', 'Дата вручения слишком далеко — выберите дату в пределах двух лет');
+}
+
 /** Время раскрытия: не в прошлом (для немедленного — кнопка «Раскрыть сейчас») и не раньше жеребьёвки. */
 function assertRevealAt(revealAt: Date, drawAt: Date, now: Date) {
   if (revealAt.getTime() < now.getTime() - 60_000) throw new HttpError(400, 'validation', 'Время раскрытия уже прошло. Чтобы раскрыть сейчас, нажмите «Раскрыть сейчас».');
@@ -122,6 +128,8 @@ groupsRoutes.post('/groups', requireAuth, async (c) => {
   const { db, rng, now } = c.get('deps');
   const userId = c.get('user').id;
   assertTz(input.tz);
+  await rateLimit(db, `group-create:${userId}`, 30, 3600, now());
+  assertExchangeHorizon(input.exchangeDate, now());
   if (new Date(input.drawAt).getTime() < now().getTime() - 10 * 60_000) {
     throw new HttpError(400, 'validation', 'Дата жеребьёвки уже прошла');
   }
@@ -174,6 +182,7 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   if (input.drawAt && drawAt.getTime() < c.get('deps').now().getTime() - 10 * 60_000) {
     throw new HttpError(400, 'validation', 'Дата жеребьёвки уже прошла');
   }
+  if (input.exchangeDate) assertExchangeHorizon(input.exchangeDate, now());
   if (group.status === 'open' && exchangeDate < todayIn(group.tz, drawAt)) {
     throw new HttpError(400, 'validation', 'Дата вручения не может быть раньше жеребьёвки');
   }
@@ -248,8 +257,10 @@ groupsRoutes.get('/invites/:code', async (c) => {
 });
 
 groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
-  const { db } = c.get('deps');
+  const { db, now } = c.get('deps');
   const userId = c.get('user').id;
+  // тот же потолок, что у просмотра приглашения: иначе коды перебирались бы через вступление
+  await rateLimit(db, `join:${userId}`, 60, 600, now());
   const groupId = await db.transaction(async (tx) => {
     const { group: found, personal } = await resolveCode(tx, c.req.param('code'));
     if (!found) throw notFound('Приглашение не найдено — проверьте код');

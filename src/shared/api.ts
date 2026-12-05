@@ -22,6 +22,8 @@ export const httpUrl = z
   .refine((v) => {
     try {
       const u = new URL(v);
+      // адрес вида https://google.com@evil.com выглядит как один сайт, а ведёт на другой; пробелы и кавычки в ссылке — тоже мусор
+      if (u.username || u.password || /[\s"'<>]/.test(v)) return false;
       return u.protocol === 'http:' || u.protocol === 'https:';
     } catch {
       return false;

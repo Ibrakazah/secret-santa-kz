@@ -67,7 +67,8 @@ export async function body<T extends z.ZodTypeAny>(c: C, schema: T): Promise<z.o
   const text = await c.req.text();
   if (text) {
     try {
-      raw = JSON.parse(text);
+      // нулевой байт Postgres в text не принимает (500) — вырезаем из всех строк ещё до проверки схемой
+      raw = JSON.parse(text, (_k, v) => (typeof v === 'string' && v.includes('\u0000') ? v.replaceAll('\u0000', '') : v));
     } catch {
       throw new HttpError(400, 'validation', 'Некорректный JSON');
     }
