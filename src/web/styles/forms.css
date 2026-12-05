@@ -79,7 +79,7 @@
 .np-invite-eye { font: 800 var(--fs-caption)/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--cran-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-invite-text strong { font: 700 var(--fs-h3)/1.25 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-invite-text strong.empty { color: var(--ink-3); font-weight: 500; }
-.np-invite-meta { font-size: var(--fs-caption); font-weight: 700; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-invite-meta { font-size: var(--fs-caption); font-weight: 700; color: var(--ink-2); overflow-wrap: anywhere; } /* на kk строка длиннее — переносим, а не режем дату */
 .np-invite-stamp { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-xs); color: var(--cran-2); box-shadow: 0 0 0 2px var(--cran-2) inset; transform: rotate(4deg); }
 .np-why { text-align: center; color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
 
