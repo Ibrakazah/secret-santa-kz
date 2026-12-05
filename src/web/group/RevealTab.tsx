@@ -17,6 +17,7 @@ import { Illu } from '../components/Illustrations';
 import { ThanksPhoto } from '../components/ThanksPhoto';
 import { preparePhoto, type PreparedPhoto } from '../lib/photo';
 
+import { StoryButton, type StoryInput } from '../components/StoryCard';
 import { t } from '../i18n';
 type Pair = RevealResult['pairs'][number];
 type RevealMe = { name: string; avatar: Pair['giver']['avatar'] } | null;
@@ -344,7 +345,7 @@ function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
 }
 
 /** play — сыграть церемонию (конверт открывается, пары раскрываются каскадом); иначе сразу открытые карточки. */
-function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
+function Revealed({ groupId, groupName, year, play }: { groupId: string; groupName: string; year: string; play: boolean }) {
   const q = useReveal(groupId, true);
   const { data: user } = useMe();
   const me: RevealMe = user ? { name: user.name, avatar: user.avatar } : null;
@@ -375,6 +376,15 @@ function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
     );
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
   const pairs = q.data.pairs;
+  const toMe = pairs.find((p) => p.toMe);
+  const story: StoryInput = {
+    group: groupName,
+    year,
+    santa: toMe?.giver ?? null,
+    gifted: pairs.find((p) => pairRole(p, me) === 'give')?.receiver ?? null,
+    thanks: toMe?.thanks ?? null,
+  };
+  const storyBtn = story.santa || story.gifted ? <StoryButton story={story} /> : null;
   if (ceremony > 0) {
     const mine = pairs.some((p) => p.toMe);
     return (
@@ -388,6 +398,7 @@ function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
           onStart={() => markSeen(groupId)}
           onThankClick={() => document.getElementById('rv-thanks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         />
+        {storyBtn}
         <div className="rv-actions">
           <button className="rv-replay" onClick={() => setCeremony(0)}>
             {t('Показать карточками и хороводом')}
@@ -450,6 +461,7 @@ function Revealed({ groupId, play }: { groupId: string; play: boolean }) {
       )}
       {allOpen && <Round pairs={pairs} me={me} />}
       {showThanks && <ThanksForm groupId={groupId} pairs={pairs} />}
+      {storyBtn}
     </div>
   );
 }
@@ -505,5 +517,5 @@ export function RevealTab({ detail }: { detail: GroupDetail }) {
     if (st.isError && !st.data) return <ErrorBox error={st.error} onRetry={() => void refetch()} />;
     return <Waiting detail={detail} seconds={seconds} shaking={due} />;
   }
-  return <Revealed groupId={id} play={!!decided.current} />;
+  return <Revealed groupId={id} groupName={detail.group.name} year={detail.group.exchangeDate.slice(0, 4)} play={!!decided.current} />;
 }
