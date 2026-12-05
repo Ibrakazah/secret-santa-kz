@@ -64,12 +64,28 @@ export function PartyPage() {
   const at = useMemo(() => Date.now(), [status.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = useTicking(status.data?.secondsLeft, at);
 
-  // в полноэкранном режиме проектор не гаснет
+  // пока открыт экран вечеринки, проектор не гаснет; браузер снимает блокировку при скрытии вкладки — берём заново
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
+    let alive = true;
     const nav = navigator as Navigator & { wakeLock?: { request: (k: 'screen') => Promise<{ release: () => Promise<void> }> } };
-    nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
-    return () => void lock?.release().catch(() => {});
+    const take = () => {
+      if (!nav.wakeLock || document.visibilityState !== 'visible') return;
+      nav.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (alive) lock = l;
+          else void l.release().catch(() => {});
+        })
+        .catch(() => {});
+    };
+    take();
+    document.addEventListener('visibilitychange', take);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', take);
+      void lock?.release().catch(() => {});
+    };
   }, []);
 
   if (g.isPending) return <Spinner label={t('Загружаем…')} />;

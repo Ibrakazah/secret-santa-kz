@@ -47,7 +47,8 @@ export async function deleteAccount(db: DB, userId: string) {
           .set({ ghost: true, sizes: '', dontGift: '', interestDetails: {}, revealConsent: false })
           .where(and(eq(memberships.groupId, g.id), eq(memberships.userId, userId)));
         await tx.delete(wishlistItems).where(and(eq(wishlistItems.groupId, g.id), eq(wishlistItems.userId, userId)));
-        await tx.delete(santaGuesses).where(and(eq(santaGuesses.groupId, g.id), eq(santaGuesses.userId, userId)));
+        // до раскрытия догадка ушедшего — тайна, стираем; после раскрытия это часть итога игры, она уже видна всем
+        if (g.status === 'drawn') await tx.delete(santaGuesses).where(and(eq(santaGuesses.groupId, g.id), eq(santaGuesses.userId, userId)));
         if (g.status === 'drawn') {
           // складчина (ADR-37) до раскрытия: сбор ушедшего Санты НЕ удаляем. Он виден всем, кроме получателя,
           // и его исчезновение одновременно с появлением «призрака» выдало бы пару «призрак → получатель сбора».

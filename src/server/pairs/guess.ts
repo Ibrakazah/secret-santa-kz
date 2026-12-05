@@ -5,7 +5,7 @@
 //  - выбирать можно любого живого участника, кроме себя, — в том числе того, кому дарю сам (в цикле из двух это и есть мой Санта),
 //    поэтому список вариантов не зависит от пар.
 import { Hono } from 'hono';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { GuessInput, type GuessState, type GuessBoard } from '../../shared/api.js';
 import type { DBorTx } from '../db/index.js';
 import { assignments, memberships, santaGuesses, users } from '../db/schema.js';
@@ -28,10 +28,11 @@ async function state(db: DBorTx, group: GroupRow, me: string): Promise<GuessStat
   const [mine] = await db.select({ guessId: santaGuesses.guessId }).from(santaGuesses).where(and(eq(santaGuesses.groupId, group.id), eq(santaGuesses.userId, me)));
   const live = new Set(ppl.map((p) => p.id));
   const humans = ppl.filter((p) => !p.bot).map((p) => p.id);
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(santaGuesses)
-    .where(and(eq(santaGuesses.groupId, group.id), humans.length ? inArray(santaGuesses.userId, humans) : sql`false`));
+  // «уже гадают» — только живые люди, чья догадка указывает на живого участника (ушедший из группы не в счёт)
+  const rows = humans.length
+    ? await db.select({ guessId: santaGuesses.guessId }).from(santaGuesses).where(and(eq(santaGuesses.groupId, group.id), inArray(santaGuesses.userId, humans)))
+    : [];
+  const n = rows.filter((r) => live.has(r.guessId)).length;
   return {
     open: group.status === 'drawn',
     mine: mine && live.has(mine.guessId) ? mine.guessId : null,
@@ -60,7 +61,7 @@ guessRoutes.put('/groups/:id/guess', requireAuth, async (c) => {
   const group = await revealIfDue(db, loaded, now());
   if (group.status === 'open') throw conflict('Гадать можно после жеребьёвки', 'conflict');
   if (group.status === 'revealed') throw conflict('Пары уже раскрыты — догадку не изменить', 'conflict');
-  await rateLimit(db, `guess:${me}`, 60, 3600, now());
+  await rateLimit(db, `guess:${me}:${group.id}`, 60, 3600, now());
   if (userId === null) {
     await db.delete(santaGuesses).where(and(eq(santaGuesses.groupId, group.id), eq(santaGuesses.userId, me)));
   } else {

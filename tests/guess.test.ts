@@ -75,4 +75,27 @@ describe('Угадай Санту', () => {
     expect((await other[0].get(`/groups/${group.id}/guess`)).status).toBe(404);
     expect((await other[0].put(`/groups/${group.id}/guess`, { userId: users[0].id })).status).toBe(404);
   });
+  it('атака №11: удаление аккаунта после раскрытия не переписывает итог; ушедший адресат догадки не в счёте «гадают»', async () => {
+    const { clients, users, group } = await drawn(4);
+    for (let i = 0; i < 4; i++) expect((await clients[i].put(`/groups/${group.id}/guess`, { userId: users[(i + 1) % 4].id })).status).toBe(200);
+    expect((await clients[0].post(`/groups/${group.id}/reveal/open`, { confirmEarly: true })).status).toBe(204);
+    const before = (await clients[1].get(`/groups/${group.id}/reveal`)).json.guesses;
+    expect(before.guessed).toBe(4);
+    expect((await clients[3].del('/me')).status).toBeLessThan(300);
+    const after = (await clients[1].get(`/groups/${group.id}/reveal`)).json;
+    expect(after.guesses).toEqual(before);
+    expect(after.pairs.every((p: { guess: unknown }) => p.guess)).toBe(true);
+
+    // до раскрытия: Б назвал В, В удалил аккаунт — Б больше не считается «гадающим»
+    const t = await drawn(4);
+    expect((await t.clients[1].put(`/groups/${t.group.id}/guess`, { userId: t.users[2].id })).json.guessed).toBe(1);
+    expect((await t.clients[2].del('/me')).status).toBeLessThan(300);
+    expect((await t.clients[0].get(`/groups/${t.group.id}/guess`)).json).toMatchObject({ guessed: 0, total: 3 });
+  });
+
+  it('атака №11: лимит смен догадки — 60 в час (ключ — пользователь и группа)', async () => {
+    const { clients, users, group } = await drawn(3);
+    for (let k = 0; k < 60; k++) expect((await clients[1].put(`/groups/${group.id}/guess`, { userId: k % 2 ? users[0].id : null })).status).toBe(200);
+    expect((await clients[1].put(`/groups/${group.id}/guess`, { userId: users[0].id })).status).toBe(429);
+  });
 });
