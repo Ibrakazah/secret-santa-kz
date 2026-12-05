@@ -212,6 +212,11 @@ function Slides({ data }: { data: RevealResult }) {
   const stage = useRef<HTMLDivElement>(null);
   const go = useCallback((d: number) => setI((x) => (x + d + total) % total), [total]);
 
+  // «Раскрыть пары» нажимают внизу экрана ожидания — слайды должны начинаться с шапки, а не с прокрученной середины
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   useEffect(() => {
     if (paused) return; // смена слайда — не движение; при reduced motion выключены только эффекты, пауза есть всегда
     const id = setTimeout(() => go(1), SLIDE_MS);
