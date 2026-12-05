@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { setup, makeGroup } from './helpers';
 import { assignments } from '../src/server/db/schema';
+import { deleteAccount } from '../src/server/account/index';
 
 const NAMES = ['Алия', 'Бекзат', 'Дана', 'Ерлан', 'Жанар'];
 
@@ -109,5 +110,36 @@ describe('складчина', () => {
     expect((await c[0].post(`/groups/${group.id}/pools`, { title: 'X', target: 100 })).status).toBe(409);
     const out = await makeGroup(env.app, ['Чужой', 'Ч2', 'Ч3']);
     expect((await out.clients[0].get(`/groups/${group.id}/pools`)).status).toBe(404);
+  });
+});
+
+describe('складчина: раунд атак №27', () => {
+  it('в сбор для ушедшего получателя новые обещания не принимаются, забрать своё можно', async () => {
+    const { clients: c, S, R, X, Y, gid, db, users } = await drawn();
+    const pid = (await c[S].post(`/groups/${gid}/pools`, { title: 'Пылесос', target: 50000 })).json.pools[0].id;
+    expect((await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 5000 })).status).toBe(200);
+    await deleteAccount(db, users[R].id);
+    expect((await c[Y].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 600 })).status).toBe(409);
+    expect((await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 7000 })).status).toBe(409);
+    const out = await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 0 });
+    expect(out.status).toBe(200);
+    expect(out.json.pools[0].pledged).toBe(0);
+  });
+
+  it('отказ от взноса, который ведущий уже отметил полученным, не стирает отметку', async () => {
+    const { clients: c, S, X, gid, users } = await drawn();
+    const pid = (await c[S].post(`/groups/${gid}/pools`, { title: 'Пылесос', target: 50000 })).json.pools[0].id;
+    await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 5000 });
+    expect((await c[S].post(`/groups/${gid}/pools/${pid}/paid`, { userId: users[X].id, paid: true })).status).toBe(200);
+    expect((await c[X].post(`/groups/${gid}/pools/${pid}/pledge`, { amount: 0 })).status).toBe(409);
+    const seen = await c[S].get(`/groups/${gid}/pools`);
+    expect(seen.json.pools[0]).toMatchObject({ pledged: 5000, paid: 5000, contributors: 1 });
+  });
+
+  it('«деньги получены» от того, кто не скидывался, — 404, а не ложный успех', async () => {
+    const { clients: c, S, R, Y, gid, users } = await drawn();
+    const pid = (await c[S].post(`/groups/${gid}/pools`, { title: 'Пылесос', target: 50000 })).json.pools[0].id;
+    expect((await c[S].post(`/groups/${gid}/pools/${pid}/paid`, { userId: users[Y].id, paid: true })).status).toBe(404);
+    expect((await c[S].post(`/groups/${gid}/pools/${pid}/paid`, { userId: users[R].id, paid: true })).status).toBe(404);
   });
 });

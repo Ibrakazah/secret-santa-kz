@@ -115,6 +115,8 @@ deliveryRoutes.delete('/groups/:id/delivery/parcel', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const me = c.get('user').id;
   const { group } = await loadMember(db, c.req.param('id'), me);
+  // после раскрытия посылку не отозвать: у получателя пропала бы ещё не забранная посылка с кодом (как и отправка — только до раскрытия)
+  if (group.status !== 'drawn') throw conflict(group.status === 'open' ? 'Посылки ещё нет' : 'Пары уже раскрыты', 'conflict');
   const a = await asGiver(db, group.id, me);
   if (!a) throw notFound();
   // забранную посылку не стереть: у получателя пропала бы отметка «Вы забрали», а повторная отправка дала бы второе уведомление
@@ -140,6 +142,8 @@ deliveryRoutes.post('/groups/:id/delivery/received', requireAuth, async (c) => {
     if (done.length) {
       // забрал посылку — значит, подарок у него: та же отметка, что переключатель «Подарок получен»
       await tx.update(memberships).set({ received: true }).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, me)));
+      // ушедшему Санте уведомление не пишем: войти и прочитать его некому
+      if (await receiverGone(tx, group.id, a.giverId)) return;
       return onParcelReceived(tx, group, a.giverId);
     }
     // повторное нажатие — не ошибка и не второе уведомление; посылки нет совсем — 404

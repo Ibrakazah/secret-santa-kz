@@ -1,9 +1,10 @@
 // Анонимная доставка (ADR-38): пункт выдачи видит только Санта получателя, посылку получатель видит без имени Санты,
 // после раскрытия пункт стирается.
 import { describe, it, expect } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { setup, makeGroup } from './helpers';
-import { assignments, deliveryPrefs } from '../src/server/db/schema';
+import { assignments, deliveryPrefs, notifications } from '../src/server/db/schema';
+import { deleteAccount } from '../src/server/account/index';
 
 const NAMES = ['Алия', 'Бекзат', 'Дана', 'Ерлан', 'Жанар'];
 const POINT = { city: 'Алматы', point: 'Постамат Kaspi, ТРЦ Mega, 1 этаж', note: 'после 18:00' };
@@ -135,5 +136,24 @@ describe('группа без живых людей', () => {
     expect(await env.db.select().from(groups).where(eq(groups.id, g.group.id))).toHaveLength(1);
     expect((await g.clients[2].del('/me')).status).toBeLessThan(300);
     expect(await env.db.select().from(groups).where(eq(groups.id, g.group.id))).toHaveLength(0);
+  });
+});
+
+describe('доставка: раунд атак №27', () => {
+  it('после раскрытия Санта не может отозвать ещё не забранную посылку', async () => {
+    const { clients: c, gid, S, R } = await drawn();
+    expect((await c[S].post(`/groups/${gid}/delivery/parcel`, { place: 'Постамат', code: '77' })).status).toBe(200);
+    expect((await c[0].post(`/groups/${gid}/reveal/open`, { confirmEarly: true })).status).toBeLessThan(300);
+    expect((await c[S].del(`/groups/${gid}/delivery/parcel`)).status).toBe(409);
+    expect((await c[R].get(`/groups/${gid}/delivery`)).json.incoming).toMatchObject({ place: 'Постамат', code: '77' });
+  });
+
+  it('ушедшему Санте уведомление «посылку забрали» не пишется', async () => {
+    const { clients: c, gid, S, R, db, users } = await drawn();
+    expect((await c[S].post(`/groups/${gid}/delivery/parcel`, { place: 'Постамат', code: '5' })).status).toBe(200);
+    await deleteAccount(db, users[S].id);
+    expect((await c[R].post(`/groups/${gid}/delivery/received`)).status).toBe(200);
+    const got = await db.select().from(notifications).where(and(eq(notifications.userId, users[S].id), eq(notifications.kind, 'parcel_got')));
+    expect(got).toHaveLength(0);
   });
 });

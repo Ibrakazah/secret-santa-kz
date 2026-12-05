@@ -124,9 +124,15 @@ poolsRoutes.post('/groups/:id/pools/:poolId/pledge', requireAuth, async (c) => {
   const { amount } = await body(c, PledgeInput);
   const { group } = await loadMember(db, c.req.param('id'), me);
   drawnOnly(group);
-  const { p } = await loadPool(db, group, c.req.param('poolId'), me);
+  const { p, receiverId } = await loadPool(db, group, c.req.param('poolId'), me);
   if (p.status !== 'collecting') throw conflict('Подарок уже куплен — сбор закрыт', 'conflict');
+  // получатель ушёл — карточка сбора и так показывает «Участник вышел» всем, отказ ничего нового не выдаёт
+  const [rm] = await db.select({ ghost: memberships.ghost }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, receiverId)));
+  if (amount > 0 && (!rm || rm.ghost)) throw conflict('Получатель вышел из группы — собирать не для кого', 'conflict');
   if (amount === 0) {
+    // отданные деньги молча не стираем: ведущий отметил «получил», отказ — только через него
+    const [mine] = await db.select({ paid: poolContributions.paid }).from(poolContributions).where(and(eq(poolContributions.poolId, p.id), eq(poolContributions.userId, me)));
+    if (mine?.paid) throw conflict('Ведущий уже отметил, что вы отдали деньги, — отменить взнос можно только через него', 'conflict');
     await db.delete(poolContributions).where(and(eq(poolContributions.poolId, p.id), eq(poolContributions.userId, me)));
   } else {
     await db
@@ -145,7 +151,12 @@ poolsRoutes.post('/groups/:id/pools/:poolId/paid', requireAuth, async (c) => {
   const { group } = await loadMember(db, c.req.param('id'), me);
   const { p, giverId } = await loadPool(db, group, c.req.param('poolId'), me);
   if (giverId !== me) throw notFound();
-  await db.update(poolContributions).set({ paid: input.paid }).where(and(eq(poolContributions.poolId, p.id), eq(poolContributions.userId, input.userId)));
+  const hit = await db
+    .update(poolContributions)
+    .set({ paid: input.paid })
+    .where(and(eq(poolContributions.poolId, p.id), eq(poolContributions.userId, input.userId)))
+    .returning({ id: poolContributions.userId });
+  if (!hit.length) throw notFound('Этот участник не скидывался');
   return c.json(await listPools(db, group, me));
 });
 

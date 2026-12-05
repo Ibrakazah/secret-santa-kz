@@ -163,7 +163,8 @@ function OtherPool({ groupId, pool, open, forMe }: { groupId: string; pool: Pool
           <button className="btn btn-gold btn-sm" disabled={!(n > 0) || n === pool.myAmount || pledge.isPending}>
             {pool.myAmount ? t('Изменить') : t('Скинусь')}
           </button>
-          {pool.myAmount > 0 && (
+          {/* деньги уже у ведущего — молча выйти нельзя (сервер ответит 409), договариваются с ним */}
+          {pool.myAmount > 0 && !pool.myPaid && (
             <button type="button" className="btn btn-link-danger btn-sm" onClick={() => pledge.mutate(0)} disabled={pledge.isPending}>
               {t('Передумал(а)')}
             </button>
