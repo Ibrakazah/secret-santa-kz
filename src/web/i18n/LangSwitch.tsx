@@ -10,6 +10,13 @@ import { api } from '../lib/api';
  */
 export function LangSwitch({ signedIn, serverLang }: { signedIn: boolean; serverLang?: Lang }) {
   const cur = lang();
+  useLangSync(signedIn, serverLang);
+  return <LangSelect cur={cur} signedIn={signedIn} />;
+}
+
+/** Сверка языка устройства с профилем. Нужна и там, где шапки нет (экран вечеринки открывают сразу по ссылке). */
+export function useLangSync(signedIn: boolean, serverLang?: Lang) {
+  const cur = lang();
   // Сверяем с профилем один раз за загрузку страницы (иначе две вкладки с разными языками переписывали бы друг друга
   // на каждом опросе /me). Язык выбран на устройстве явно — он главный, догоняем профиль; не выбран (автоопределение) —
   // берём язык из профиля: вошли с нового устройства.
@@ -22,6 +29,9 @@ export function LangSwitch({ signedIn, serverLang }: { signedIn: boolean; server
       window.location.reload();
     }
   }, [signedIn, serverLang, cur]);
+}
+
+function LangSelect({ cur, signedIn }: { cur: Lang; signedIn: boolean }) {
   return (
     <label className="lang-switch">
       <span className="sr-only">{t('Язык')}</span>

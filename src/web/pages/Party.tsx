@@ -303,7 +303,7 @@ function Slides({ data }: { data: RevealResult }) {
           ))}
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPaused((x) => !x)}>
-          {paused ? t('Дальше') : t('Пауза')}
+          {paused ? t('Продолжить показ') : t('Пауза')}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => go(1)} aria-label={t('Вперёд')}>
           ›

@@ -110,3 +110,6 @@ main h1 { text-shadow: 0 0 18px rgba(170, 210, 255, .45); }
 /* во время вьюги внутри шара ничего не разглядеть */
 .sg-glass::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(235, 245, 255, .55), rgba(235, 245, 255, .15) 70%); opacity: 0; transition: opacity .5s; }
 .sg-shaking .sg-glass::after { opacity: 1; transition-duration: .15s; }
+/* Подарок раскрытия уже открыт и «утонул» (gu-sink): когда пошли карточки пар, класс gu-opening снят —
+   без этого правила коробка возвращалась закрытой, с бантом, над списком пар. */
+.rv-stage-out .rv-present { display: none; }

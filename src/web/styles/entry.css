@@ -82,7 +82,7 @@
 .hm-count b { font-size: var(--fs-count); line-height: 1; font-weight: 700; }
 .hm-count small { font-family: var(--font-body); font-size: var(--fs-caption); line-height: 1.2; font-weight: 700; color: var(--ink-2); max-width: 8ch; }
 .hm-count.today { font-size: 1rem; }
-.hm-count.done { font-size: var(--fs-small); color: var(--ink-2); font-family: var(--font-body); font-weight: 800; }
+.hm-count.done { font-size: var(--fs-small); color: var(--ink-2); font-family: var(--font-body); font-weight: 800; max-width: 9ch; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 
 @media (max-width: 420px) {
   .hm-card { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 12px; }

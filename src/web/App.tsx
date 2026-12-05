@@ -12,6 +12,7 @@ import { AuthPage } from './pages/Auth';
 import { HomePage } from './pages/Home';
 import { JoinPage } from './pages/Join';
 import { t } from './i18n';
+import { useLangSync } from './i18n/LangSwitch';
 const CuratePage = lazy(() => import('./pages/Curate').then((m) => ({ default: m.CuratePage })));
 const IdeasPage = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.IdeasPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
@@ -78,6 +79,8 @@ function Shell() {
 
 function PartyShell() {
   const { pathname } = useLocation();
+  const me = useMe().data;
+  useLangSync(!!me, me?.lang);
   return (
     <>
       <ScrollToTop />
