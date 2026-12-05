@@ -193,3 +193,25 @@ a.pool-title { text-decoration: underline; text-underline-offset: 3px; }
 .delivery-place { margin: 0; overflow-wrap: anywhere; }
 .delivery-point .delivery-place, .delivery-parcel p { margin: 0; }
 .delivery-code { font-size: 1.4em; letter-spacing: .12em; font-variant-numeric: tabular-nums; user-select: all; }
+
+/* Эльф-разведчик (ADR-41) */
+.elf .card-head h2 { display: flex; align-items: center; gap: 4px; }
+.elf .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.elf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.elf-mission { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.035); box-shadow: inset 0 0 0 1px var(--paper-edge); }
+.elf-mission.elf-answered { background: rgba(242,193,78,.14); box-shadow: inset 0 0 0 1px rgba(242,193,78,.55); }
+.elf-topic { margin: 0; overflow-wrap: anywhere; }
+.elf-report { margin: 0; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.elf-wait { margin: 0; display: flex; align-items: center; gap: 6px; }
+.elf-walk { display: inline-block; animation: elf-walk 1.2s ease-in-out infinite alternate; }
+@keyframes elf-walk { from { transform: translateX(0) rotate(-6deg); } to { transform: translateX(10px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .elf-walk { animation: none; } }
+.elf-examples, .elf-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.elf-opt {
+  min-height: 40px; padding: 8px 14px; border: 0; border-radius: 999px; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer;
+  background: rgba(0,0,0,.05); color: inherit; box-shadow: inset 0 0 0 1px var(--paper-edge); text-align: left;
+}
+.elf-opt.on { background: var(--bg-pine-2); color: var(--snow); box-shadow: inset 0 0 0 2px var(--gold); }
+.elf-q { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.elf-q legend { font-weight: 800; margin-bottom: 8px; padding: 0; }
+.elf-inbox { box-shadow: inset 0 0 0 2px var(--gold), var(--shadow-card, 0 1px 2px rgba(0,0,0,.08)); }

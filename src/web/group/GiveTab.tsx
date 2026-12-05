@@ -21,6 +21,7 @@ import { GiftUnwrap } from '../components/GiftUnwrap';
 import { ChatSection } from './ChatTab';
 import { PoolsSection } from './Pools';
 import { GiveDelivery } from './Delivery';
+import { ElfScout } from './Elf';
 
 import { t } from '../i18n';
 /** Подборка под интересы получателя: ответы его опросника, угаданные по тексту категории и реальные товары из каталога. Без ИИ, имя получателя никуда не уходит. */
@@ -223,6 +224,7 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
         )}
       </section>
 
+      {!r.gone && <ElfScout groupId={group.id} status={group.status} />}
       <PoolsSection groupId={group.id} status={group.status} budget={group.budget} wishlist={r.gone ? [] : r.wishlist.items} canLead={!r.gone} />
       {!r.gone && <GiveDelivery groupId={group.id} status={group.status} />}
 

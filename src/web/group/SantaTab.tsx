@@ -8,6 +8,7 @@ import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { ChatSection } from './ChatTab';
 import { SantaDelivery } from './Delivery';
+import { ElfInboxCard } from './Elf';
 
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
@@ -46,6 +47,8 @@ export function SantaTab({ detail, jumpToChat = false }: { detail: GroupDetail; 
   const mySanta = revealed ? rv.data?.pairs.find((p) => p.toMe)?.giver : undefined;
   return (
     <div className="stack">
+      {/* анкета эльфа — первым: это просьба ответить, а не статус */}
+      {group.status === 'drawn' && <ElfInboxCard groupId={group.id} />}
       <section className="card postcard center-text santa-card">
         <Illu name={c.illu} size={140} />
         <h2>{t('Ваш Тайный Санта')}</h2>

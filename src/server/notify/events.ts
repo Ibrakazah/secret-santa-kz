@@ -56,7 +56,7 @@ async function dropStale(tx: DBorTx, groupId: string) {
         eq(notifications.groupId, groupId),
         or(
           // о прошлых парах и их чатах (чаты при отмене удаляются) — даже прочитанные: ссылки ведут в пустоту
-          inArray(notifications.kind, ['drawn', 'message', 'gone', 'pool', 'parcel', 'parcel_got']),
+          inArray(notifications.kind, ['drawn', 'message', 'gone', 'pool', 'parcel', 'parcel_got', 'elf_ask', 'elf_report']),
           // «жеребьёвку отменили» — история; убираем только непрочитанные, чтобы не копились
           and(eq(notifications.kind, 'draw_cancelled'), isNull(notifications.readAt)),
         ),
@@ -338,3 +338,31 @@ export async function flushOutbox(
 }
 
 export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Эльф Санты принёс получателю анкету. Получателю — ни имени Санты, ни темы (инвариант №7). */
+export async function onElfAsked(tx: DBorTx, g: { id: string; name: string }, a: { receiverId: string }, missionId: string) {
+  await push(tx, [{
+    userId: a.receiverId,
+    groupId: g.id,
+    kind: 'elf_ask',
+    title: '🧝 Эльф Тайного Санты принёс вопросы',
+    body: 'Ответьте на 3 коротких вопроса в группе «{group}» — так ваш Санта точнее выберет подарок.',
+    vars: { group: g.name },
+    link: `/g/${g.id}/santa`,
+    dedupeKey: `elf_ask:${missionId}`,
+  }]);
+}
+
+/** Эльф вернулся к Санте с выводом (или с пустыми руками, если получатель пропустил анкету). */
+export async function onElfReport(tx: DBorTx, g: { id: string; name: string }, a: { giverId: string }, missionId: string, skipped: boolean) {
+  await push(tx, [{
+    userId: a.giverId,
+    groupId: g.id,
+    kind: 'elf_report',
+    title: skipped ? '🧝 Эльф вернулся ни с чем' : '🧝 Эльф вернулся с разведки',
+    body: skipped ? 'Получатель в группе «{group}» пропустил анкету. Можно отправить эльфа ещё раз с другим вопросом.' : 'Вывод по вашему вопросу готов — загляните в группу «{group}».',
+    vars: { group: g.name },
+    link: `/g/${g.id}/give`,
+    dedupeKey: `elf_report:${missionId}`,
+  }]);
+}

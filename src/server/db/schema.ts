@@ -243,6 +243,29 @@ export const thanks = pgTable(
   (t) => [check('thanks_photo_size_ck', sql`${t.photo} is null or octet_length(${t.photo}) <= 307200`)],
 );
 
+/**
+ * Эльф-разведчик (ADR-41): Санта задаёт тему, ИИ прячет её в анкету из 3 вопросов среди отвлекающих.
+ * АНОНИМНОСТЬ: получатель видит только questions; topic и target — только Санте и модели. Удаляется каскадом с парой.
+ */
+export const elfMissions = pgTable(
+  'elf_missions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    assignmentId: uuid('assignment_id').notNull().references(() => assignments.id, { onDelete: 'cascade' }),
+    topic: text('topic').notNull(),
+    questions: jsonb('questions').$type<{ q: string; options: string[] }[]>().notNull(),
+    /** Номер вопроса, который отвечает на тему Санты; получателю не отдаётся. */
+    target: integer('target').notNull(),
+    answers: jsonb('answers').$type<{ choice: string | null; note: string }[]>(),
+    report: text('report'),
+    /** asked — ждёт ответа, answered — вывод готов, skipped — получатель пропустил. */
+    status: text('status').notNull().default('asked'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+  },
+  (t) => [index('elf_assign_idx').on(t.assignmentId, t.createdAt)],
+);
+
 // Outbox: пишется в той же транзакции, что и событие.
 export const notifications = pgTable(
   'notifications',

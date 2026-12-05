@@ -630,3 +630,27 @@ export type CatalogBatchRecheckResult = z.infer<typeof CatalogBatchRecheckResult
 
 export const CatalogReportResult = z.object({ ok: z.literal(true), already: z.boolean(), hidden: z.boolean() });
 export type CatalogReportResult = z.infer<typeof CatalogReportResult>;
+
+// ---------- Эльф-разведчик (ADR-41) ----------
+// Санта называет, что хочет узнать; ИИ прячет это в анкету из 3 вопросов среди отвлекающих.
+// Получатель видит только вопросы (ElfInbox), тема и номер «настоящего» вопроса — только у Санты и модели.
+export const ElfAskInput = z.object({ topic: z.string().trim().min(3).max(140) });
+export const ElfAnswerInput = z.object({
+  answers: z
+    .array(z.object({ choice: z.string().max(80).nullable(), note: z.string().trim().max(120).default('') }))
+    .min(1)
+    .max(4),
+});
+export type ElfQuestion = { q: string; options: string[] };
+export type ElfMission = {
+  id: string;
+  topic: string;
+  status: 'asked' | 'answered' | 'skipped';
+  report: string | null;
+  createdAt: string;
+  answeredAt: string | null;
+};
+/** GET /groups/:id/elf — для Санты: его миссии, сколько осталось, можно ли отправить ещё (нет открытой). */
+export type ElfPage = { missions: ElfMission[]; left: number; canAsk: boolean };
+/** GET /groups/:id/elf/inbox — для получателя: открытая анкета без темы и без указания, какой вопрос «настоящий». */
+export type ElfInbox = { mission: { id: string; questions: ElfQuestion[] } | null };
