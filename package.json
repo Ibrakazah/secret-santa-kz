@@ -6,6 +6,7 @@
     "dev": "concurrently -k -n api,web \"tsx watch src/server/dev.ts\" \"vite\"",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
+    "qa:prod": "node scripts/prod-qa.mjs",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/server/db/migrate.ts",
