@@ -35,8 +35,8 @@ export async function checkDraw(db: DB, groupId: string, rng: () => number) {
   const input = await loadInput(db, groupId);
   const r = draw({ participants: input.participants, exclusions: input.exclusions, rng, organizer: input.organizer });
   if (r.ok) return r.warning ? { ok: true as const, warning: r.warning } : { ok: true as const };
-  // too_constrained для клиента — та же «невозможна»: «не хватает вариантов для X, уберите часть исключений».
-  return { ok: false as const, reason: r.reason === 'too_constrained' ? ('impossible' as const) : r.reason, blockers: named(r, input.members) };
+  // too_constrained — отдельная причина: перебор пары найдёт, но они были бы почти предопределены (ADR в DECISIONS.md).
+  return { ok: false as const, reason: r.reason, blockers: named(r, input.members) };
 }
 
 /**

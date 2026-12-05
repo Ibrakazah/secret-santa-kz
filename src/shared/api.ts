@@ -303,7 +303,7 @@ export const DrawCheck = z.union([
   z.object({ ok: z.literal(true), warning: z.enum(['small_group', 'organizer_hint']).optional() }),
   z.object({
     ok: z.literal(false),
-    reason: z.enum(['too_few', 'impossible']),
+    reason: z.enum(['too_few', 'impossible', 'too_constrained']),
     blockers: z.array(z.object({ userId: z.string(), name: z.string() })),
   }),
 ]);

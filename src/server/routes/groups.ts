@@ -191,7 +191,8 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   if (revealInput === null) revealAt = null; // вернуть значение по умолчанию (12:00 дня вручения)
   else if (revealInput) {
     revealAt = new Date(revealInput);
-    assertRevealAt(revealAt, drawAt, now());
+    // жеребьёвку провели раньше плана — сравниваем с фактическим временем, а не с плановым drawAt
+    assertRevealAt(revealAt, group.status === 'drawn' && group.drawnAt ? group.drawnAt : drawAt, now());
   } else if (input.drawAt && group.revealAt && group.revealAt.getTime() < drawAt.getTime()) {
     // жеребьёвку перенесли позже уже выбранного времени раскрытия — так же нельзя, как и при создании
     throw new HttpError(400, 'validation', 'Раскрытие не может быть раньше жеребьёвки. Выберите время раскрытия позже или сбросьте его.');

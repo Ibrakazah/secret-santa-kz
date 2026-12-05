@@ -75,7 +75,7 @@ describe('privacy-1: исключения не могут предопредел
     for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) if (!allowed.has(`${a}-${b}`)) pairs.push([id[a], id[b]]);
     expect((await clients[0].put(`/groups/${group.id}/exclusions`, { pairs })).status).toBe(200);
     const check = await clients[0].post(`/groups/${group.id}/draw/check`);
-    expect(check.json).toMatchObject({ ok: false, reason: 'impossible' });
+    expect(check.json).toMatchObject({ ok: false, reason: 'too_constrained' });
     expect(check.json.blockers.length).toBeGreaterThan(0);
     const r = await clients[0].post(`/groups/${group.id}/draw`);
     expect(r.status).toBe(409);

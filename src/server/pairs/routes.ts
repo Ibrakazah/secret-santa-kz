@@ -92,6 +92,7 @@ pairsRoutes.get('/groups/:id/santa', requireAuth, async (c) => {
 pairsRoutes.get('/groups/:id/progress', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  // Призраки (удалённые аккаунты) тоже не считаются: они уже не отметят «куплено/получено», и счётчик застрял бы на N−1 из N.
   // Боты не считаются: их «куплено/получено» выставляются автоматически и выдали бы, что бот — чей-то Санта (или получатель).
   const [r] = await db
     .select({
@@ -101,7 +102,7 @@ pairsRoutes.get('/groups/:id/progress', requireAuth, async (c) => {
     })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.groupId, group.id), eq(users.isBot, false)));
+    .where(and(eq(memberships.groupId, group.id), eq(users.isBot, false), eq(memberships.ghost, false)));
   const out: Progress = { total: Number(r.total), bought: Number(r.bought), received: Number(r.received) };
   return c.json(out);
 });

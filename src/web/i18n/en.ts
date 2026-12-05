@@ -459,6 +459,7 @@ export const en: Record<string, string> = {
   'с такими исключениями и таким числом людей вы, зная своего получателя, сможете догадаться о части чужих пар. Чтобы сохранить тайну, позовите ещё людей или уберите часть исключений.': 'with these exclusions and this many people, knowing your own recipient, you could guess some of the other pairs. To keep it secret, invite more people or remove some exclusions.',
   'Нужно минимум 3 участника.': 'At least 3 members are needed.',
   'С такими исключениями жеребьёвка невозможна.': 'With these exclusions the draw isn\'t possible.',
+  "Исключений так много, что пары почти предопределены — по ним можно было бы вычислить, кто кому дарит.": "There are so many exclusions that the pairs are almost fixed — someone could work out who gives to whom.",
   'Не хватает вариантов для:': 'Not enough options for:',
   'Уберите часть исключений или позовите ещё людей.': 'Remove some exclusions or invite more people.',
   'Жеребьёвка невозможна.': 'The draw isn\'t possible.',

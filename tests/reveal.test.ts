@@ -73,7 +73,7 @@ describe('время раскрытия в группе', () => {
     const { clients, group, setClock } = await drawn();
     expect((await clients[0].patch(`/groups/${group.id}`, { revealAt: '2026-12-19T05:00:00Z' })).status).toBe(400); // прошло
     expect((await clients[0].patch(`/groups/${group.id}`, { revealAt: 'вчера' })).status).toBe(400);
-    expect((await clients[0].patch(`/groups/${group.id}`, { revealAt: '2026-12-20T20:00:00Z' })).status).toBe(400); // раньше жеребьёвки (21-го)
+    expect((await clients[0].patch(`/groups/${group.id}`, { revealAt: '2026-12-20T20:00:00Z' })).status).toBe(200); // раньше плановой даты (21-го), но жеребьёвка уже прошла — можно (находка атаки №7)
     expect((await clients[0].patch(`/groups/${group.id}`, { revealAt: '2026-12-25T00:00:00Z' })).status).toBe(200);
     setClock(new Date('2026-12-26T00:00:00Z'));
     expect((await clients[0].get(`/groups/${group.id}/reveal/status`)).json.revealed).toBe(true);
