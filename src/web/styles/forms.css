@@ -62,6 +62,10 @@
   border-radius: 0 0 var(--r-card) var(--r-card);
 }
 @media (min-width: 768px) { .np-dock { margin: 0 -20px; padding-inline: 20px; } }
+/* поле в фокусе не должно прятаться под липкой панелью (Tab, экранная клавиатура) */
+html:has(.np-dock) { scroll-padding-bottom: 250px; }
+/* на низком экране панель занимала треть высоты — там она просто стоит в конце формы */
+@media (max-height: 740px) { .np-dock { position: static; } html:has(.np-dock) { scroll-padding-bottom: 0; } }
 .np-invite {
   position: relative; display: flex; align-items: center; gap: 12px;
   padding: 10px 14px; border-radius: var(--r-lg);
@@ -76,7 +80,7 @@
 }
 .np-invite-ava { box-shadow: 0 0 0 3px var(--paper-2), var(--sh-stamp); }
 .np-invite-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.np-invite-eye { font: 800 var(--fs-caption)/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--cran-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-invite-eye { font: 800 var(--fs-caption)/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--cran-2); overflow-wrap: anywhere; } /* имя организатора — смысл подписи, не режем */
 .np-invite-text strong { font: 700 var(--fs-h3)/1.25 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-invite-text strong.empty { color: var(--ink-3); font-weight: 500; }
 .np-invite-meta { font-size: var(--fs-caption); font-weight: 700; color: var(--ink-2); overflow-wrap: anywhere; } /* на kk строка длиннее — переносим, а не режем дату */

@@ -141,6 +141,7 @@
 .ideas-page .ideas-hero { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .ideas-hero-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ideas-hero-art { flex: none; width: 96px; }
+@media (max-width: 379px) { .ideas-hero-art { display: none; } } /* на 320 px картинка ломала «Что подарить?» посреди слова */
 @media (min-width: 768px) { .ideas-hero-art { width: 160px; } .ideas-hero-art .illu-slot { width: 160px !important; height: auto !important; } }
 @media (min-width: 1024px) { .page:has(.ideas-page) { max-width: 1040px; } }
 

@@ -185,15 +185,16 @@ function OpenNow({ groupId }: { groupId: string }) {
     onError: (e) => setErr(e instanceof ApiError ? e.message : t('Не получилось')),
   });
   return ask ? (
-    <div className="pt-confirm">
-      <span>{t('Раскрыть все пары прямо сейчас — для всей группы?')}</span>
-      <button type="button" className="btn btn-gold" disabled={open.isPending} onClick={() => open.mutate()}>
+    <div className="pt-confirm" role="group" aria-labelledby="pt-confirm-q" onKeyDown={(e) => e.key === 'Escape' && setAsk(false)}>
+      <span id="pt-confirm-q">{t('Раскрыть все пары прямо сейчас — для всей группы?')}</span>
+      {/* фокус — на подтверждение, иначе с клавиатуры он улетал в начало страницы */}
+      <button type="button" className="btn btn-gold" autoFocus disabled={open.isPending} onClick={() => open.mutate()}>
         {t('Да, раскрываем!')}
       </button>
       <button type="button" className="btn btn-ghost" onClick={() => setAsk(false)}>
         {t('Отмена')}
       </button>
-      {err && <p className="pt-err">{err}</p>}
+      {err && <p className="pt-err" role="alert">{err}</p>}
     </div>
   ) : (
     <button type="button" className="btn btn-gold btn-lg pt-open" onClick={() => setAsk(true)}>
