@@ -6,7 +6,7 @@ import { GiftBadge, IDEA_ICON_KEYS, IdeaIcon } from './ideaIcons';
 import { t } from '../i18n';
 function Gallery() {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, overflow: 'auto', background: '#f8f0de', color: '#2a1c18', padding: 16, font: '13px Manrope, sans-serif' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, overflow: 'auto', background: '#f6f9fd', color: '#16233d', padding: 16, font: '13px Manrope, sans-serif' }}>
       <h2>{t('Сцены ({n})', { n: ILLU_NAMES.length })}</h2>
       {[false, true].map((dark) => (
         <div key={String(dark)} style={{ display: 'flex', flexWrap: 'wrap', gap: 16, padding: 12, marginBottom: 12, background: dark ? '#0b2a25' : '#f8f0de', borderRadius: 12, color: dark ? '#f8f3e8' : '#2a1c18' }}>

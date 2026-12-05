@@ -10,8 +10,8 @@ const star = (x: number, y: number, s = 1) => (
 export function IlluWishlist() {
   return (
     <svg viewBox="0 0 200 140" className="illu" role="img" aria-label={t('Открытка со списком желаний')}>
-      <rect x="40" y="18" width="120" height="104" rx="8" fill="#fff" transform="rotate(-4 100 70)" stroke="#e5d7b8" strokeWidth="3" />
-      <g transform="rotate(-4 100 70)" stroke="#d9c8a8" strokeWidth="3" strokeLinecap="round">
+      <rect x="40" y="18" width="120" height="104" rx="8" fill="#fff" transform="rotate(-4 100 70)" stroke="#d5e2f1" strokeWidth="3" />
+      <g transform="rotate(-4 100 70)" stroke="#c8d8ea" strokeWidth="3" strokeLinecap="round">
         <path d="M60 50H140M60 68H140M60 86H112" />
       </g>
       <g transform="rotate(-4 100 70)">
@@ -29,9 +29,9 @@ export function IlluWishlist() {
 export function IlluEnvelope() {
   return (
     <svg viewBox="0 0 200 140" className="illu" role="img" aria-label={t('Письмо от Тайного Санты')}>
-      <rect x="30" y="38" width="140" height="88" rx="8" fill="#f8f0de" stroke="#d9c8a8" strokeWidth="3" />
-      <path d="M30 46L100 94L170 46" stroke="#d9c8a8" strokeWidth="3" fill="none" strokeLinejoin="round" />
-      <path d="M30 120L82 78M170 120L118 78" stroke="#e5d7b8" strokeWidth="3" />
+      <rect x="30" y="38" width="140" height="88" rx="8" fill="#f6f9fd" stroke="#c8d8ea" strokeWidth="3" />
+      <path d="M30 46L100 94L170 46" stroke="#c8d8ea" strokeWidth="3" fill="none" strokeLinejoin="round" />
+      <path d="M30 120L82 78M170 120L118 78" stroke="#d5e2f1" strokeWidth="3" />
       <circle cx="100" cy="90" r="13" fill="#c8344f" />
       <path d="M100 82L102.600 88H108.500L103.800 91.600L105.500 97.500L100 94L94.500 97.500L96.200 91.600L91.500 88H97.400Z" fill="#f2c14e" />
       {star(40, 22)}
@@ -83,7 +83,7 @@ export type IlluName =
 
 // ---------- «стикер»: палитра иллюстраций и общие детали (DESIGN-BRIEF, 4.1) ----------
 const RED = '#b3263f', RED2 = '#c33452', RED3 = '#8f1c31', GOLD = '#f2c14e', GREEN = '#2f8f5b', SKY = '#7fb4ff';
-const PAPER = '#f8f0de', PAPER2 = '#fffaf0', PAPER3 = '#efe3c6', EDGE = '#dcc9a3', INK = '#2a1c18';
+const PAPER = '#f6f9fd', PAPER2 = '#ffffff', PAPER3 = '#e6eef8', EDGE = '#c8d8ea', INK = '#16233d';
 
 const dim = (v: number): CSSProperties => ({ ['--d' as string]: v });
 /** Тонкая внутренняя линия: в больших сценах бледнее обводки, в мелких — сплошная. */
@@ -532,14 +532,14 @@ const SCENES: Record<IlluName, Scene> = {
 function SilhouetteArt() {
   return (
     <>
-      <circle cx="50" cy="50" r="48" fill="#123b34" stroke={GOLD} strokeWidth="3" strokeOpacity=".7" />
-      <g fill="#071c19">
+      <circle cx="50" cy="50" r="48" fill="#17346a" stroke={GOLD} strokeWidth="3" strokeOpacity=".7" />
+      <g fill="#0a1630">
         <path d="M27 50Q28 18 54 15Q72 14 74 34L73 50Z" />
         <rect x="23" y="44" width="54" height="13" rx="6.500" />
         <circle cx="77" cy="30" r="7" />
         <circle cx="50" cy="60" r="20" />
       </g>
-      <path d="M28 66Q30 90 50 92Q70 90 72 66Q62 78 50 76Q38 78 28 66Z" fill="#1d5b4d" />
+      <path d="M28 66Q30 90 50 92Q70 90 72 66Q62 78 50 76Q38 78 28 66Z" fill="#2b5aa0" />
       <path d="M43 58Q43 50 50 50Q58 50 58 57Q58 62 50 65V69" fill="none" stroke={GOLD} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="50" cy="77" r="3.200" fill={GOLD} />
     </>

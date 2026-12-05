@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8">
+<style>html,body{margin:0;width:100vw;height:100vh;background:var(--page,#fff);overflow:hidden}svg{display:block;width:100vw;height:100vh}</style>
+<script>
+  // ?full=1 — без скругления, на всю площадь (maskable и apple-touch); иначе скруглённый квадрат на белом
+  const full = new URLSearchParams(location.search).has('full');
+  document.write(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f4585"/><stop offset="1" stop-color="#0d1f42"/></linearGradient></defs>
+  <rect width="64" height="64" rx="${full ? 0 : 16}" fill="url(#sky)"/>
+  <g transform="${full ? 'translate(6.4 6.4) scale(.8)' : ''}">
+  <path d="M0 54 Q16 48 32 52 T64 50 V64 H0Z" fill="#e8f2ff" opacity="${full ? 1 : 0}"/>
+  <rect x="14" y="30" width="36" height="24" rx="4" fill="#c8344f"/><rect x="11" y="22" width="42" height="11" rx="4" fill="#e04a66"/>
+  <rect x="29" y="22" width="6" height="32" fill="#f2c14e"/>
+  <path d="M32 22C26 8 15 12 19 19C22 23 30 22 32 22Z" fill="#f2c14e"/><path d="M32 22C38 8 49 12 45 19C42 23 34 22 32 22Z" fill="#f2c14e"/>
+  <circle cx="50" cy="11" r="2.2" fill="#fff"/><circle cx="12" cy="14" r="1.6" fill="#fff"/><circle cx="56" cy="26" r="1.2" fill="#fff"/></g></svg>`);
+</script>

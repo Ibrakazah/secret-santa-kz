@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { IDEA_ICON_KEYS, ideaBadgeBg, ideaLetter, ideaRotation, ideaTint, type IdeaIconKey, type IdeaIconPick } from '../lib/ideaIcon';
 
-const R = '#b3263f', G = '#f2c14e', P = '#2f8f5b', B = '#7fb4ff', W = '#f8f0de', N = '#fffaf0', E = '#dcc9a3', Tn = '#efe3c6', D = '#8f1c31', K = '#8a5a1c', I = '#2a1c18';
+const R = '#b3263f', G = '#f2c14e', P = '#2f8f5b', B = '#7fb4ff', W = '#f6f9fd', N = '#ffffff', E = '#c8d8ea', Tn = '#e6eef8', D = '#8f1c31', K = '#8a5a1c', I = '#16233d';
 
 /** Трубка: тёмный контур и цветная жила — для ручек, проводов, стеблей. */
 const T = ({ d, c, w = 3 }: { d: string; c: string; w?: number }) => (

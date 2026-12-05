@@ -207,7 +207,7 @@ export function ideaTint(title: string): string {
 
 /** Фон подложки значка: тинт 22% + бумага, контраст обводки ≥10:1 на любом оттенке. */
 export function ideaBadgeBg(title: string): string {
-  return `color-mix(in srgb, ${ideaTint(title)} 22%, #fffaf0)`;
+  return `color-mix(in srgb, ${ideaTint(title)} 22%, #ffffff)`;
 }
 
 /** Поворот значка от −4° до 4°. */

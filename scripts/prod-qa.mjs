@@ -40,6 +40,9 @@ try {
   const inc = await cs[R].get(`/groups/${gid}/delivery`); ok(inc.j.incoming?.code === '777111' && !inc.t.includes(names[S]) && !inc.t.includes(ids[S]), `R sees parcel anonymously (note: ${inc.j.incoming?.note})`);
   const nR = (await cs[R].get('/notifications')).j.items.map((n) => n.kind); ok(nR.includes('parcel') && !nR.includes('pool'), `R notifications ${nR}`);
   ok((await cs[R].post(`/groups/${gid}/delivery/received`)).s === 200, 'R received');
+  // «Угадай Санту»: R называет S; X видит только число гадающих, без чужой догадки
+  const gR = await cs[R].put(`/groups/${gid}/guess`, { userId: ids[S] }); ok(gR.s === 200 && gR.j.mine === ids[S], 'R guesses Santa');
+  const gX = await cs[X].get(`/groups/${gid}/guess`); ok(gX.j.guessed === 1 && gX.j.mine === null && !gX.t.includes(`"mine":"${ids[S]}"`), 'X sees only guess count');
   const nS = (await cs[S].get('/notifications')).j.items.map((n) => n.kind); ok(nS.includes('parcel_got') && nS.includes('pool'), `S notifications ${nS}`);
 } catch (e) { console.log('ERROR', e); process.exitCode = 1; }
 finally {
