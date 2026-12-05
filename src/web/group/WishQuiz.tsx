@@ -210,7 +210,7 @@ export function WishQuiz({ open, onClose, groupId, budget, currency, wishlist, o
                   onClick={() => toggle(interests, setInterests, c.id)}
                 >
                   {interests.includes(c.id) ? <Icon name="check" size={14} /> : <span className="pick-dot" aria-hidden="true"><CategoryGlyph id={c.id} title={c.title} size={20} /></span>}
-                  {c.title}
+                  {t(c.title)}
                 </button>
               ))}
             </div>

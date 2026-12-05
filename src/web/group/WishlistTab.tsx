@@ -61,7 +61,7 @@ function ProductPreview(p: {
               {t('Kaspi не отдаёт карточку серверам за пределами Казахстана, поэтому название взяли из ссылки. Чтобы подтянуть точное название и цену — нажмите «Поделиться» в приложении Kaspi и вставьте сюда текст целиком.')}
             </small>
           ) : (
-            <small className="muted">{store ? t('{name} не отдал карточку товара — название взяли из ссылки, проверьте его.', { name: store.name }) : t('Магазин не отдал карточку товара — название взяли из ссылки, проверьте его.')}</small>
+            <small className="muted">{store ? t('{name} не отдал карточку товара — название взяли из ссылки, проверьте его.', { name: t(store.name) }) : t('Магазин не отдал карточку товара — название взяли из ссылки, проверьте его.')}</small>
           ))}
         {p.imageUrl && (
           <button type="button" className="btn btn-link-danger btn-xs" onClick={p.onDropImage}>
@@ -244,7 +244,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
           <div className="product-preview loading" aria-live="polite">
             <div className="thumb thumb-empty shimmer" aria-hidden="true" />
             <div className="item-body">
-              <small className="muted">{storeOf(url) ? t('Ищем товар в {name}…', { name: storeOf(url)!.name }) : t('Ищем товар…')}</small>
+              <small className="muted">{storeOf(url) ? t('Ищем товар в {name}…', { name: t(storeOf(url)!.name) }) : t('Ищем товар…')}</small>
               <span className="shimmer-line" />
               <span className="shimmer-line short" />
             </div>

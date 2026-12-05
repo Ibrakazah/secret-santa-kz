@@ -131,8 +131,8 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
           <ul className="ideas">
             {result.ideas.map((i, n) => (
               <li key={n} className="idea">
-                <strong>{i.title}</strong>
-                <p>{i.why}</p>
+                <strong>{t(i.title)}</strong>
+                <p>{t(i.why)}</p>
                 <div className="item-meta">
                   <span className="chip chip-gold">
                     {i.priceMin === i.priceMax ? money(i.priceMin, currency) : `${money(i.priceMin, currency).replace(/\s\S+$/, '')}–${money(i.priceMax, currency)}`}

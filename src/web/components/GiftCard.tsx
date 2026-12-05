@@ -95,7 +95,7 @@ function LetterStamp({ text, size }: { text: string; size: number }) {
 /** Нейтральная плашка магазина с точкой фирменного цвета (Kaspi, Wildberries… — без цветных заливок). */
 export function ShopTag({ url, fallback }: { url: string; fallback?: string | null }) {
   const s = storeOf(url);
-  let name = s?.name ?? fallback ?? '';
+  let name = s ? t(s.name) : fallback ?? '';
   if (!name) {
     try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { name = t('Магазин'); }
   }
@@ -221,16 +221,16 @@ export function GiftCard({ r, currency, action, compact, selected, onToggle }: {
         {selected && !compact && <SelectedBow />}
       </div>
       <div className="gc-body">
-        <small className="gc-kicker">{v.interestTitle}{v.kind === 'experience' ? ` · ${t('впечатление')}` : ''}</small>
-        <strong className="gc-title">{v.title}</strong>
-        {!compact && <p className="gc-why">{v.why}</p>}
+        <small className="gc-kicker">{t(v.interestTitle)}{v.kind === 'experience' ? ` · ${t('впечатление')}` : ''}</small>
+        <strong className="gc-title">{t(v.title)}</strong>
+        {!compact && <p className="gc-why">{t(v.why)}</p>}
         <div className="gc-meta">
           <span className="gc-price">{ideaPrice(v, currency)}</span>
           {v.specific && <span className="gc-note">{t('по ответам')}</span>}
         </div>
         <div className="gc-links">
-          <a href={v.kaspi} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Найти в Kaspi: {title}', { title: v.title })}>{t('Найти в Kaspi')} <span aria-hidden="true">↗</span></a>
-          {!compact && <a href={v.wb} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Найти на Wildberries: {title}', { title: v.title })}>Wildberries <span aria-hidden="true">↗</span></a>}
+          <a href={v.kaspi} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Найти в Kaspi: {title}', { title: t(v.title) })}>{t('Найти в Kaspi')} <span aria-hidden="true">↗</span></a>
+          {!compact && <a href={v.wb} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Найти на Wildberries: {title}', { title: t(v.title) })}>Wildberries <span aria-hidden="true">↗</span></a>}
         </div>
       </div>
     </>
@@ -240,7 +240,7 @@ export function GiftCard({ r, currency, action, compact, selected, onToggle }: {
   if (selectable) {
     return (
       <label className={cls} style={style}>
-        <input type="checkbox" className="gc-check" checked={!!selected} onChange={onToggle} aria-label={t('Добавить в вишлист: {title}', { title: v.title })} />
+        <input type="checkbox" className="gc-check" checked={!!selected} onChange={onToggle} aria-label={t('Добавить в вишлист: {title}', { title: t(v.title) })} />
         {inner}
       </label>
     );

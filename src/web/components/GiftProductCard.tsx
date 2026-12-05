@@ -9,7 +9,7 @@ import { StoreBadge, host } from './WishlistView';
 import { t } from '../i18n';
 /** «Почему подходит» одной строкой: по какому интересу нашли товар. */
 export function whyFits(item: CatalogItem, interests: string[]): string {
-  const hit = item.tags.filter((t) => interests.includes(t)).map((t) => tagTitle(t).toLowerCase());
+  const hit = item.tags.filter((t) => interests.includes(t)).map((x) => t(tagTitle(x)).toLowerCase());
   if (hit.length) return t('по интересу: {list}', { list: hit.slice(0, 2).join(', ') });
   return t('подходит под бюджет группы');
 }
@@ -38,7 +38,7 @@ export function GiftProductCard({ item, currency: _currency, interests = [], com
   const ribbon = ribbonFor(item);
   const topics = item.tags.filter((t) => tagKind(t) === 'interest').slice(0, 2);
   const selectable = !!onToggle;
-  const note = why ?? (topics.length && !compact ? topics.map(tagTitle).join(' · ') : null);
+  const note = why ?? (topics.length && !compact ? topics.map((x) => t(tagTitle(x))).join(' · ') : null);
 
   const inner = (
     <>

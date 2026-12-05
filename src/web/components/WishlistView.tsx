@@ -50,10 +50,10 @@ export function StoreBadge({ store, href }: { store: Store; href?: string | null
   return href ? (
     <a className="store-badge" style={style} href={href} target="_blank" rel="noopener noreferrer nofollow">
       <i className="store-dot" aria-hidden="true" />
-      {store.name} <span aria-hidden="true">↗</span>
+      {t(store.name)} <span aria-hidden="true">↗</span>
     </a>
   ) : (
-    <span className="store-badge" style={style}><i className="store-dot" aria-hidden="true" />{store.name}</span>
+    <span className="store-badge" style={style}><i className="store-dot" aria-hidden="true" />{t(store.name)}</span>
   );
 }
 
@@ -91,7 +91,7 @@ export function ItemBody({ item, groupCurrency, search }: { item: WishItem; grou
             .filter((l) => l.store.id !== storeOf(item.url)?.id)
             .map((l) => (
               <a key={l.store.id} className="store-badge ghost" style={{ ['--store' as string]: l.store.color }} href={l.url} target="_blank" rel="noopener noreferrer nofollow">
-                {l.store.name}
+                {t(l.store.name)}
               </a>
             ))}
         </div>

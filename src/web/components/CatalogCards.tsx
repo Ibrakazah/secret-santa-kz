@@ -66,7 +66,7 @@ export function CatalogCard({ item, currency, action, onReport, reporting, compa
   const selectable = !!onToggle;
   const cat = interestOf(item);
   const shopName = item.store;
-  const topics = item.tags.filter((t) => tagKind(t) === 'interest').slice(0, 2).map(tagTitle).join(' · ');
+  const topics = item.tags.filter((t) => tagKind(t) === 'interest').slice(0, 2).map((x) => t(tagTitle(x))).join(' · ');
   const note = why ?? (!compact && topics ? topics : null);
   const style = { ...ideaTint(item.title), ['--cat' as string]: (cat && CAT_TINT.get(cat)) || 'var(--cran)' };
   const label = t('Открыть «{title}» в магазине', { title });

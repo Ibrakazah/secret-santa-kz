@@ -55,7 +55,7 @@ export function QuizProduct({ item, interests, currency, on, onToggle }: {
       <strong className="qp-title">{title}</strong>
       <span className="qp-meta">
         {item.price != null && item.price > 0 && <PriceChip price={item.price} currency={item.currency} groupCurrency={currency} />}
-        <span className="qp-shop">{store ? store.name : item.store || host(item.url)}</span>
+        <span className="qp-shop">{store ? t(store.name) : item.store || host(item.url)}</span>
       </span>
       <small className="qp-why">{whyFits(item, interests)}</small>
       <a className="qp-link" href={item.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('Открыть в магазине: {title}', { title })} onClick={(e) => e.stopPropagation()}>
@@ -69,13 +69,13 @@ export function QuizProduct({ item, interests, currency, on, onToggle }: {
 function QuizIdea({ idea, currency, on, onToggle }: { idea: SuggestedIdea; currency: string; on: boolean; onToggle: () => void }) {
   const price = idea.priceMin === idea.priceMax ? money(idea.priceMax, currency) : `${money(idea.priceMin, currency).replace(/\s\S+$/, '')}–${money(idea.priceMax, currency)}`;
   return (
-    <PickRow on={on} onToggle={onToggle} label={idea.title} photo={<span className="qp-glyph" style={ideaTint(idea.title)}><IdeaGlyph title={idea.title} category={idea.interest} size={72} /></span>}>
-      <strong className="qp-title">{idea.title}</strong>
+    <PickRow on={on} onToggle={onToggle} label={t(idea.title)} photo={<span className="qp-glyph" style={ideaTint(idea.title)}><IdeaGlyph title={idea.title} category={idea.interest} size={72} /></span>}>
+      <strong className="qp-title">{t(idea.title)}</strong>
       <span className="qp-meta">
         <span className="chip chip-gold">{price}</span>
         {idea.specific && <span className="qp-shop">{t('по ответам')}</span>}
       </span>
-      <small className="qp-why">{idea.why}</small>
+      <small className="qp-why">{t(idea.why)}</small>
     </PickRow>
   );
 }

@@ -304,7 +304,7 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
             </select>
           </span>
           <span className={`chip ${band ? 'chip-gold' : ''}`} title={t('Корзина бюджета считается по цене автоматически')}>
-            {band ? BUDGET_BANDS.find((b) => b.id === band)?.title : t('цены нет')}
+            {band ? t(BUDGET_BANDS.find((b) => b.id === band)?.title ?? band) : t('цены нет')}
           </span>
           {item.needsRecheck && (
             <button type="button" className="chip cur-recheck" onClick={() => onRecheck(item.id)} aria-label={t('Добрать данные для «{title}»', { title: e.title })} disabled={busy}>
@@ -319,11 +319,11 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
             <div key={g.title} className="cur-tag-group">
               <small>{g.title}</small>
               <div className="cur-chips">
-                {g.tags.map((t) => {
-                  const on = e.tags.includes(t.id);
+                {g.tags.map((tg) => {
+                  const on = e.tags.includes(tg.id);
                   return (
-                    <button key={t.id} type="button" className={`cur-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={(ev) => toggleTag(t.id, ev)}>
-                      {t.title}
+                    <button key={tg.id} type="button" className={`cur-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={(ev) => toggleTag(tg.id, ev)}>
+                      {t(tg.title)}
                     </button>
                   );
                 })}
@@ -332,8 +332,8 @@ const Row = memo(function Row({ item, draft, active, selected, busy, setRef, onA
           ))
         ) : e.tags.length ? (
           <div className="cur-chips">
-            {e.tags.map((t) => (
-              <span key={t} className="cur-chip on static">{tagTitle(t)}</span>
+            {e.tags.map((tg) => (
+              <span key={tg} className="cur-chip on static">{t(tagTitle(tg))}</span>
             ))}
           </div>
         ) : (
@@ -410,7 +410,7 @@ function ArchiveList({ view, onChanged }: { view: 'approved' | 'rejected'; onCha
               <div className="cur-meta">
                 <a className="chip" href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.store || host(it.url)} ↗</a>
                 {it.price != null && <span className="chip chip-gold">{it.price.toLocaleString(locale())} {it.currency ?? ''}</span>}
-                {it.tags.map((t) => <span key={t} className="cur-chip on static">{tagTitle(t)}</span>)}
+                {it.tags.map((tg) => <span key={tg} className="cur-chip on static">{t(tagTitle(tg))}</span>)}
               </div>
             </div>
             <div className="cur-actions">

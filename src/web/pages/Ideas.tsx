@@ -104,7 +104,7 @@ export function IdeasPage() {
               onClick={() => toggle(c.id)}
             >
               <span className="cat-emoji" aria-hidden="true"><CategoryGlyph id={c.id} title={c.title} size={28} /></span>
-              <span>{c.title}</span>
+              <span>{t(c.title)}</span>
               {picked.includes(c.id) && <span className="cat-check" aria-hidden="true"><Icon name="check" size={14} /></span>}
             </button>
           ))}
@@ -134,7 +134,7 @@ export function IdeasPage() {
                 key={r.id}
                 r={r}
                 currency={currency}
-                action={groupId ? <WantButton title={r.title} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate({ ...r, cur: 'KZT' })} /> : undefined}
+                action={groupId ? <WantButton title={t(r.title)} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate({ ...r, cur: 'KZT' })} /> : undefined}
               />
             ))}
           </div>
@@ -182,7 +182,7 @@ export function IdeasPage() {
             key={r.id}
             r={r}
             currency={currency}
-            action={groupId ? <WantButton title={r.title} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate(r)} /> : undefined}
+            action={groupId ? <WantButton title={t(r.title)} added={added.has(r.id)} pending={add.isPending} onClick={() => add.mutate(r)} /> : undefined}
           />
         ))}
       </div>
