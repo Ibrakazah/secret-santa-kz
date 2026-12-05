@@ -1176,4 +1176,7 @@ export const en: Record<string, string> = {
   "Пары уже раскрыты — догадку не изменить": "The pairs are already revealed — the guess can’t be changed",
   "Себе Санта не дарит — выберите другого": "Santa doesn’t give to themselves — pick someone else",
   "Такого участника в группе нет": "There’s no such participant in the group",
+  'Демо-герои вступают только в демо-группы.': 'Demo heroes can only join demo groups.',
+  'Вы вошли демо-героем. Демо-аккаунты общие, поэтому в группы настоящих людей они не вступают — иначе кто угодно увидел бы чужие пары. Войдите под своим именем: это одно поле.': 'You signed in as a demo hero. Demo accounts are shared, so they can’t join groups of real people — otherwise anyone could see other people’s pairs. Sign in with your own name: it’s a single field.',
+  'По приглашению войдите под своим именем — форма ниже. Демо-герои вступают только в демо-группы.': 'To accept an invite, sign in with your own name — the form is below. Demo heroes can only join demo groups.',
 };

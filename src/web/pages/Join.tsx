@@ -7,6 +7,7 @@ import { useTitle } from '../lib/title';
 import { Illu } from '../components/Illustrations';
 import { InviteEnvelope } from '../components/home/InviteEnvelope';
 import { useMainButton } from '../components/TgBridge';
+import { resetSession } from '../lib/queryClient';
 
 import { t } from '../i18n';
 export function JoinPage() {
@@ -17,6 +18,14 @@ export function JoinPage() {
   const join = useAct(() => api<{ groupId: string }>(`/invites/${encodeURIComponent(code)}/join`, { method: 'POST' }), {
     invalidate: [['groups']],
     onSuccess: (r) => nav(`/g/${r.groupId}`),
+    errors: me?.isDemo ? { forbidden: t('Демо-герои вступают только в демо-группы.') } : undefined,
+  });
+  // Демо-герой открыл приглашение настоящей группы: общий аккаунт туда не пускаем (чужие пары) — объясняем и даём войти под своим именем.
+  const demoBlocked = !!me?.isDemo && join.error instanceof ApiError && join.error.code === 'forbidden';
+  const relogin = useAct(() => api('/auth/logout', { method: 'POST' }), {
+    silent: true,
+    onSuccess: () => resetSession(`/auth?next=${encodeURIComponent(`/j/${code}`)}`),
+    onError: () => resetSession(`/auth?next=${encodeURIComponent(`/j/${code}`)}`),
   });
 
   const canJoin = !!me && !!invite.data && invite.data.status === 'open' && !invite.data.isMember;
@@ -60,6 +69,15 @@ export function JoinPage() {
           </>
         ) : closed ? (
           <p className="notice notice-warn">{t('Жеребьёвка уже прошла — вступить нельзя.')}</p>
+        ) : demoBlocked ? (
+          <>
+            <p className="notice notice-warn">
+              {t('Вы вошли демо-героем. Демо-аккаунты общие, поэтому в группы настоящих людей они не вступают — иначе кто угодно увидел бы чужие пары. Войдите под своим именем: это одно поле.')}
+            </p>
+            <button className="btn btn-primary btn-block" onClick={() => relogin.mutate()} disabled={relogin.isPending}>
+              {t('Войти под своим именем')}
+            </button>
+          </>
         ) : tgMain ? null : me ? (
           <button className="btn btn-primary btn-block" onClick={() => join.mutate()} disabled={join.isPending}>
             {join.isPending ? t('Вступаем…') : t('Вступить в группу')}

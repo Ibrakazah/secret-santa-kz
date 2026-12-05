@@ -126,7 +126,11 @@ export function AuthPage() {
         {tab === 'demo' && (
           <section className="card postcard">
             <h2>{t('Войти как…')}</h2>
-            <p className="muted">{t('Выберите любого героя — пароль не нужен.')}</p>
+            <p className="muted">
+              {invite
+                ? t('По приглашению войдите под своим именем — форма ниже. Демо-герои вступают только в демо-группы.')
+                : t('Выберите любого героя — пароль не нужен.')}
+            </p>
             {users.isPending && <Spinner />}
             {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
             {users.data && (
@@ -147,7 +151,7 @@ export function AuthPage() {
                 ))}
               </div>
             )}
-            <details className="auth-own">
+            <details className="auth-own" open={invite || undefined}>
               <summary>{t('Войти под своим именем')}</summary>
               <form
                 className="stack-sm"
