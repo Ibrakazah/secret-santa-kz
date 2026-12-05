@@ -31,7 +31,7 @@ function Bar({ pool }: { pool: Pool }) {
 function Sums({ pool }: { pool: Pool }) {
   return (
     <p className="pool-sums small">
-      <strong>{money(pool.pledged)}</strong> {t('из {target} обещано · отдали {paid} · скинулись: {n}', { target: money(pool.target), paid: money(pool.paid), n: pool.contributors })}
+      {tr('{pledged} из {target} обещано · отдали {paid} · скинулись: {n}', { pledged: <strong>{money(pool.pledged)}</strong>, target: money(pool.target), paid: money(pool.paid), n: pool.contributors })}
     </p>
   );
 }

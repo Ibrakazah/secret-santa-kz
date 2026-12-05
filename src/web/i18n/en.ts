@@ -528,7 +528,7 @@ export const en: Record<string, string> = {
   'Выйти из группы?': 'Leave the group?',
   'Ваш вишлист в этой группе удалится. Вернуться можно по тому же приглашению, пока не прошла жеребьёвка.': 'Your wishlist in this group will be deleted. You can come back with the same invitation until the draw happens.',
   'Собрано из цели': 'Collected toward the goal',
-  'из {target} обещано · отдали {paid} · скинулись: {n}': 'of {target} pledged · {paid} paid · contributors: {n}',
+  '{pledged} из {target} обещано · отдали {paid} · скинулись: {n}': '{pledged} of {target} pledged · {paid} paid · contributors: {n}',
   'Отметили: подарок куплен': 'Marked: gift bought',
   'Сбор снова открыт': 'The group gift is open again',
   'Сбор закрыт': 'The group gift is closed',
