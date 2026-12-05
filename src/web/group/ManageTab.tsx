@@ -15,6 +15,7 @@ import { useToast } from '../components/Toast';
 import { startDrawShuffle } from '../components/DrawShuffle';
 
 import { t } from '../i18n';
+import { tr } from '../i18n/rich';
 type Blockers = { userId: string; name: string }[];
 
 const keyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -105,7 +106,8 @@ function ProgressBlock({ id, remind }: { id: string; remind?: ReactNode }) {
       ) : (
         <div className="progress-panel">
           <p className="progress-sum">
-            <b>{p.bought}</b> {t('из {total} уже купили', { total: p.total })} <span aria-hidden="true">·</span> <b>{p.received}</b> {t('получили')}
+            {tr('{bought} из {total} уже купили', { bought: <b>{p.bought}</b>, total: p.total })} <span aria-hidden="true">·</span>{' '}
+            {tr('{received} получили', { received: <b>{p.received}</b> })}
           </p>
           <ProgressGarland total={p.total} bought={p.bought} received={p.received} />
           <ul className="progress-legend">

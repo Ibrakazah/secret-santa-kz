@@ -427,7 +427,6 @@ export const en: Record<string, string> = {
   'Лампочки участников: {received} получили, {bought} купили из {n}': 'Member lights: {received} received, {bought} bought, out of {n}',
   'Как идут подарки': 'How the gifts are going',
   'Только общие цифры — кто кому дарит, не видит никто, кроме самого Санты.': 'Overall numbers only — nobody sees who is giving to whom except that Santa.',
-  'из {total} уже купили': 'of {total} have bought',
   'получили': 'received',
   'купили': 'bought',
   'Кто кому не дарит': 'Who won\'t give to whom',
@@ -1080,4 +1079,6 @@ export const en: Record<string, string> = {
   "по истории цен WB на {date}": "from WB price history on {date}",
   "по истории цен WB": "from WB price history",
   "≈ из {price} по ориентировочному курсу": "≈ converted from {price} at an approximate rate",
+  "{bought} из {total} уже купили": "{bought} of {total} have bought",
+  "{received} получили": "{received} received",
 };
