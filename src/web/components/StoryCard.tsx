@@ -63,7 +63,7 @@ function snow(ctx: CanvasRenderingContext2D) {
   for (let i = 0; i < 140; i++) {
     const r = 1.5 + rnd() * 5;
     ctx.globalAlpha = 0.25 + rnd() * 0.55;
-    ctx.fillStyle = '#fffaf0';
+    ctx.fillStyle = '#f4f8ff';
     ctx.beginPath();
     ctx.arc(rnd() * W, rnd() * H, r, 0, Math.PI * 2);
     ctx.fill();
@@ -102,9 +102,9 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
   const body = '"Manrope", system-ui, sans-serif';
 
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#0b2a25');
-  bg.addColorStop(0.55, '#123b34');
-  bg.addColorStop(1, '#1d4d40');
+  bg.addColorStop(0, '#17346a');
+  bg.addColorStop(0.55, '#10264d');
+  bg.addColorStop(1, '#0a1630');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   snow(ctx);
@@ -114,7 +114,7 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
   ctx.fillStyle = '#f2c14e';
   ctx.font = `800 40px ${body}`;
   ctx.fillText(t('ТАЙНЫЙ САНТА · {year}', { year: s.year }), W / 2, 230);
-  ctx.fillStyle = '#fffaf0';
+  ctx.fillStyle = '#f4f8ff';
   ctx.font = `800 76px ${display}`;
   const title = lines(ctx, s.group, W - 160, 2);
   title.forEach((l, i) => ctx.fillText(l, W / 2, 310 + i * 92));
@@ -129,7 +129,7 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
   ctx.shadowColor = 'rgba(0,0,0,.35)';
   ctx.shadowBlur = 40;
   ctx.shadowOffsetY = 16;
-  ctx.fillStyle = '#f8f0de';
+  ctx.fillStyle = '#f6f9fd';
   roundRect(ctx, 70, top, W - 140, cardH, 48);
   ctx.fill();
   ctx.shadowColor = 'transparent';
@@ -140,7 +140,7 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
   roundRect(ctx, 70, top, W - 140, cardH, 48);
   ctx.clip();
   for (let x = 40; x < W; x += 60) {
-    ctx.fillStyle = (x / 60) % 2 < 1 ? '#c8392f' : '#1f5c4a';
+    ctx.fillStyle = (x / 60) % 2 < 1 ? '#b3263f' : '#2b5aa0';
     ctx.beginPath();
     ctx.moveTo(x, top);
     ctx.lineTo(x + 30, top);
@@ -151,7 +151,7 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
   ctx.restore();
 
   const person = async (p: Person | null, label: string, y: number) => {
-    ctx.fillStyle = '#7a6650';
+    ctx.fillStyle = '#4b5a73';
     ctx.font = `800 36px ${body}`;
     ctx.fillText(label.toUpperCase(), W / 2, y);
     const img = p ? await loadImg(`/avatars/${p.avatar}.svg`) : null;
@@ -159,7 +159,7 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(W / 2, cy, 130, 0, Math.PI * 2);
-    ctx.fillStyle = '#efe3c6';
+    ctx.fillStyle = '#e6eef8';
     ctx.fill();
     ctx.clip();
     if (img) ctx.drawImage(img, W / 2 - 130, cy - 130, 260, 260);
@@ -169,16 +169,16 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
     ctx.beginPath();
     ctx.arc(W / 2, cy, 135, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#2a1c18';
+    ctx.fillStyle = '#16233d';
     ctx.font = `800 72px ${display}`;
     lines(ctx, p?.name ?? '—', W - 260, 1).forEach((l) => ctx.fillText(l, W / 2, y + 410));
   };
   await person(s.santa, t('Мой Тайный Санта'), top + 110);
   if (quote.length) {
-    ctx.fillStyle = '#7a6650';
+    ctx.fillStyle = '#4b5a73';
     ctx.font = `800 28px ${body}`;
     ctx.fillText(t('Моё спасибо Санте').toUpperCase(), W / 2, top + 590);
-    ctx.fillStyle = '#2a1c18';
+    ctx.fillStyle = '#16233d';
     ctx.font = `italic 700 38px ${body}`;
     quote.forEach((l, i) => ctx.fillText(l, W / 2, top + 640 + i * 46));
   }
@@ -189,7 +189,7 @@ export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
 
   // длинное название и благодарность съедают место — тогда подпись только адресом
   if (top + cardH < H - 160) {
-    ctx.fillStyle = '#fffaf0';
+    ctx.fillStyle = '#f4f8ff';
     ctx.font = `700 40px ${body}`;
     ctx.fillText(t('Пары знал только Санта 🎄'), W / 2, H - 110);
   }
