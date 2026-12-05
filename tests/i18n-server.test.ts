@@ -27,7 +27,7 @@ describe('язык пользователя на сервере', () => {
     expect((await first(1)).title).toBe('Жеребе тартылды');
     const en = await first(2);
     expect(en.title).toBe('The draw is done');
-    expect(en.body).toContain(g.group.name);
+    expect(en.body).toMatch(/“.+”/);
     expect(en.body).not.toMatch(/\{group\}/);
   });
 

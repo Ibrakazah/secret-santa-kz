@@ -1,7 +1,7 @@
 // Клиент API: fetch с cookie-сессией, ошибки — ApiError с кодом и человеческим сообщением.
 import type { ErrorCode } from '../../shared/api';
 
-import { t } from '../i18n';
+import { hasT, t } from '../i18n';
 export type ClientErrorCode = ErrorCode | 'network' | 'unknown';
 
 const messages = (): Record<ClientErrorCode, string> => ({
@@ -78,8 +78,8 @@ export async function api<T = void>(path: string, opts: Opts = {}): Promise<T> {
       else if (res.status === 403) code = 'forbidden';
       else if (res.status === 429) code = 'rate_limited';
     }
-    // Для validation показываем сообщение сервера (оно на русском), для остальных — наши тексты.
-    const msg = code === 'validation' && err?.message ? err.message : messages()[code];
+    // Для validation показываем сообщение сервера (русское, переводим по словарю; без перевода — общий текст), для остальных — наши тексты.
+    const msg = code === 'validation' && err?.message && hasT(err.message) ? t(err.message) : messages()[code];
     throw new ApiError(code, res.status, msg, err?.details);
   }
   return data as T;

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { LANGS, lang, setLang, t, type Lang } from './index';
 import { api } from '../lib/api';
 
@@ -5,8 +6,12 @@ import { api } from '../lib/api';
  * Переключатель языка в шапке. Видно и до входа. Вошедшему запоминаем язык и на сервере —
  * уведомления и Telegram придут на нём. Смена перезагружает страницу (см. i18n/index.ts).
  */
-export function LangSwitch({ signedIn }: { signedIn: boolean }) {
+export function LangSwitch({ signedIn, serverLang }: { signedIn: boolean; serverLang?: Lang }) {
   const cur = lang();
+  // язык на этом устройстве главный: если в профиле другой (вошли с нового устройства, сменили без сети) — догоняем
+  useEffect(() => {
+    if (signedIn && serverLang && serverLang !== cur) api('/me', { method: 'PATCH', body: { lang: cur } }).catch(() => {});
+  }, [signedIn, serverLang, cur]);
   return (
     <label className="lang-switch">
       <span className="sr-only">{t('Язык')}</span>
