@@ -50,3 +50,17 @@ describe('вход по почте и паролю', () => {
     expect((await c.post('/auth/register', { email: 'a@b.kz', password: 'password1', name: 'А', avatar: 'elf' })).status).toBe(200);
   });
 });
+
+describe('GET /me?soft=1', () => {
+  it('гость получает 200 null, вошедший — профиль; без soft гость по-прежнему 401', async () => {
+    const env = await setup();
+    const guest = new Client(env.app);
+    const r = await guest.get('/me?soft=1');
+    expect(r.status).toBe(200);
+    expect(r.json).toBeNull();
+    expect((await guest.get('/me')).status).toBe(401);
+    const u = new Client(env.app);
+    await u.register('Алия');
+    expect((await u.get('/me?soft=1')).json.name).toBe('Алия');
+  });
+});

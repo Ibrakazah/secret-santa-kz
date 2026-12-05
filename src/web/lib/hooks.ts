@@ -36,7 +36,7 @@ export function useMe() {
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return await api<Me>('/me');
+        return await api<Me | null>('/me?soft=1');
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
         throw e;

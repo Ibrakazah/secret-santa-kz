@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { asLang, sx } from '../i18n.js';
 import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, ChangePasswordInput, ResetRequestInput, ResetConfirmInput, type Me, type AuthConfig } from '../../shared/api.js';
 import { users, tgLinkTokens, groups, memberships, sessions, passwordResets } from '../db/schema.js';
-import { body, createSession, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
+import { body, createSession, currentUser, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
 import { forbidDemoAccountDeletion } from '../bots/demoGuard.js';
 
@@ -126,7 +126,15 @@ auth.post('/auth/logout', async (c) => {
   return c.body(null, 204);
 });
 
-auth.get('/me', requireAuth, (c) => c.json(toMe(c.get('user'), c.get('deps').env)));
+// ?soft=1 — «кто я», для гостя 200 null вместо 401: главная гостя не сыплет ошибками в консоль браузера.
+auth.get('/me', async (c) => {
+  const u = await currentUser(c);
+  if (!u) {
+    if (c.req.query('soft')) return c.json(null);
+    throw new HttpError(401, 'unauthorized', 'Войдите, чтобы продолжить');
+  }
+  return c.json(toMe(u, c.get('deps').env));
+});
 
 auth.patch('/me', requireAuth, async (c) => {
   const input = await body(c, PatchMeInput);
