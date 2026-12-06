@@ -249,3 +249,36 @@ export function openRouterClient(apiKey: string, publicUrl: string) {
     },
   };
 }
+
+/** Клиент OpenAI: тот же интерфейс, одна модель (список models от OpenRouter игнорируется). */
+export function openAiClient(apiKey: string, model: string) {
+  return {
+    async complete({ system, user, maxTokens, timeoutMs }: { system: string; user: string; models: string[]; maxTokens?: number; timeoutMs?: number }) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs ?? 20_000);
+      try {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user },
+            ],
+            response_format: { type: 'json_object' },
+            max_completion_tokens: maxTokens ?? 1500,
+          }),
+        });
+        if (!res.ok) throw new Error(`openai ${res.status}`);
+        const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] } | null;
+        const content = data?.choices?.[0]?.message?.content;
+        if (typeof content !== 'string') throw new Error('empty');
+        return content;
+      } finally {
+        clearTimeout(t);
+      }
+    },
+  };
+}

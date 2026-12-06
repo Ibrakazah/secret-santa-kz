@@ -4,7 +4,7 @@ import { createDb, type DB } from './db/index.js';
 import { users } from './db/schema.js';
 import { createApp, envFromProcess } from './app.js';
 import { cryptoRng } from './draw/algorithm.js';
-import { openRouterClient } from './ai/ideas.js';
+import { openAiClient, openRouterClient } from './ai/ideas.js';
 import { telegramClient } from './notify/routes.js';
 import { DEMO_USERS } from './routes/auth.js';
 import type { Deps } from './http.js';
@@ -29,7 +29,12 @@ export async function bootstrap(defer: (p: Promise<unknown>) => void) {
     now: () => new Date(),
     rng: cryptoRng,
     telegram: env.TELEGRAM_BOT_TOKEN ? telegramClient(env.TELEGRAM_BOT_TOKEN) : null,
-    ai: env.OPENROUTER_API_KEY ? openRouterClient(env.OPENROUTER_API_KEY, env.PUBLIC_URL) : null,
+    // ключ OpenAI важнее: если задан, идём напрямую в OpenAI, иначе — через OpenRouter
+    ai: env.OPENAI_API_KEY
+      ? openAiClient(env.OPENAI_API_KEY, env.OPENAI_MODEL ?? 'gpt-4o-mini')
+      : env.OPENROUTER_API_KEY
+        ? openRouterClient(env.OPENROUTER_API_KEY, env.PUBLIC_URL)
+        : null,
     defer,
   };
   return createApp(deps);

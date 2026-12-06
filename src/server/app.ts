@@ -178,6 +178,8 @@ export function envFromProcess(): Env {
     TELEGRAM_BOT_USERNAME: p.TELEGRAM_BOT_USERNAME || undefined,
     TELEGRAM_WEBHOOK_SECRET: p.TELEGRAM_WEBHOOK_SECRET || undefined,
     OPENROUTER_API_KEY: p.OPENROUTER_API_KEY || undefined,
+    OPENAI_API_KEY: p.OPENAI_API_KEY || undefined,
+    OPENAI_MODEL: p.OPENAI_MODEL || 'gpt-4o-mini',
     AI_MODELS: (p.AI_MODELS ?? 'anthropic/claude-haiku-5.5,deepseek/deepseek-v4.1-flash,google/gemma-4-31b-it:free')
       .split(',')
       .map((s) => s.trim())

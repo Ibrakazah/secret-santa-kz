@@ -19,6 +19,8 @@ export type Env = {
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   OPENROUTER_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
   AI_MODELS: string[];
   CRON_SECRET?: string;
   /** Токен агента-ретранслятора на ноутбуке; без него /api/relay/* отвечает 404. */
