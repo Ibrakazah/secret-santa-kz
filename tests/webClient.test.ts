@@ -207,6 +207,7 @@ describe('тестовая защита, раунд 2: гость по приг�
     const auth = readFileSync(new URL('../src/web/pages/Auth.tsx', import.meta.url), 'utf8');
     expect(auth).toContain('users.data && !invite');
     expect(auth).toContain("t('Войти демо-героем')");
+    expect(auth).toContain("invite ? t('По имени') : t('Выбрать героя')");
     expect(auth).not.toMatch(/resetSession\(next\)/);
     const join = readFileSync(new URL('../src/web/pages/Join.tsx', import.meta.url), 'utf8');
     expect(join).toMatch(/autoJoin && canJoin && !tried\.current/);

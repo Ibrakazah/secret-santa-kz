@@ -116,7 +116,7 @@ export function AuthPage() {
         {mockOn && (
           <div className="seg seg-wide" role="tablist" aria-label={t('Способ входа')} onKeyDown={onTablistKeyDown}>
             <button role="tab" tabIndex={tab === 'demo' ? 0 : -1} aria-selected={tab === 'demo'} className={tab === 'demo' ? 'sel' : ''} onClick={() => setTabSel('demo')}>
-              {t('Выбрать героя')}
+              {invite ? t('По имени') : t('Выбрать героя')}
             </button>
             <button role="tab" tabIndex={tab === 'email' ? 0 : -1} aria-selected={tab === 'email'} className={tab === 'email' ? 'sel' : ''} onClick={() => setTabSel('email')}>
               {t('По почте')}
