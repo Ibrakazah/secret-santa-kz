@@ -1,9 +1,9 @@
 // Пасхалки: чистая логика без DOM, чтобы её можно было проверить тестом.
 
 /** Сани Санты пролетают, если сыграть на гирлянде столько нот подряд… */
-export const SLEIGH_TAPS = 7;
+const SLEIGH_TAPS = 7;
 /** …уложившись в столько миллисекунд. */
-export const SLEIGH_WINDOW_MS = 5000;
+const SLEIGH_WINDOW_MS = 5000;
 /** Событие, по которому шапка запускает сани (его же можно вызвать из консоли: dispatchEvent(new Event('santa:sleigh'))). */
 export const SLEIGH_EVENT = 'santa:sleigh';
 
@@ -32,7 +32,7 @@ export function countStep(target: number, progress: number) {
 }
 
 /** Слова-пароли для саней с клавиатуры (последние набранные буквы, регистр не важен). */
-export const SECRET_WORDS = ['santa', 'санта', 'хохохо', 'hohoho'];
+const SECRET_WORDS = ['santa', 'санта', 'хохохо', 'hohoho'];
 export const matchesSecret = (typed: string) => SECRET_WORDS.some((w) => typed.endsWith(w));
 
 /** Что можно «докрутить» на проекторе: только «12» или «3/5». «3 + 2», «12:30», «3.5» — нет, иначе на экране мелькают неверные числа («0 + 2»). */

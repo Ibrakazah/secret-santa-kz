@@ -13,7 +13,7 @@ import { Icon } from '../components/Icon';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { BotsBlock } from './Bots';
-import { useDrawAction } from './ManageTab';
+import { useDrawAction } from './DrawBlock';
 
 import { t } from '../i18n';
 /** Знак-подарок в центре QR (data-URI, чтобы не тянуть файл). */

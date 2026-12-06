@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CATEGORIES, kaspiSearch, wildberriesSearch, type Recommended } from '../../shared/gifts';
 import type { SuggestedIdea } from '../../shared/ideaTemplates';
 import { storeOf } from '../../shared/stores';
 import { money } from '../lib/format';
 import { Icon } from './Icon';
+import { IdeaIcon } from './ideaIcons';
+import { pickIdeaIcon } from '../lib/ideaIcon';
 
 import { locale, t } from '../i18n';
 /** Идея подарка в одном виде: и из встроенного списка (Recommended), и «по ответам» с сервера (SuggestedIdea). */
-export type IdeaView = {
+type IdeaView = {
   id: string;
   title: string;
   why: string;
@@ -26,7 +28,7 @@ export type IdeaView = {
 
 const CAT = new Map(CATEGORIES.map((c) => [c.id, c] as const));
 
-export function toIdeaView(r: Recommended | SuggestedIdea): IdeaView {
+function toIdeaView(r: Recommended | SuggestedIdea): IdeaView {
   if ('category' in r) {
     return {
       id: r.id, title: r.title, why: r.why, priceMin: r.priceMin, priceMax: r.priceMax, interest: r.category.id, interestTitle: r.category.title,
@@ -40,17 +42,8 @@ export function toIdeaView(r: Recommended | SuggestedIdea): IdeaView {
   };
 }
 
-// ---------- значок идеи: набор P2 (ideaIcons / pickIdeaIcon), пока его нет — буква-марка ----------
-// Подключаем через glob: пока файлов P2 нет, сборка не падает и показывается буква-марка (DESIGN-BRIEF 4.3, п. 5).
-type IconProps = { name: string; size?: number; title?: string };
-type IconsMod = { IdeaIcon?: ComponentType<IconProps>; default?: ComponentType<IconProps> };
-type PickMod = { pickIdeaIcon?: (title: string, category?: string | null) => string };
-const iconMods = import.meta.glob<IconsMod>('./ideaIcons.tsx', { eager: true });
-const pickMods = import.meta.glob<PickMod>('../lib/ideaIcon.ts', { eager: true });
-const IconSet: ComponentType<IconProps> | undefined = Object.values(iconMods).map((m) => m.IdeaIcon ?? m.default).find(Boolean);
-const pickIcon = Object.values(pickMods).map((m) => m.pickIdeaIcon).find(Boolean);
-
-/** Значок категории (ключ из набора P2) для плиток «Интересы». */
+// ---------- значок идеи ----------
+/** Значок категории (ключ из набора ideaIcons) для плиток «Интересы». */
 const CATEGORY_ICON: Record<string, string> = {
   coffee: 'mug', books: 'book', games: 'gamepad', sport: 'star', travel: 'backpack', home: 'lamp', art: 'brush',
   music: 'headphones', tech: 'powerbank', food: 'chocolate', plants: 'plant', beauty: 'cream', photo: 'camera',
@@ -70,15 +63,15 @@ export function ideaTint(title: string): CSSProperties {
 
 /** Значок идеи по названию. Без значка в наборе — буква-марка с зубчатым краем. */
 export function IdeaGlyph({ title, category, size = 64 }: { title: string; category?: string | null; size?: number }) {
-  const key = pickIcon?.(title, category);
-  if (IconSet && key) return <span className="gc-glyph" style={{ width: size, height: size }}><IconSet name={key} size={size} /></span>;
+  const key = pickIdeaIcon(title, category ?? undefined);
+  if (key) return <span className="gc-glyph" style={{ width: size, height: size }}><IdeaIcon name={key} size={size} /></span>;
   return <LetterStamp text={title} size={size} />;
 }
 
 /** Значок интереса для плиток-фильтров. */
 export function CategoryGlyph({ id, title, size = 28 }: { id: string; title: string; size?: number }) {
   const key = CATEGORY_ICON[id];
-  if (IconSet && key) return <span className="gc-glyph" style={{ width: size, height: size }}><IconSet name={key} size={size} /></span>;
+  if (key) return <span className="gc-glyph" style={{ width: size, height: size }}><IdeaIcon name={key} size={size} /></span>;
   return <LetterStamp text={title} size={size} />;
 }
 

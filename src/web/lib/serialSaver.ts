@@ -2,7 +2,7 @@
  * Последовательное автосохранение: один запрос в полёте, «сохранено» = подтверждено сервером.
  * Правки, сделанные пока запрос летит, не теряются: по ответу сверяемся и досылаем разницу.
  */
-export type FlushResult = 'saved' | 'clean' | 'busy' | 'error';
+type FlushResult = 'saved' | 'clean' | 'busy' | 'error';
 
 export function createSerialSaver<T, R = unknown>(opts: {
   initial: T;

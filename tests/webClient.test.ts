@@ -221,7 +221,7 @@ describe('ревью экранов 6.12', () => {
     const home = rd('../src/web/pages/Home.tsx');
     const empty = home.slice(home.indexOf('list.length === 0'));
     expect(empty.indexOf('<SandboxButton />')).toBeLessThan(empty.indexOf('<CodeForm />'));
-    expect(rd('../src/web/group/ManageTab.tsx')).toContain('on-dark small progress-note');
+    expect(rd('../src/web/group/ProgressBlock.tsx')).toContain('on-dark small progress-note');
     expect(rd('../src/web/group/GiveTab.tsx')).toContain("group.status === 'revealed' ? t('Пары раскрыты");
   });
 });
@@ -237,7 +237,7 @@ describe('проба в одно касание и шар после жереб�
     expect(auth).toContain('mockOn && !invite && ('); // по приглашению и без демо-режима кнопки нет
     const sb = rd('../src/web/components/home/SandboxButton.tsx');
     expect(sb).toMatch(/if \(!auto \|\| !me \|\| me\.isDemo\) return;\s+setSp\(\{\}, \{ replace: true \}\);\s+if \(takeIntent\(TRY_PATH\)\) void run\(\);/);
-    expect(rd('../src/web/group/ManageTab.tsx')).toContain('nav(`/g/${id}/give`)');
+    expect(rd('../src/web/group/DrawBlock.tsx')).toContain('nav(`/g/${id}/give`)');
   });
 });
 
@@ -287,7 +287,7 @@ describe('тестовая защита: анонимность видна ор�
   it('плашка стоит рядом со счётчиками и переведена', async () => {
     const { readFileSync } = await import('node:fs');
     const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
-    const manage = rd('../src/web/group/ManageTab.tsx');
+    const manage = rd('../src/web/group/ProgressBlock.tsx');
     expect(manage).toContain('<OrganizerSees reply={p} />');
     expect(manage).toContain("t('Кто кому дарит — не видите даже вы.')");
     for (const f of ['../src/web/i18n/en.ts', '../src/web/i18n/kk.ts']) {

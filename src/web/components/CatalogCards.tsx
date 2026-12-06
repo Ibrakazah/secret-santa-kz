@@ -50,7 +50,7 @@ function CardMenu({ title, onReport, busy }: { title: string; onReport: () => vo
  * вся карточка — ссылка в магазин (растянутая ссылка на названии), «⋯» с жалобой, слот action — «Хочу» в углу фото.
  * compact — горизонтальная строка для листов; selected/onToggle — карточка-чекбокс (опросник).
  */
-export function CatalogCard({ item, currency, action, onReport, reporting, compact, selected, onToggle, why }: {
+function CatalogCard({ item, currency, action, onReport, reporting, compact, selected, onToggle, why }: {
   item: CatalogItem;
   currency: string;
   action?: ReactNode;

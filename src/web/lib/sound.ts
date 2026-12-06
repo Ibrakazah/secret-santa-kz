@@ -6,7 +6,7 @@
 
 export const SOUND_KEY = 'santa:sound';
 export const SOUND_EVENT = 'santa:sound-changed';
-export const VOLUME = 0.15;
+const VOLUME = 0.15;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const store = (): Store | null => {
@@ -58,7 +58,7 @@ export const JINGLE: [number, number][] = [
   [76, 4], [76, 5], [76, 6],
   [76, 8], [79, 9], [72, 10], [74, 11.5], [76, 12],
 ];
-export const JINGLE_BEAT = 0.15;
+const JINGLE_BEAT = 0.15;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;

@@ -2,9 +2,9 @@ import { t } from '../i18n';
 // Фото подарка к благодарности (ADR-35): перекодируем на устройстве в JPEG ≤ 1024 px по длинной стороне.
 // Перерисовка через canvas выбрасывает EXIF целиком (геометку, модель телефона, время съёмки) — на сервер уходят только пиксели.
 
-export const PHOTO_MAX_SIDE = 1024;
+const PHOTO_MAX_SIDE = 1024;
 /** Цель для клиента; сервер принимает до 300 КБ. */
-export const PHOTO_TARGET_BYTES = 250 * 1024;
+const PHOTO_TARGET_BYTES = 250 * 1024;
 
 export type PreparedPhoto = { base64: string; bytes: number; previewUrl: string };
 

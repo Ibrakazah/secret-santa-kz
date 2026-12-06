@@ -41,7 +41,7 @@ function PickRow({ on, onToggle, label, photo, children }: {
 }
 
 /** Карточка реального товара из каталога с чекбоксом выбора. */
-export function QuizProduct({ item, interests, currency, on, onToggle }: {
+function QuizProduct({ item, interests, currency, on, onToggle }: {
   item: CatalogItem;
   interests: string[];
   currency: string;

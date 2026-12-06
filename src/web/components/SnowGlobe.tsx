@@ -88,7 +88,7 @@ function useGlobeSnow(canvas: React.RefObject<HTMLCanvasElement | null>, stage: 
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [canvas, poke, stage === 'done']); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canvas, poke, stage === 'done']); // eslint-disable-line react-hooks/exhaustive-deps -- нужен только переход в done, а не каждая смена стадии
 }
 
 /**
@@ -173,7 +173,7 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
     };
     window.addEventListener('devicemotion', onMotion);
     return () => window.removeEventListener('devicemotion', onMotion);
-  }, [stage === 'done']); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stage === 'done']); // eslint-disable-line react-hooks/exhaustive-deps -- shake берём через ref, слушатель не пересоздаём
 
   const revealed = stage === 'settling';
   return (

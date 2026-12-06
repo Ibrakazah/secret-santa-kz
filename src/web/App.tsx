@@ -80,7 +80,7 @@ function Shell() {
 function PartyShell() {
   const { pathname } = useLocation();
   const me = useMe().data;
-  // язык демо-героя общий для всех — не подхватываем его с сервера (раунд атак №46)
+  // язык демо-героя общий для всех — не подхватываем его с сервера
   useLangSync(!!me, me?.isDemo ? undefined : me?.lang);
   return (
     <>

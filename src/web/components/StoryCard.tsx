@@ -90,7 +90,7 @@ function garland(ctx: CanvasRenderingContext2D, y: number) {
   ctx.shadowBlur = 0;
 }
 
-export async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
+async function drawStory(canvas: HTMLCanvasElement, s: StoryInput) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;

@@ -46,7 +46,7 @@ const writeToday = (n: number) => {
 };
 
 /** Столбик ссылок → список: по строкам и пробелам, без пустых и повторов. */
-export function parseLinks(text: string): string[] {
+function parseLinks(text: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of text.split(/[\s,;]+/)) {
@@ -475,7 +475,7 @@ function CurateQueue() {
   // очередь подгружается заранее: осталось меньше 15 карточек — берём следующую страницу
   useEffect(() => {
     if (items.length < 15 && q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage();
-  }, [items.length, q.hasNextPage, q.isFetchingNextPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items.length, q.hasNextPage, q.isFetchingNextPage]); // eslint-disable-line react-hooks/exhaustive-deps -- q целиком нестабилен
 
   const adjust = useCallback(
     (d: Partial<Record<'pending' | 'approved' | 'rejected', number>>) =>
@@ -594,7 +594,7 @@ function CurateQueue() {
         }
       });
     },
-    [items, drafts], // eslint-disable-line react-hooks/exhaustive-deps
+    [items, drafts], // eslint-disable-line react-hooks/exhaustive-deps -- остальное (send и сеттеры) читается по месту
   );
 
   const undo = async () => {

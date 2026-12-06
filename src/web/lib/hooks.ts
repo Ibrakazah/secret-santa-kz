@@ -152,7 +152,7 @@ export const useNotifications = (enabled: boolean) =>
   });
 
 // ---------- чат ----------
-export type ChatState = { messages: Message[]; unread: number; unreadOther: number };
+type ChatState = { messages: Message[]; unread: number; unreadOther: number };
 
 /** Треды, открытые на экране прямо сейчас: только их опрос помечает сообщения прочитанными. */
 export const openThreads = new Set<string>();
@@ -164,7 +164,7 @@ function mergeMessages(a: Message[], b: Message[]) {
   return [...map.values()].sort((x, y) => x.seq - y.seq);
 }
 
-export const chatKey = (id: string, side: ChatSide) => ['chat', id, side] as const;
+const chatKey = (id: string, side: ChatSide) => ['chat', id, side] as const;
 
 /** Опрос раз в 3 с с курсором ?after=<последний seq>. Для неактивной вкладки — реже. */
 export function useChat(id: string, side: ChatSide, active: boolean, enabled = true) {

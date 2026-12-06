@@ -3,7 +3,7 @@ import type { CatalogItem } from '../../shared/api';
 import { money } from '../lib/format';
 import { GiftPlaceholder } from './GiftIcon';
 
-import { locale, t } from '../i18n';
+import { t } from '../i18n';
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
 
 /**
@@ -68,12 +68,6 @@ export function GiftRibbon({ label, kind = 'cat' }: { label: string; kind?: 'new
 export function GiftPrice({ price, currency }: { price: number | null; currency?: string | null }) {
   if (price == null || price <= 0) return <span className="gprice gprice-none">{t('цена не указана')}</span>;
   return <span className="gprice">{money(price, currency)}</span>;
-}
-
-/** Диапазон цены для идеи без конкретного товара: «5 000–12 000 ₸». */
-export function GiftPriceRange({ min, max }: { min: number; max: number }) {
-  const nf = new Intl.NumberFormat(locale());
-  return <span className="gprice">{min >= max ? `${nf.format(max)} ₸` : `${nf.format(min)}–${nf.format(max)} ₸`}</span>;
 }
 
 /** Декоративные искры на углу карточки. */

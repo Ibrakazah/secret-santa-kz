@@ -28,5 +28,5 @@ export function useMarkNotesRead(enabled: boolean, pick: (n: NotificationDTO) =>
     api('/notifications/read', { body: { ids } })
       .then(() => qc.invalidateQueries({ queryKey: ['notifications'] }))
       .catch(() => {});
-  }, [enabled, notes, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [enabled, notes, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps -- pick приходит новым замыканием, вместо него вызывающий передаёт deps
 }

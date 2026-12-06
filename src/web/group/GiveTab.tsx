@@ -119,7 +119,7 @@ function IdeasSheet({ groupId, currency, open, onClose }: { groupId: string; cur
   });
   useEffect(() => {
     if (open && !result && !ask.isPending) ask.mutate();
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- запрос идей один раз на открытие
   return (
     <Sheet
       open={open}

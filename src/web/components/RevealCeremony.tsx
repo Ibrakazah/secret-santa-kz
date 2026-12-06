@@ -65,25 +65,6 @@ function PairCard({ p, role, shown, instant }: { p: Pair; role: 'recv' | 'give' 
   );
 }
 
-/** Статичный список пар (повторный заход после церемонии): всё сразу, без анимации появления. */
-export function RevealChain({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
-  if (!pairs.length)
-    return (
-      <div className="card">
-        <Empty art={<IlluGiftBox />} title={t('Пар нет')}>
-          {t('В этой группе нет пар для показа.')}
-        </Empty>
-      </div>
-    );
-  return (
-    <div className="rv-list">
-      {pairs.map((p, i) => (
-        <PairCard key={i} p={p} role={pairRole(p, me)} shown instant />
-      ))}
-    </div>
-  );
-}
-
 type Stage = 'wrapped' | 'opening' | 'cascade' | 'done';
 
 /**
@@ -116,7 +97,7 @@ export function RevealCeremony({
 
   useEffect(() => {
     onStart?.();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- onStart зовём один раз при монтировании
 
   // вступление: wrapped (ждём касания) → opening → cascade
   useEffect(() => {

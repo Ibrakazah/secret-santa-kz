@@ -5,7 +5,6 @@ import type { Me } from '../../shared/api';
 import { api, errMsg } from '../lib/api';
 import { isMiniApp, startInvite, tgApp, tgTry } from '../lib/telegram';
 import { Snow } from './Snow';
-import { Spinner } from './Ui';
 
 import { t } from '../i18n';
 const TONE = '#10264d'; // --pine: тон шапки и фона приложения
@@ -65,7 +64,7 @@ export function TgAuthGate({ children }: { children: ReactNode }) {
         setAuth({ status: 'failed', error: errMsg(e, { unauthorized: t('Не удалось подтвердить вход через Telegram. Закройте приложение и откройте его из чата с ботом ещё раз.') }) });
       },
     );
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- вход через Telegram один раз (started)
 
   if (state.status === 'pending') {
     return (

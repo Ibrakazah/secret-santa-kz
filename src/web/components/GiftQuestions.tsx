@@ -21,7 +21,7 @@ const HEADINGS: Record<string, string> = {
   plants: t('Какие растения у вас живут?'),
   beauty: t('Как отдыхаете и заботитесь о себе?'),
 };
-export const headingOf = (interestId: string) => HEADINGS[interestId] ?? (CAT.get(interestId) ? t(CAT.get(interestId)!.title) : t('Расскажите подробнее'));
+const headingOf = (interestId: string) => HEADINGS[interestId] ?? (CAT.get(interestId) ? t(CAT.get(interestId)!.title) : t('Расскажите подробнее'));
 
 /** Интересы, по которым есть уточняющие вопросы. */
 export const interestsWithQuestions = (interests: string[]) => interests.filter((i) => interestQuestions(i).length > 0);
@@ -69,7 +69,7 @@ function Question({ q, value, onChange }: { q: InterestQuestion; value: AnswerVa
 }
 
 /** Вопросы одного интереса. Компонент объявлен на верхнем уровне, поэтому поля не пересоздаются при вводе и фокус не теряется. */
-export function InterestQuestions({ interestId, answers, onChange }: { interestId: string; answers: InterestAnswers | undefined; onChange: (next: InterestAnswers) => void }) {
+function InterestQuestions({ interestId, answers, onChange }: { interestId: string; answers: InterestAnswers | undefined; onChange: (next: InterestAnswers) => void }) {
   return (
     <div className="gq-list">
       {interestQuestions(interestId).map((q) => (

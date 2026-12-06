@@ -9,7 +9,7 @@ import { t } from '../../i18n';
 /** Минимум участников для жеребьёвки. */
 const MIN_MEMBERS = 3;
 
-export function nextStep(g: GroupSummary): string {
+function nextStep(g: GroupSummary): string {
   if (g.status === 'open') {
     if (g.memberCount < MIN_MEMBERS) {
       const n = MIN_MEMBERS - g.memberCount;

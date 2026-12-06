@@ -1,11 +1,6 @@
 import { convert } from '../../shared/stores';
 import { lang, locale, t } from '../i18n';
 
-/** Приложение работает только в тенге. */
-export function currencySymbol(_c?: string | null) {
-  return '₸';
-}
-
 const nf = new Intl.NumberFormat(locale());
 
 /** Сумма в тенге. Если сохранённая сумма в другой валюте (старые данные) — пересчёт с пометкой «≈». */
@@ -127,7 +122,7 @@ export function plural(n: number, one: string, few: string, many: string) {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Значение для <input type="datetime-local"> из ISO. */
-export function isoToLocalInput(iso: string) {
+function isoToLocalInput(iso: string) {
   const d = new Date(iso);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

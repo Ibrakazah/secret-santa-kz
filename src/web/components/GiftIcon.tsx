@@ -14,7 +14,7 @@ const END = '(?![\\p{L}])';
 const k = (src: string, emoji: string, label: string): [RegExp, string, string] => [new RegExp(`${W}(?:${src})`, 'iu'), emoji, label];
 
 // Порядок важен: конкретное выше общего («кофемолка» раньше «кофе», «настольная лампа» раньше «настольной игры»).
-export const GIFT_ICON_RULES: [RegExp, string, string][] = [
+const GIFT_ICON_RULES: [RegExp, string, string][] = [
   // кофе и чай
   k('гирлянд|фонарики|огни', '✨', 'гирлянда'),
   k('кофемолк', '⚙️', 'кофемолка'),
@@ -206,21 +206,18 @@ export const GIFT_ICON_RULES: [RegExp, string, string][] = [
 // Совсем общие слова: используем, только если нет ни ключевого слова, ни значка от самой идеи.
 const GENERIC = new RegExp(`${W}(?:набор|коробк|упаков|бант|сюрприз)`, 'iu');
 
-/** Сколько различных значков знает таблица (для проверки «не меньше 60»). */
-export const GIFT_ICON_COUNT = new Set(GIFT_ICON_RULES.map((r) => r[1])).size;
-
 const CAT_EMOJI = new Map(CATEGORIES.map((c) => [c.id, c.emoji] as const));
 const CAT_TINT = new Map(CATEGORIES.map((c) => [c.id, c.tint] as const));
 
 /** Подходящий значок: ключевые слова названия → подсказка, пришедшая с идеей → значок категории → подарок. */
-export function giftEmoji(title: string, opts: { hint?: string | null; category?: string | null } = {}): string {
+function giftEmoji(title: string, opts: { hint?: string | null; category?: string | null } = {}): string {
   for (const [re, emoji] of GIFT_ICON_RULES) if (re.test(title)) return emoji;
   if (opts.hint) return opts.hint;
   if (GENERIC.test(title)) return '🎁';
   return (opts.category && CAT_EMOJI.get(opts.category)) || '🎁';
 }
 
-export function hashOf(s: string): number {
+function hashOf(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -230,7 +227,7 @@ export function hashOf(s: string): number {
 const HUES = [348, 150, 40, 212, 285, 176, 22, 128];
 
 /** CSS-переменные плитки: два цвета градиента и угол, зависят от названия (и слегка от цвета категории). */
-export function giftTileStyle(title: string, category?: string | null): CSSProperties {
+function giftTileStyle(title: string, category?: string | null): CSSProperties {
   const h = hashOf(title);
   const base = HUES[h % HUES.length];
   const second = HUES[(h >>> 4) % HUES.length];

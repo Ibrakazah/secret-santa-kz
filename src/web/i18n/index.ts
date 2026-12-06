@@ -133,8 +133,3 @@ export function t(ru: string, vars?: Record<string, string | number>): string {
 
 /** Есть ли перевод строки на текущий язык (для текстов с сервера, которые могут быть без перевода). */
 export const hasT = (ru: string) => current === 'ru' || ru in DICTS[current] || viaTemplate(current, ru) !== undefined;
-
-/** Для тестов: перевод на заданный язык без смены текущего. */
-export function tIn(l: Lang, ru: string): string | undefined {
-  return l === 'ru' ? ru : DICTS[l][ru] ?? viaTemplate(l, ru);
-}

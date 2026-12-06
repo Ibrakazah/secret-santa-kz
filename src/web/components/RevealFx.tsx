@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
-export type FxKind = 'burst' | 'sparks' | 'snow';
+type FxKind = 'burst' | 'sparks' | 'snow';
 export type RevealFxHandle = { fire: (kind: FxKind, x?: number, y?: number) => void };
 
 type P = {

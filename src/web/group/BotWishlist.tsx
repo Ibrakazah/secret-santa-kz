@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Member, Wishlist, WishItem } from '../../shared/api';
 import { api } from '../lib/api';
@@ -14,8 +14,10 @@ const key = (groupId: string, botId: string) => ['botwish', groupId, botId] as c
 
 /** Редактор вишлиста бота: те же маршруты вишлиста, но с ?asBot. Видит только организатор. */
 export function BotWishlistSheet({ groupId, bot, budget, onClose }: { groupId: string; bot: Member | null; budget: number; onClose: () => void }) {
-  // Sheet перезапускает эффект и возвращает фокус на диалог при смене onClose — держим его стабильным, иначе ввод теряет фокус.
-  const close = useCallback(() => onClose(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sheet возвращает фокус на диалог при смене onClose — держим колбэк стабильным, иначе ввод теряет фокус.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const close = useCallback(() => onCloseRef.current(), []);
   return (
     <Sheet open={!!bot} onClose={close} title={bot ? t('Вишлист: {name}', { name: bot.name }) : t('Вишлист бота')}>
       {bot && <Body groupId={groupId} bot={bot} budget={budget} />}

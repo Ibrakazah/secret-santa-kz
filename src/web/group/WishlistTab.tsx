@@ -106,7 +106,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     setFound(null);
     reqSeq.current++; // ответ запроса из прошлого открытия окна больше не нужен
     setFetching(false);
-  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps -- заполняем форму один раз на открытие карточки
 
   const [found, setFound] = useState<UnfurlResult | null>(null);
   const fromShare = useRef(false);
@@ -156,7 +156,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     }
     const t = setTimeout(() => unfurl(u), 1500);
     return () => clearTimeout(t);
-  }, [url, item]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [url, item]); // eslint-disable-line react-hooks/exhaustive-deps -- unfurl замыкает свежие ref, дебаунс держим по url
 
   const hasPreview = !fetching && !!(found || imageUrl);
 
@@ -350,14 +350,14 @@ function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
       alive.current = false;
       void flush();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- cleanup должен сохранить последнее состояние при уходе
 
   useEffect(() => {
     if (!saver.current!.dirty()) return;
     setState('saving');
     const t = setTimeout(() => void flush(), 800);
     return () => clearTimeout(t);
-  }, [dontGift, sizes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dontGift, sizes]); // eslint-disable-line react-hooks/exhaustive-deps -- дебаунс только по правке полей
 
   return (
     <section className="card stack-sm">

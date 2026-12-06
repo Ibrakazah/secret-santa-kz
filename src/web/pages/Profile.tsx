@@ -36,7 +36,7 @@ export function ProfilePage() {
       setName(me.name);
       setAvatar(me.avatar);
     }
-  }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- форму заполняем один раз на пользователя, иначе затрём ввод
 
   const save = useAct(() => api<Me>('/me', { method: 'PATCH', body: { name: name.trim(), avatar } }), {
     onSuccess: (m) => {
@@ -71,7 +71,7 @@ export function ProfilePage() {
       clearInterval(poll);
       clearTimeout(stop);
     };
-  }, [link, wasLinked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [link, wasLinked]); // eslint-disable-line react-hooks/exhaustive-deps -- qc и toast стабильны
   const logout = useAct(() => api('/auth/logout', { method: 'POST' }), {
     onSuccess: () => resetSession('/'),
     onError: () => resetSession('/'),

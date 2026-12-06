@@ -4,7 +4,7 @@ import { GroupCard } from './GroupCard';
 const ORDER = { open: 0, drawn: 1, revealed: 2 } as const;
 
 /** open → drawn (ближайшее вручение первым) → revealed. */
-export function sortGroups(groups: GroupSummary[]): GroupSummary[] {
+function sortGroups(groups: GroupSummary[]): GroupSummary[] {
   return [...groups].sort(
     (a, b) => ORDER[a.status] - ORDER[b.status] || a.exchangeDate.localeCompare(b.exchangeDate),
   );

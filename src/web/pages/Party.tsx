@@ -62,7 +62,7 @@ export function PartyPage() {
   const isOrg = !!g.data?.me.isOrganizer;
   const progress = useProgress(id, isOrg && g.data?.group.status === 'drawn');
   useTitle(g.data ? t('Вечеринка · {name}', { name: g.data.group.name }) : t('Вечеринка'));
-  const at = useMemo(() => Date.now(), [status.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = useMemo(() => Date.now(), [status.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps -- отметка времени ответа, пересчёт только с новым ответом
   const left = useTicking(status.data?.secondsLeft, at);
 
   // пока открыт экран вечеринки, проектор не гаснет; браузер снимает блокировку при скрытии вкладки — берём заново
@@ -187,7 +187,7 @@ function CountUp({ value }: { value: string | number }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps -- анимация перезапускается только от новой цели
   if (!m) return <>{text}</>;
   return (
     <>
@@ -284,7 +284,7 @@ function Slides({ data }: { data: RevealResult }) {
     const p = pairs[i];
     const big = !p || p.guess?.right;
     fx.current?.fire(big ? 'burst' : 'sparks', r.left + r.width / 2, r.top + r.height * 0.35);
-  }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [i]); // eslint-disable-line react-hooks/exhaustive-deps -- эффекты только на смену слайда
 
   const p = pairs[i];
   const sleuths = pairs.filter((x) => x.guess?.right).map((x) => x.receiver);

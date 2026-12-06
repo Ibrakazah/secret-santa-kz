@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { noteTab, useMarkNotesRead } from '../lib/notes';
 
-import { locale, t } from '../i18n';
+import { t } from '../i18n';
 /** Текст сообщения: скрытые сервером фрагменты (▒▒▒) выделены и поясняют, почему скрыты. */
 function MessageText({ m }: { m: Message }) {
   if (!m.masked) return <p>{m.text}</p>;
@@ -107,7 +107,7 @@ function Conversation({
       openThreads.delete(key);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [active, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, key]); // eslint-disable-line react-hooks/exhaustive-deps -- q нестабилен, переподписываться на каждый его рендер не нужно
 
   // Чат встроен в вкладку под основной карточкой, поэтому страницу не дёргаем без причины:
   // при открытии — только если пришли по ссылке на чат; дальше — на своё сообщение
@@ -127,7 +127,7 @@ function Conversation({
     const mine = msgs[msgs.length - 1]?.mine;
     const nearEnd = end.getBoundingClientRect().top < window.innerHeight + 240;
     if (mine || nearEnd) end.scrollIntoView({ block: 'end' });
-  }, [lastSeq, q.isPending]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lastSeq, q.isPending]); // eslint-disable-line react-hooks/exhaustive-deps -- реагируем только на новое сообщение, msgs/jump читаем на месте
 
   const send = () => {
     const body = text.trim();

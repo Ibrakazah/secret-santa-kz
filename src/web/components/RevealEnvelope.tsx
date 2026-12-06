@@ -1,7 +1,7 @@
 import { plural } from '../lib/format';
 
 import { t } from '../i18n';
-export type EnvState = 'sealed' | 'shaking' | 'cracked' | 'open';
+type EnvState = 'sealed' | 'shaking' | 'cracked' | 'open';
 
 const STARS = [
   { l: '6%', t: '12%', s: 14, d: 0 },
@@ -53,7 +53,7 @@ export function RevealEnvelope({ state }: { state: EnvState }) {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function splitLeft(totalSec: number) {
+function splitLeft(totalSec: number) {
   const s = Math.max(0, totalSec);
   return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
 }

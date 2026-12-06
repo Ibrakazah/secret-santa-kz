@@ -8,7 +8,7 @@ import { convert } from '../../shared/stores';
 import { api } from '../lib/api';
 
 /** Бюджет группы → тенге (на сервер идёт только тенге). */
-export const budgetKzt = (budget: number, currency: string): number => {
+const budgetKzt = (budget: number, currency: string): number => {
   if (!budget) return 0;
   if (currency === 'KZT') return budget;
   return Math.round(convert(budget, currency, 'KZT') ?? 0);
@@ -33,7 +33,7 @@ export function useIdeaSuggestions(o: {
   const key = JSON.stringify([interests, details, budget, dontGift, kind, limit]);
   const local = useMemo(
     () => suggestIdeas({ interests, details, budget, currency: 'KZT', dontGift, kind, limit }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- зависимость по сериализованному key: объекты приходят новыми на каждый рендер
     [key],
   );
   const q = useQuery({

@@ -77,7 +77,7 @@ export function SandboxButton() {
     if (!auto || !me || me.isDemo) return;
     setSp({}, { replace: true });
     if (takeIntent(TRY_PATH)) void run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- автозапуск один раз на пользователя
   }, [auto, me?.id]);
 
   // демо-аккаунты общие: «личная» группа под ними была бы видна всем, кто вошёл тем же героем

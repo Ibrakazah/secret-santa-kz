@@ -33,7 +33,7 @@ const W = '(?<![\\p{L}\\d])';
 const r = (src: string, key: IdeaIconKey): [RegExp, IdeaIconKey] => [new RegExp(`${W}(?:${src})`, 'iu'), key];
 
 /** Корни → ключ. Порядок важен: конкретное выше общего («кофемолка» раньше «кофе»); первое совпадение побеждает. */
-export const ICON_RULES: [RegExp, IdeaIconKey][] = [
+const ICON_RULES: [RegExp, IdeaIconKey][] = [
   // сначала самые конкретные формулировки: они должны перебить общие корни («кофейные весы» — весы, не кофе)
   r('кофемолк', 'grinder'),
   r('гейзерн|мока', 'cezve'),

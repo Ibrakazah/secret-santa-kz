@@ -5,7 +5,7 @@ import { t } from '../i18n';
 /** custom=false — «как по умолчанию»: день вручения, 12:00 (следует за датой вручения). */
 export type RevealTimeState = { custom: boolean; date: string; time: string };
 
-export const DEFAULT_REVEAL_TIME = '12:00';
+const DEFAULT_REVEAL_TIME = '12:00';
 export const defaultRevealState = (): RevealTimeState => ({ custom: false, date: '', time: DEFAULT_REVEAL_TIME });
 
 /** Значение для API: ISO с поясом или null (сервер возьмёт 12:00 дня вручения). */

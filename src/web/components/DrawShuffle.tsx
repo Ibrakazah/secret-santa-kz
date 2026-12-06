@@ -12,7 +12,7 @@ import { t } from '../i18n';
 const T_SEAL = 1180;
 const T_DONE = 1800;
 const T_DONE_REDUCED = 600;
-export const MAX_ENVELOPES = 8;
+const MAX_ENVELOPES = 8;
 
 type Job = { id: number; avatars: AvatarId[]; onDone: () => void };
 let seq = 0;

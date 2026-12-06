@@ -10,7 +10,7 @@ import { locale } from '../i18n';
 const INTERESTS_FOR_MIX = CATEGORIES.map((c) => c.id);
 
 /** Корзины, которые покрывают бюджет группы: все, что целиком укладываются, плюс та, в которую бюджет попал. Точный отсев по цене — на клиенте (fitsBudget). */
-export function bandsFor(budget: number, currency: string): BudgetBandId[] {
+function bandsFor(budget: number, currency: string): BudgetBandId[] {
   if (!budget) return [];
   const kzt = currency === 'KZT' ? budget : convert(budget, currency, 'KZT');
   if (kzt == null) return [];
@@ -137,7 +137,7 @@ export const QUEUE_KEY = ['catalog', 'queue'] as const;
 export type QueueView = 'pending' | 'approved' | 'rejected';
 /** Ключ кеша очереди для одного статуса (префикс QUEUE_KEY инвалидирует все сразу). */
 export const queueKey = (view: QueueView) => [...QUEUE_KEY, view] as const;
-export const QUEUE_PAGE = 50;
+const QUEUE_PAGE = 50;
 
 export function useCuratorQueue(enabled: boolean, view: QueueView = 'pending') {
   return useInfiniteQuery({

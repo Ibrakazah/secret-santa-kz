@@ -9,7 +9,7 @@ type Btn = {
   hideProgress?: () => void;
 };
 
-export type TgWebApp = {
+type TgWebApp = {
   initData?: string;
   initDataUnsafe?: { start_param?: string };
   version?: string;

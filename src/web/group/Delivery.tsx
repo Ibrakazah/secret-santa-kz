@@ -6,7 +6,7 @@ import { useAct } from '../lib/hooks';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 
-import { locale, t } from '../i18n';
+import { t } from '../i18n';
 import { dfmt } from '../lib/format';
 // Анонимная доставка (ADR-38). Получатель указывает пункт выдачи или постамат — не домашний адрес.
 // Его видит только Санта получателя; Санта оставляет место и код получения, получатель видит посылку без имени отправителя.

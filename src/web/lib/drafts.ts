@@ -1,7 +1,7 @@
 import type { ChatSide } from '../../shared/api';
 
 /** Черновики чатов: у каждой стороны свой ключ — текст получателю не попадёт в чат «Моему Санте». */
-export const DRAFT_PREFIX = 'santa-draft:';
+const DRAFT_PREFIX = 'santa-draft:';
 export const draftKey = (groupId: string, side: ChatSide) => `${DRAFT_PREFIX}${groupId}:${side}`;
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { key?: Storage['key']; length?: number };
