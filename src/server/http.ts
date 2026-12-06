@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -206,3 +207,21 @@ export const requireCurator: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!isCurator(c.get('deps').env, c.get('user'))) throw forbidden('Только для кураторов каталога');
   await next();
 };
+
+/** IP текущего запроса для лимитов глубоко в коде (ИИ), без протаскивания через все вызовы. Ставит middleware в app.ts. */
+export const requestCtx = new AsyncLocalStorage<{ ip: string }>();
+
+/** Общий потолок вызовов ИИ на сайт в сутки — бережёт ключ. */
+export const AI_GLOBAL_DAY = 300;
+/** Потолок вызовов ИИ с одного IP в сутки: гостевые аккаунты бесплатны, и без него один IP выбирал общий потолок за всех. */
+export const AI_PER_IP_DAY = 40;
+
+/**
+ * Раунд атак №44: бюджет ИИ — сначала лимит IP (не тратит общий), потом общий потолок.
+ * Вне запроса (cron, тесты без контекста) — только общий потолок.
+ */
+export async function aiBudget(db: DB, now: Date) {
+  const ip = requestCtx.getStore()?.ip;
+  if (ip) await rateLimit(db, `ai-ip:${ip}`, AI_PER_IP_DAY, 86400, now);
+  await rateLimit(db, 'ai:global', AI_GLOBAL_DAY, 86400, now);
+}

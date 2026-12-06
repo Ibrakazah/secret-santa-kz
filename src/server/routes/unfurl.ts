@@ -288,10 +288,15 @@ export function toTenge(r: UnfurlResult): UnfurlResult {
   return { ...r, price: kzt, currency: 'KZT', priceNote: r.priceNote ? `${r.priceNote}; ${was}` : was };
 }
 
+/** Разборов ссылок в час с одного IP. */
+export const UNFURL_PER_IP_HOUR = 200;
+
 unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   const { url } = await body(c, UnfurlInput);
   const { db, now, fetchPage } = c.get('deps');
   await rateLimit(db, `unfurl:${c.get('user').id}`, 60, 3600, now());
+  // раунд атак №44: гостевые аккаунты бесплатны — без лимита на IP один адрес держал бы функцию часами (каждый разбор до 8,5 с)
+  await rateLimit(db, `unfurl-ip:${clientIp(c)}`, UNFURL_PER_IP_HOUR, 3600, now());
   // ссылка WB может стоить до 40 запросов к CDN — для неё отдельный, более строгий лимит
   if (storeOf(url)?.id === 'wildberries') await rateLimit(db, `unfurl-wb:${c.get('user').id}`, 15, 3600, now());
   const started = Date.now();

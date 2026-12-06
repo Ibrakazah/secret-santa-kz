@@ -62,6 +62,34 @@ describe('ИИ-идеи подарка', () => {
     expect(r3.json.source).toBe('fallback');
   });
 
+  it('раунд атак №44: IP выбрал свой суточный лимит ИИ — подборка без ИИ, а общий потолок сайта не тратится', async () => {
+    const { AI_PER_IP_DAY } = await import('../src/server/http');
+    const { rateLimits } = await import('../src/server/db/schema');
+    const { eq } = await import('drizzle-orm');
+    let calls = 0;
+    const env = await setup({ ai: { complete: async () => (calls++, answer) } });
+    const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    for (const c of clients) await c.post(`/groups/${group.id}/wishlist/items`, { title: 'Книга про горы' });
+    await clients[0].post(`/groups/${group.id}/draw`);
+    await env.db.insert(rateLimits).values({ key: 'ai-ip:local', windowStart: new Date(), count: AI_PER_IP_DAY });
+    const r = await clients[0].post(`/groups/${group.id}/recipient/ideas`);
+    expect(r.status).toBe(200);
+    expect(r.json.source).toBe('fallback');
+    expect(calls).toBe(0);
+    const [g] = await env.db.select().from(rateLimits).where(eq(rateLimits.key, 'ai:global'));
+    expect(g?.count ?? 0).toBe(0);
+  });
+
+  it('раунд атак №44: разбор ссылок ограничен и по IP — новый гостевой аккаунт лимит не обходит', async () => {
+    const { UNFURL_PER_IP_HOUR } = await import('../src/server/routes/unfurl');
+    const { rateLimits } = await import('../src/server/db/schema');
+    const env = await setup({ fetchPage: async () => { throw new Error('blocked'); } });
+    const fresh = new Client(env.app);
+    await fresh.register('Гость');
+    await env.db.insert(rateLimits).values({ key: 'unfurl-ip:local', windowStart: new Date(), count: UNFURL_PER_IP_HOUR });
+    expect((await fresh.post('/unfurl', { url: 'https://kaspi.kz/shop/p/apple-iphone-15-128gb-chernyi-113137790/' })).status).toBe(429);
+  });
+
   it('без ключа — сразу фолбэк', async () => {
     const env = await setup();
     const { clients, group } = await makeGroup(env.app, ['А', 'Б', 'В']);

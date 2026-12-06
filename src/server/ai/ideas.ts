@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { convert } from '../../shared/stores.js';
 import { GiftIdea, type IdeasResult, type Lang, type Wishlist } from '../../shared/api.js';
 import { aiCache } from '../db/schema.js';
-import { rateLimit, HttpError, type Deps } from '../http.js';
+import { rateLimit, aiBudget, HttpError, type Deps } from '../http.js';
 import { fallbackIdeas } from './fallback.js';
 import { sx } from '../i18n.js';
 
@@ -123,7 +123,7 @@ export async function translateIdeas(deps: Deps, userId: string, input: IdeasInp
   if (!ru || !ai || !env.AI_MODELS.length) return null;
   try {
     await rateLimit(db, `ai-tr:${userId}`, 20, 86400, now());
-    await rateLimit(db, 'ai:global', 300, 86400, now());
+    await aiBudget(db, now());
   } catch (e) {
     if (e instanceof HttpError) return null;
     throw e;
@@ -173,7 +173,7 @@ async function generateRu(deps: Deps, userId: string, input: IdeasInput, timeout
   try {
     await rateLimit(db, `ai:${userId}`, 5, 86400, now());
     // общий потолок на весь сайт: ключ ограниченный, а новые аккаунты обходят лимит на пользователя
-    await rateLimit(db, 'ai:global', 300, 86400, now());
+    await aiBudget(db, now());
   } catch (e) {
     if (e instanceof HttpError) return fallback();
     throw e;

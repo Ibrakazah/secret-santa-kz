@@ -10,7 +10,7 @@ import { ElfAnswerInput, ElfAskInput, type ElfInbox, type ElfMission, type ElfPa
 import { ELF_MAX } from '../../shared/limits.js';
 import type { DBorTx } from '../db/index.js';
 import { elfMissions, users } from '../db/schema.js';
-import { body, conflict, HttpError, isUuid, loadMember, notFound, rateLimit, requireAuth, type AppEnv, type Deps } from '../http.js';
+import { aiBudget, body, conflict, HttpError, isUuid, loadMember, notFound, rateLimit, requireAuth, type AppEnv, type Deps } from '../http.js';
 import { asLang, sx } from '../i18n.js';
 import { onElfAsked, onElfReport } from '../notify/events.js';
 import { redactForGroup } from './redact.js';
@@ -101,7 +101,7 @@ async function aiAllowed(deps: Deps, userId: string) {
   if (!deps.ai || !deps.env.AI_MODELS.length) return false;
   try {
     await rateLimit(deps.db, `elf-ai:${userId}`, 12, 86400, deps.now());
-    await rateLimit(deps.db, 'ai:global', 300, 86400, deps.now());
+    await aiBudget(deps.db, deps.now());
     return true;
   } catch (e) {
     if (e instanceof HttpError) return false;

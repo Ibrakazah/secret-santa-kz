@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
-import { HttpError, isUuid, safeEqual, type AppEnv, type Deps, type Env } from './http.js';
+import { HttpError, isUuid, safeEqual, clientIp, requestCtx, type AppEnv, type Deps, type Env } from './http.js';
 import { auth } from './routes/auth.js';
 import { tgapp } from './routes/tgapp.js';
 import { groupsRoutes } from './routes/groups.js';
@@ -33,6 +33,8 @@ export function isConnectError(err: unknown): boolean {
 export function createApp(deps: Deps) {
   const app = new Hono<AppEnv>().basePath('/api');
 
+  // IP запроса — в контекст для лимитов ИИ (http.ts, aiBudget)
+  app.use('*', (c, next) => requestCtx.run({ ip: clientIp(c) }, next));
   app.use('*', async (c, next) => {
     c.set('deps', deps);
     await next();
