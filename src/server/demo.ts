@@ -5,7 +5,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DB } from './db/index.js';
 import { groups, messages, notifications, rateLimits, users } from './db/schema.js';
 import { purgeBots } from './bots/store.js';
-import { DEMO_GROUP_PREFIX } from './bots/demoGuard.js';
+import { DEMO_FINALE_NAME, DEMO_GROUP_PREFIX } from './bots/demoGuard.js';
 import { DEMO_USERS } from './routes/auth.js';
 
 /** Как отправить запрос к API: снаружи — обычный fetch по адресу, изнутри cron — app.fetch без сети. */
@@ -230,7 +230,7 @@ export async function seedDemo(f: Fetcher, db?: DB): Promise<{ before: string; a
   await alia.req('POST', `/groups/${after.id}/remind`);
 
   // Группа, где всё уже случилось: все согласны на раскрытие, раскрытие открыто, есть благодарности.
-  const finale = await group('Демо: раскрытие');
+  const finale = await group(DEMO_FINALE_NAME);
   await alia.req('POST', `/groups/${finale.id}/draw`);
   const finalePairs = await recipients(finale.id);
   await chat(finale.id, finalePairs, 5);

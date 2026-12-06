@@ -154,4 +154,35 @@ describe('демо-данные', () => {
     expect((await real.del(`/groups/${g.json.group.id}`)).status).toBe(204);
     expect((await real.del('/me')).status).toBe(204);
   }, 180_000);
+
+  it('раунд атак №45: общую демо-группу нельзя переименовать (и потом удалить), отменить в ней жеребьёвку или раскрыть раньше срока', async () => {
+    const { app, db } = await setup();
+    await seedDemo(fetcher(app), db);
+    const alia = await login(app, 'Алия');
+    const list = (await alia.get('/groups')).json as { id: string; name: string; status: string }[];
+    const before = list.find((g) => g.name === 'Демо: до жеребьёвки')!;
+    const after = list.find((g) => g.name === 'Демо: после жеребьёвки')!;
+    const finale = list.find((g) => g.name === 'Демо: раскрытие')!;
+    expect(finale.status).toBe('revealed'); // сид раскрыл финал сам — исключение для него работает
+
+    // обход защиты от удаления через переименование
+    const rename = await alia.patch(`/groups/${before.id}`, { name: 'Уже не демо' });
+    expect(rename.status).toBe(403);
+    expect(rename.json.error.message).toMatch(/Попробовать за минуту/);
+    expect((await alia.del(`/groups/${before.id}`)).status).toBe(403);
+
+    expect((await alia.post(`/groups/${after.id}/draw/cancel`)).status).toBe(403);
+    expect((await alia.post(`/groups/${after.id}/reveal/open`, { confirmEarly: true })).status).toBe(403);
+    const still = (await alia.get(`/groups/${after.id}`)).json;
+    expect(still.group.status).toBe('drawn');
+
+    // жеребьёвка в демо-группе по-прежнему доступна: это часть демо
+    expect((await alia.post(`/groups/${before.id}/draw`)).status).toBe(200);
+
+    // своя группа демо-героя (не из набора) и группы живых людей — как раньше
+    const real = new Client(app);
+    await real.register('Свой человек');
+    const g = await real.post('/groups', { name: 'Демо: моя', budget: 1000, currency: 'KZT', drawAt: new Date(Date.now() + 86400_000).toISOString(), exchangeDate: new Date(Date.now() + 5 * 86400_000).toISOString().slice(0, 10), tz: 'Asia/Almaty' });
+    expect((await real.patch(`/groups/${g.json.group.id}`, { name: 'Переименовал' })).status).toBe(200);
+  }, 180_000);
 });

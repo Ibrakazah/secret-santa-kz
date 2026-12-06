@@ -19,6 +19,7 @@ import { onMessage, onReminder } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
 import { translateIdeas, giftIdeas } from '../ai/ideas.js';
 import { botReceives, botReply, botSantaBuys } from './bots.js';
+import { DEMO_FINALE_NAME, forbidDemoGroupChange } from '../bots/demoGuard.js';
 import { groupNames } from './redact.js';
 import { revealIfDue, revealNow, revealStatus } from './reveal.js';
 import { guessBoard } from './guess.js';
@@ -248,8 +249,9 @@ pairsRoutes.post('/groups/:id/reveal/open', requireAuth, async (c) => {
   const group = await revealIfDue(db, loaded, now());
   if (group.status === 'open') throw conflict('Сначала проведите жеребьёвку');
   if (group.status === 'revealed') return c.body(null, 204);
-  if (now().getTime() < effectiveRevealAt(group).getTime() && !confirmEarly) {
-    throw conflict('Время раскрытия ещё не наступило. Раскрыть всем раньше?', 'conflict');
+  if (now().getTime() < effectiveRevealAt(group).getTime()) {
+    if (group.name !== DEMO_FINALE_NAME) await forbidDemoGroupChange(db, group.id); // общая демо-группа раскрывается только по расписанию
+    if (!confirmEarly) throw conflict('Время раскрытия ещё не наступило. Раскрыть всем раньше?', 'conflict');
   }
   await revealNow(db, group.id, now());
   return c.body(null, 204);

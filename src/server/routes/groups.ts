@@ -12,7 +12,7 @@ import {
   isUuid, rateLimit, clientIp, todayIn, type AppEnv, type GroupRow,
 } from '../http.js';
 import { purgeBots } from '../bots/store.js';
-import { forbidDemoGroupDeletion, forbidDemoMemberRemoval } from '../bots/demoGuard.js';
+import { forbidDemoGroupChange, forbidDemoGroupDeletion, forbidDemoMemberRemoval } from '../bots/demoGuard.js';
 import { cancelDraw, checkDraw, runDraw, runDueAutoDraws } from '../draw/service.js';
 import { revealDue, revealIfDue } from '../pairs/reveal.js';
 import { effectiveRevealAt } from '../../shared/time.js';
@@ -172,6 +172,7 @@ groupsRoutes.patch('/groups/:id', requireAuth, async (c) => {
   const { db, now } = c.get('deps');
   if (!Object.values(input).some((v) => v !== undefined)) throw new HttpError(400, 'validation', 'Нечего менять');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  await forbidDemoGroupChange(db, group.id);
   const openOnly = ['name', 'budget', 'drawAt', 'autoDraw'] as const;
   if (group.status !== 'open' && openOnly.some((k) => input[k] !== undefined)) {
     throw conflict('После жеребьёвки можно менять только дату вручения', 'already_drawn');
@@ -510,6 +511,7 @@ groupsRoutes.post('/groups/:id/draw/cancel', requireAuth, async (c) => {
   const { db, now } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
   // раунд атак №41: каждый цикл «провести → отменить» шлёт всем участникам два уведомления в Telegram — без лимита это рассылка спама руками организатора
+  await forbidDemoGroupChange(db, group.id);
   await rateLimit(db, `draw-cancel:${group.id}`, DRAW_CANCEL_PER_HOUR, 3600, now());
   await cancelDraw(db, group.id);
   return c.json(await groupDetail(db, group.id, c.get('user').id));
