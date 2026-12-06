@@ -143,3 +143,25 @@ describe('складчина: раунд атак №27', () => {
     expect((await c[S].post(`/groups/${gid}/pools/${pid}/paid`, { userId: users[R].id, paid: true })).status).toBe(404);
   });
 });
+
+describe('раунд атак №42: «удалить и открыть заново» как рассылка', () => {
+  it('Санта открывает сбор в группе не больше 3 раз в сутки: каждое открытие уведомляет всех, кроме получателя', async () => {
+    const { POOL_OPENS_PER_DAY } = await import('../src/server/pairs/pools');
+    const t = await drawn();
+    const { clients: c, S, X, gid } = t;
+    const poolNotes = async () => ((await c[X].get('/notifications')).json.items as any[]).filter((n) => n.kind === 'pool').length;
+    for (let i = 0; i < POOL_OPENS_PER_DAY; i++) {
+      const made = await c[S].post(`/groups/${gid}/pools`, { title: `Сбор ${i}`, target: 10000 });
+      expect(made.status).toBe(201);
+      expect((await c[S].del(`/groups/${gid}/pools/${made.json.pools[0].id}`)).status).toBe(200);
+    }
+    expect(await poolNotes()).toBe(POOL_OPENS_PER_DAY);
+    const over = await c[S].post(`/groups/${gid}/pools`, { title: 'Ещё раз', target: 10000 });
+    expect(over.status).toBe(429);
+    expect(await poolNotes()).toBe(POOL_OPENS_PER_DAY);
+    // через сутки — снова можно
+    const later = Date.now() + 86401_000;
+    t.setNow(() => new Date(later));
+    expect((await c[S].post(`/groups/${gid}/pools`, { title: 'Наутро', target: 10000 })).status).toBe(201);
+  });
+});

@@ -80,6 +80,9 @@ async function loadPool(db: DBorTx, group: GroupRow, poolId: string, me: string)
   return r;
 }
 
+/** Сколько раз в сутки Санта может открыть сбор в одной группе (каждое открытие — уведомление всем, кроме получателя). */
+export const POOL_OPENS_PER_DAY = 3;
+
 const drawnOnly = (g: GroupRow) => {
   if (g.status !== 'drawn') throw conflict(g.status === 'open' ? 'Складчина открывается после жеребьёвки' : 'Пары уже раскрыты — сбор закрыт', 'conflict');
 };
@@ -99,6 +102,8 @@ poolsRoutes.post('/groups/:id/pools', requireAuth, async (c) => {
   const { group } = await loadMember(db, c.req.param('id'), me);
   drawnOnly(group);
   await rateLimit(db, `pool:${me}`, 20, 3600, now());
+  // раунд атак №42: «удалить и открыть заново» каждый раз уведомляет всю группу — не больше 3 открытий в сутки на Санту в группе
+  await rateLimit(db, `pool-open:${group.id}:${me}`, POOL_OPENS_PER_DAY, 86400, now());
   const a = await asGiver(db, group.id, me);
   if (!a) throw notFound('Сначала нужна жеребьёвка');
   const [rm] = await db.select({ ghost: memberships.ghost }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.userId, a.receiverId)));
