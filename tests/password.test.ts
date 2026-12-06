@@ -64,4 +64,42 @@ describe('пароль', () => {
     t += 16 * 60_000;
     expect((await anon.post('/auth/reset/confirm', { email: 'tg@example.com', code: code2, password: 'новый-пароль-3' })).status).toBe(400);
   });
+
+  it('сброс: 12 параллельных неверных кодов исчерпывают лимит, верный код после них отклонён', async () => {
+    const env = await setup();
+    await account(env, 'tg@example.com', 1);
+    const anon = new Client(env.app, 'anon');
+    await anon.post('/auth/reset/request', { email: 'tg@example.com' });
+    const code = codeFrom(env.sent.at(-1)!.text);
+    const wrong = code === '000000' ? '111111' : '000000';
+    const rs = await Promise.all(Array.from({ length: 12 }, () => anon.post('/auth/reset/confirm', { email: 'tg@example.com', code: wrong, password: 'новый-пароль-3' })));
+    expect(rs.every((r) => r.status === 400)).toBe(true);
+    expect((await anon.post('/auth/reset/confirm', { email: 'tg@example.com', code, password: 'новый-пароль-3' })).status).toBe(400);
+  });
+
+  it('сброс: верный код работает после 4 неверных подряд', async () => {
+    const env = await setup();
+    await account(env, 'tg@example.com', 1);
+    const anon = new Client(env.app, 'anon');
+    await anon.post('/auth/reset/request', { email: 'tg@example.com' });
+    const code = codeFrom(env.sent.at(-1)!.text);
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 4; i++) expect((await anon.post('/auth/reset/confirm', { email: 'tg@example.com', code: wrong, password: 'новый-пароль-3' })).status).toBe(400);
+    expect((await anon.post('/auth/reset/confirm', { email: 'tg@example.com', code, password: 'новый-пароль-3' })).status).toBe(200);
+  });
+
+  it('сброс: новый запрос кода возвращает 5 попыток; верный код срабатывает ровно один раз даже параллельно', async () => {
+    const env = await setup();
+    await account(env, 'tg@example.com', 1);
+    const anon = new Client(env.app, 'anon');
+    await anon.post('/auth/reset/request', { email: 'tg@example.com' });
+    const old = codeFrom(env.sent.at(-1)!.text);
+    const wrong = (c: string) => (c === '000000' ? '111111' : '000000');
+    for (let i = 0; i < 5; i++) await anon.post('/auth/reset/confirm', { email: 'tg@example.com', code: wrong(old), password: 'новый-пароль-3' });
+    expect((await anon.post('/auth/reset/confirm', { email: 'tg@example.com', code: old, password: 'новый-пароль-3' })).status).toBe(400);
+    await anon.post('/auth/reset/request', { email: 'tg@example.com' });
+    const code = codeFrom(env.sent.at(-1)!.text);
+    const both = await Promise.all([1, 2].map(() => anon.post('/auth/reset/confirm', { email: 'tg@example.com', code, password: 'новый-пароль-4' })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 400]);
+  });
 });

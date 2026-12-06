@@ -246,16 +246,17 @@ auth.post('/auth/reset/confirm', async (c) => {
   const bad = () => new HttpError(400, 'validation', 'Код неверный или устарел — запросите новый');
   const [u] = await db.select().from(users).where(and(sql`lower(${users.email}) = ${input.email}`, isNull(users.deletedAt)));
   if (!u) throw bad();
-  const [r] = await db.select().from(passwordResets).where(eq(passwordResets.userId, u.id));
-  if (!r || r.expiresAt.getTime() < now().getTime() || r.attempts >= RESET_ATTEMPTS) throw bad();
+  // Попытка списывается атомарным UPDATE ДО сравнения кода: параллельные запросы не могут обойти лимит.
+  const [r] = await db.update(passwordResets).set({ attempts: sql`${passwordResets.attempts} + 1` })
+    .where(and(eq(passwordResets.userId, u.id), sql`${passwordResets.attempts} < ${RESET_ATTEMPTS}`, sql`${passwordResets.expiresAt} > ${now()}`)).returning();
+  if (!r) throw bad();
   const want = Buffer.from(r.codeHash, 'hex');
   const got = Buffer.from(codeHash(u.id, input.code), 'hex');
-  if (!timingSafeEqual(want, got)) {
-    await db.update(passwordResets).set({ attempts: r.attempts + 1 }).where(eq(passwordResets.userId, u.id));
-    throw bad();
-  }
+  if (!timingSafeEqual(want, got)) throw bad();
+  // Код одноразовый и под гонкой: строку сброса «забирает» ровно один запрос (DELETE … RETURNING), второй параллельный — 400.
+  const claimed = await db.delete(passwordResets).where(and(eq(passwordResets.userId, u.id), eq(passwordResets.codeHash, r.codeHash))).returning();
+  if (!claimed.length) throw bad();
   const [fresh] = await db.update(users).set({ passwordHash: await hashPassword(input.password) }).where(eq(users.id, u.id)).returning();
-  await db.delete(passwordResets).where(eq(passwordResets.userId, u.id));
   await relogin(c, u.id);
   return c.json(toMe(fresh, c.get('deps').env));
 });
