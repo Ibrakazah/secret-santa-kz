@@ -43,8 +43,9 @@ describe('пути добавления участника', () => {
       .map((p) => p.replace(/\\/g, '/'))
       .sort();
     // Новый путь (демо-сид, sandbox, Telegram-вход, восстановление) обязан добавить проверку countMembers и попасть сюда осознанно.
-    expect(hits).toEqual(['src/server/routes/bots.ts', 'src/server/routes/groups.ts', 'src/server/routes/invites.ts']);
-    for (const p of ['src/server/routes/bots.ts', 'src/server/routes/invites.ts']) expect(readFileSync(p, 'utf8')).toContain('MEMBERS_MAX');
+    // sandbox.ts — новая пробная группа (организатор + 5 ботов), заведомо под потолком: проверка константой при загрузке модуля
+    expect(hits).toEqual(['src/server/routes/bots.ts', 'src/server/routes/groups.ts', 'src/server/routes/invites.ts', 'src/server/routes/sandbox.ts']);
+    for (const p of ['src/server/routes/bots.ts', 'src/server/routes/invites.ts', 'src/server/routes/sandbox.ts']) expect(readFileSync(p, 'utf8')).toContain('MEMBERS_MAX');
   });
 
   it('никто не превращает ghost обратно в живого участника', () => {

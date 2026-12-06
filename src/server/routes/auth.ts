@@ -66,7 +66,7 @@ auth.post('/auth/mock-register', async (c) => {
   const input = await body(c, MockRegisterInput);
   const { db, now } = c.get('deps');
   await rateLimit(db, `register:${clientIp(c)}`, REGISTER_PER_IP_HOUR, 3600, now());
-  const [u] = await db.insert(users).values({ name: input.name, avatar: input.avatar }).returning();
+  const [u] = await db.insert(users).values({ name: input.name, avatar: input.avatar, ...(input.lang ? { lang: input.lang } : {}) }).returning();
   await createSession(c, u.id);
   return c.json(toMe(u, c.get('deps').env));
 });

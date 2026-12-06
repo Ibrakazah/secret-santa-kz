@@ -92,7 +92,7 @@ export async function botReply(tx: DBorTx, g: { id: string; name: string }, a: {
   const clean = await redactForGroup(tx, g.id, answer);
   await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: false, body: clean.text, masked: clean.count });
   await tx.update(assignments).set({ receiverLastReadSeq: seq }).where(eq(assignments.id, a.id));
-  await onMessage(tx, g, a, false, bot.name, now);
+  await onMessage(tx, g, a, false, now);
 }
 
 /** Организатор отметил «подарок куплен», а получатель — бот: бот «получает» подарок. */

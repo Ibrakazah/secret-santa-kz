@@ -91,7 +91,6 @@ export async function onMessage(
   g: { id: string; name: string },
   a: { id: string; giverId: string; receiverId: string },
   fromGiver: boolean,
-  receiverName: string,
   now: Date,
 ) {
   const to = fromGiver ? a.receiverId : a.giverId;
@@ -127,9 +126,10 @@ export async function onMessage(
       userId: a.giverId,
       groupId: g.id,
       kind: 'message',
-      title: '{name} ответил(а)',
+      // ADR-44: имя получателя Санте до раскрытия не называем
+      title: 'Ваш получатель ответил(а)',
       body: 'Ваш получатель в группе «{group}» прислал сообщение.',
-      vars: { name: receiverName, group: g.name },
+      vars: { group: g.name },
       link: `/g/${g.id}/chat?side=recipient`,
       dedupeKey: key,
       createdAt: now,
@@ -219,9 +219,9 @@ export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, 
       groupId: g.id,
       kind: 'pool',
       title: 'Складчина на подарок 🎁',
-      // ведущему — своя формулировка: «можно скинуться» про его же сбор нелепо, а отсутствие уведомления выдало бы Санту
+      // ведущему — своя формулировка и без имени (ADR-44: Санта не знает, кому дарит, до раскрытия): «можно скинуться» про его же сбор нелепо, а отсутствие уведомления выдало бы Санту
       body: userId === leaderId
-        ? 'Вы открыли сбор на подарок для {name} в группе «{group}». Остальные участники смогут скинуться.'
+        ? 'Вы открыли сбор на подарок для вашего получателя в группе «{group}». Остальные участники смогут скинуться.'
         : 'В группе «{group}» собирают на подарок для {name}. Можно скинуться — получатель не узнает до раскрытия.',
       vars: { group: g.name, name: receiverName },
       link: `/g/${g.id}/give`,

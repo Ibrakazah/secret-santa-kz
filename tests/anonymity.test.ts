@@ -54,8 +54,8 @@ async function scenario(seed: number) {
   // кто кому дарит в этом прогоне
   const pairs = new Map<string, string>();
   for (let i = 0; i < clients.length; i++) {
-    const r = clients[i].log.find((l) => l.path === `/groups/${group.id}/recipient`)!;
-    pairs.set(NAMES[i], JSON.parse(r.text).name);
+    // ADR-44: /recipient до раскрытия имени не отдаёт — пары знает только тест (из базы)
+    pairs.set(NAMES[i], (await clients[i].recipientName(group.id))!);
   }
 
   const idToName = new Map(users.map((u) => [u.id, u.name]));
@@ -161,7 +161,9 @@ describe('анонимность пар', () => {
     const p = await clients[0].get(`/groups/${group.id}/progress`);
     expect(Object.keys(p.json).sort()).toEqual(['bought', 'received', 'total']);
     const r = await clients[0].get(`/groups/${group.id}/recipient`);
-    expect(Object.keys(r.json).sort()).toEqual(['avatar', 'gone', 'name', 'wishlist']);
+    expect(Object.keys(r.json).sort()).toEqual(['avatar', 'gone', 'hidden', 'name', 'wishlist']);
+    // ADR-44: до раскрытия даритель не знает получателя — ни имени, ни аватара, ни id
+    expect(r.json).toMatchObject({ name: '', avatar: 'gift', hidden: true });
   });
 
   it('уведомления наружу — белый список полей, без dedupe_key', async () => {

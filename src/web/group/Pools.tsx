@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { giftBought } from '../lib/sfx';
 import { amountInput, money } from '../lib/format';
-import { Avatar } from '../components/Avatar';
+import { Avatar, MysteryAvatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { ConfirmSheet } from '../components/Sheet';
@@ -139,8 +139,8 @@ function OtherPool({ groupId, pool, open, forMe }: { groupId: string; pool: Pool
   return (
     <article className="pool stack-sm">
       <div className="pool-head">
-        <Avatar id={pool.receiver.avatar} size={32} />
-        <span>{forMe ? t('Для вас скинулись') : tr('Для {name}', { name: <strong>{pool.receiver.name}</strong> })}</span>
+        {pool.receiver.hidden ? <MysteryAvatar size={32} /> : <Avatar id={pool.receiver.avatar} size={32} />}
+        <span>{forMe ? t('Для вас скинулись') : pool.receiver.hidden ? <strong>{t('Для вашего получателя')}</strong> : tr('Для {name}', { name: <strong>{pool.receiver.name}</strong> })}</span>
         {pool.status === 'bought' && <span className="chip chip-ok">{t('куплено')}</span>}
       </div>
       <PoolTitle pool={pool} />
@@ -160,7 +160,7 @@ function OtherPool({ groupId, pool, open, forMe }: { groupId: string; pool: Pool
             if (n > 0) pledge.mutate(n);
           }}
         >
-          <input className="input pool-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(amountInput(e.target.value, amount))} placeholder={t('Сумма, ₸')} aria-label={t('Сколько скинуться на подарок для {name}', { name: pool.receiver.name })} />
+          <input className="input pool-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(amountInput(e.target.value, amount))} placeholder={t('Сумма, ₸')} aria-label={pool.receiver.hidden ? t('Сколько скинуться на подарок вашему получателю') : t('Сколько скинуться на подарок для {name}', { name: pool.receiver.name })} />
           <button className="btn btn-gold btn-sm" disabled={!(n > 0) || n === pool.myAmount || pledge.isPending}>
             {pool.myAmount ? t('Изменить') : t('Скинусь')}
           </button>

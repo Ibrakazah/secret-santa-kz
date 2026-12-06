@@ -100,7 +100,7 @@ async function drawnGroup(): Promise<Fx> {
   for (let i = 0; i < NAMES.length; i++) {
     const r = await g.clients[i].get(`/groups/${g.group.id}/recipient`);
     expect(r.status).toBe(200);
-    recv.push(NAMES.indexOf(r.json.name));
+    recv.push(NAMES.indexOf((await g.clients[i].recipientName(g.group.id))!)); // ADR-44: имя — из базы
   }
   const giver: number[] = [];
   recv.forEach((r, i) => (giver[r] = i));
@@ -178,7 +178,7 @@ describe('чужой и аноним: ни одна перенесённая р�
     expect((await drawn.clients[0].get(`/groups/${drawn.group.id}/invites`)).json.items).toHaveLength(0);
     // пары не изменились
     for (let i = 0; i < 5; i++) {
-      expect((await drawn.clients[i].get(`/groups/${drawn.group.id}/recipient`)).json.name).toBe(NAMES[drawn.recv[i]]);
+      expect((await drawn.clients[i].recipientName(drawn.group.id))).toBe(NAMES[drawn.recv[i]]);
     }
   });
 });
@@ -265,9 +265,10 @@ describe('участник не видит чужую пару', () => {
       const r = await drawn.clients[i].get(`/groups/${drawn.group.id}/recipient`);
       expect(drawn.recv[i]).not.toBe(i);
       seen.add(drawn.recv[i]);
-      expect(Object.keys(r.json).sort()).toEqual(['avatar', 'gone', 'name', 'wishlist']);
-      // в ответе нет имён других участников, кроме получателя
-      for (let k = 0; k < 5; k++) if (k !== drawn.recv[i]) expect(r.text).not.toContain(`"name":"${NAMES[k]}"`);
+      expect(Object.keys(r.json).sort()).toEqual(['avatar', 'gone', 'hidden', 'name', 'wishlist']);
+      // ADR-44: до раскрытия в ответе нет ничьих имён — даже получателя
+      expect(r.json).toMatchObject({ name: '', avatar: 'gift', hidden: true });
+      for (let k = 0; k < 5; k++) expect(r.text).not.toContain(`"name":"${NAMES[k]}"`);
     }
     expect(seen.size).toBe(5);
   });
@@ -692,8 +693,8 @@ describe('приглашения, список, состав (invites.ts, invite
     expect((await org.post(`/groups/${g}/draw`)).status).toBe(200);
     expect((await org.put(`/groups/${g}/exclusions`, { pairs: [] })).status).toBe(409);
     // исключение соблюдено: 1 не дарит 2 и наоборот
-    const r1 = (await f.clients[1].get(`/groups/${g}/recipient`)).json.name;
-    const r2 = (await f.clients[2].get(`/groups/${g}/recipient`)).json.name;
+    const r1 = (await f.clients[1].recipientName(g));
+    const r2 = (await f.clients[2].recipientName(g));
     expect(r1).not.toBe(NAMES[2]);
     expect(r2).not.toBe(NAMES[1]);
   });

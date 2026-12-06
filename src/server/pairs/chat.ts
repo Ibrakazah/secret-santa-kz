@@ -10,7 +10,7 @@ import { onMessage } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
 import { botReply, botSantaBuys } from './bots.js';
 import { groupNames } from './redact.js';
-import { giverPair, receiverPair, userCard } from './context.js';
+import { giverPair, receiverPair } from './context.js';
 
 export const chatRoutes = new Hono<AppEnv>();
 
@@ -101,7 +101,6 @@ chatRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
   const { group, pair, iAmGiver, db, me } = await thread(c);
   const { now } = c.get('deps');
   await rateLimit(db, `chat:${me}`, 20, 60, now());
-  const receiverName = (await userCard(db, pair.receiverId)).name;
   // Имена, телефоны, @ники и ссылки скрываются ДО записи: оригинал нигде не хранится, а уведомления текст сообщения не содержат вовсе.
   const names = await groupNames(db, group.id);
   const clean = redactIdentity(text, names);
@@ -121,7 +120,7 @@ chatRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
       .update(assignments)
       .set(iAmGiver ? { giverLastReadSeq: seq } : { receiverLastReadSeq: seq })
       .where(eq(assignments.id, pair.id));
-    await onMessage(tx, group, pair, iAmGiver, receiverName, now());
+    await onMessage(tx, group, pair, iAmGiver, now());
     if (iAmGiver) await botReply(tx, group, pair, now(), clean.text); // получатель-бот отвечает по смыслу, до 6 раз
     return row;
   });

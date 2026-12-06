@@ -5,23 +5,13 @@ import { api } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
 import { useToast } from '../Toast';
 import { Icon } from '../Icon';
-import type { GroupDetail, Member } from '../../../shared/api';
-import { ASBOT_PARAM } from '../../../shared/limits';
+import type { GroupDetail } from '../../../shared/api';
 import { TRY_PARAM, TRY_PATH, takeIntent } from '../../lib/queryClient';
 
 import { t } from '../../i18n';
 // Личная пробная группа: вы + 5 ботов с готовыми вишлистами. Общие демо-группы делят все проверяющие,
 // а здесь можно провести жеребьёвку, написать в чат и раскрыть пары, никому не мешая.
-const BOT_WISHES: { title: string; comment: string }[][] = [
-  [{ title: t('Настольная игра «Каркассон»'), comment: t('Люблю играть с друзьями по выходным') }, { title: t('Тёплый плед'), comment: t('Серый или бежевый') }],
-  [{ title: t('Книга «Мастер и Маргарита» в подарочном издании'), comment: t('С иллюстрациями') }, { title: t('Набор хорошего чая'), comment: t('Улун или пуэр') }],
-  [{ title: t('Термокружка'), comment: t('Чтобы влезала в подстаканник машины') }, { title: t('Пазл на 1000 деталей'), comment: t('Пейзаж или город') }],
-  [{ title: t('Наушники-вкладыши'), comment: t('Белые, без проводов') }, { title: t('Свеча с ароматом хвои'), comment: t('Без резкого запаха') }],
-  [{ title: t('Скетчбук и линеры'), comment: t('Рисую по вечерам') }, { title: t('Комнатное растение'), comment: t('Неприхотливое, например замиокулькас') }],
-];
-
-const iso = (d: Date) => d.toISOString();
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
+// Группу, ботов и их вишлисты (с ценами) собирает сервер одним запросом на языке профиля (routes/sandbox.ts).
 
 // идёт ли сборка: вне компонента, чтобы перемонтирование кнопки (обновился список групп) не дало нажать второй раз
 let building = false;
@@ -37,45 +27,35 @@ export function SandboxButton() {
     if (building) return;
     building = true;
     setBusy(true);
-    let created: string | null = null;
     try {
-      const now = Date.now();
-      const { group: g } = await api<GroupDetail>('/groups', {
-        body: {
-          name: t('Пробная группа'),
-          budget: 10000,
-          drawAt: iso(new Date(now + 60 * 60_000)),
-          exchangeDate: ymd(new Date(now + 7 * 86_400_000)),
-          tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Almaty',
-        },
+      // одна транзакция на сервере: группа + 5 ботов + вишлисты; повтор в течение минуты вернёт ту же группу
+      // экран группы грузим параллельно с запросом: после ответа переход мгновенный
+      void import('../../pages/Group').catch(() => {});
+      const detail = await api<GroupDetail>('/groups/sandbox', {
+        body: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Almaty' },
       });
-      created = g.id;
-      for (const wishes of BOT_WISHES) {
-        const bot = await api<Member>(`/groups/${g.id}/bots`, { body: {} });
-        for (const w of wishes) await api(`/groups/${g.id}/wishlist/items?${ASBOT_PARAM}=${bot.userId}`, { body: w });
-      }
-      await qc.invalidateQueries({ queryKey: ['groups'] });
+      const g = detail.group;
+      qc.setQueryData(['group', g.id], detail);
+      void qc.invalidateQueries({ queryKey: ['groups'] });
       toast(t('Пробная группа готова: нажмите «Провести жеребьёвку» — пары составятся сразу'));
       nav(`/g/${g.id}`);
     } catch (e) {
-      if (created) {
-        // группа уже есть — ведём в неё, ботов можно добавить во вкладке «Участники»
-        await qc.invalidateQueries({ queryKey: ['groups'] });
-        toast(t('Группа создана, но не все боты добавились — добавьте их во вкладке «Участники»'), 'error');
-        nav(`/g/${created}`);
-      } else toast(e instanceof Error && e.message ? e.message : t('Не получилось создать пробную группу'), 'error');
+      toast(e instanceof Error && e.message ? e.message : t('Не получилось создать пробную группу'), 'error');
     } finally {
       building = false;
       setBusy(false);
     }
   };
 
-  // Пришли с экрана входа по «Попробовать за минуту» — собираем группу сами, один раз (параметр снимаем, чтобы «назад» не собрал вторую).
+  // Пришли с экрана входа по «Попробовать за минуту» — собираем группу сами, один раз.
+  // Доверяем метке экрана входа в этой вкладке (takeIntent), а не только ?try=1 в адресе: при гонке перезагрузки
+  // с повторным запросом «кто я» экран входа успевал увести на «/» без параметра, и группа не собиралась.
+  // Параметр снимаем, чтобы «назад» не собрал вторую (сервер и так вернёт ту же группу в течение минуты).
   const [sp, setSp] = useSearchParams();
   const auto = sp.get(TRY_PARAM) === '1';
   useEffect(() => {
-    if (!auto || !me || me.isDemo) return;
-    setSp({}, { replace: true });
+    if (!me || me.isDemo) return;
+    if (auto) setSp({}, { replace: true });
     if (takeIntent(TRY_PATH)) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- автозапуск один раз на пользователя
   }, [auto, me?.id]);

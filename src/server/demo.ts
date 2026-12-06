@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DB } from './db/index.js';
 import { groups, messages, notifications, rateLimits, users } from './db/schema.js';
 import { purgeBots } from './bots/store.js';
+import { asGiver } from './pairs/store.js';
 import { DEMO_FINALE_NAME, DEMO_GROUP_PREFIX } from './bots/demoGuard.js';
 import { DEMO_USERS } from './routes/auth.js';
 
@@ -195,10 +196,18 @@ export async function seedDemo(f: Fetcher, db?: DB): Promise<{ before: string; a
     return d.group as { id: string; inviteCode: string };
   };
 
-  /** Кому дарит каждый участник: берём у самого дарителя (так же, как это делает приложение). */
+  /**
+   * Кому дарит каждый участник. API до раскрытия имени получателя не отдаёт даже дарителю (ADR-44),
+   * поэтому с db берём пары из базы (pairs/store); без db (скрипт по HTTP) — условная раскладка по кругу:
+   * подсказки в репликах тогда приблизительные, но переписка и статусы создаются.
+   */
+  const byId = new Map(list.map((u) => [u.id, u.name]));
   const recipients = async (groupId: string) => {
     const out = new Map<string, string>();
-    for (const m of NAMES) out.set(m, (await clients.get(m)!.req('GET', `/groups/${groupId}/recipient`)).name);
+    for (const [i, m] of NAMES.entries()) {
+      const a = db ? await asGiver(db, groupId, byName.get(m)!.id) : null;
+      out.set(m, (a && byId.get(a.receiverId)) || NAMES[(i + 1) % NAMES.length]);
+    }
     return out;
   };
 

@@ -1,0 +1,42 @@
+/* Шпаргалка пробной группы (group/TrialChecklist.tsx): компактно, помещается в 390px. */
+.trial-card {
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(242, 193, 78, .10), rgba(235, 244, 255, .05));
+  border-radius: 16px;
+  padding: 8px 10px 6px;
+  color: var(--snow);
+}
+.trial-head { display: flex; align-items: center; gap: 8px; }
+.trial-head h2 { margin: 0; font-size: .9375rem; font-weight: 700; flex: 1; min-width: 0; color: var(--gold); }
+.trial-count { font-size: .8125rem; color: var(--snow-2); font-variant-numeric: tabular-nums; }
+.trial-hide {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -4px -6px -4px 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--snow-3); cursor: pointer;
+}
+.trial-hide:hover, .trial-hide:focus-visible { color: var(--snow); background: var(--glass); }
+.trial-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.trial-steps a {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 6px; border-radius: 10px;
+  color: var(--snow-2); text-decoration: none; font-size: .8125rem; line-height: 1.2;
+}
+.trial-steps a:hover, .trial-steps a:focus-visible { background: var(--glass); color: var(--snow); }
+.trial-dot {
+  flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--snow-3); font-size: .75rem; font-weight: 700;
+  transition: background-color .25s ease, border-color .25s ease, transform .25s ease;
+}
+.trial-steps li.done a { color: var(--snow-3); }
+.trial-steps li.done .trial-label { text-decoration: line-through; text-decoration-color: rgba(196, 212, 236, .45); }
+.trial-steps li.done .trial-dot { background: var(--pine-green); border-color: var(--pine-green); color: #fff; }
+.trial-steps li.now a { color: var(--snow); font-weight: 700; background: rgba(242, 193, 78, .12); }
+.trial-steps li.now .trial-dot { border-color: var(--gold); color: var(--gold); animation: trial-pulse 1.6s ease-in-out infinite; }
+@keyframes trial-pulse { 50% { box-shadow: 0 0 0 4px rgba(242, 193, 78, .22); } }
+.trial-label .sr-only, .trial-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.trial-done { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--gold); }
+.trial-done p { margin: 0; flex: 1; min-width: 160px; color: var(--snow); }
+.trial-party { color: var(--gold); font-weight: 700; text-decoration: none; padding: 6px 0; }
+.trial-party:hover, .trial-party:focus-visible { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .trial-dot { transition: none; }
+  .trial-steps li.now .trial-dot { animation: none; }
+}

@@ -16,7 +16,7 @@ import { AVATAR_IDS } from '../lib/avatars';
 import { useTgAuthError } from '../components/TgBridge';
 import { onTablistKeyDown } from '../lib/tabs';
 
-import { t } from '../i18n';
+import { lang, t } from '../i18n';
 export function AuthPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -54,12 +54,12 @@ export function AuthPage() {
     onSuccess: () => resetSession(afterAuth(next)),
     onError: () => setBusyId(null),
   });
-  const register = useAct(() => api<Me>('/auth/mock-register', { body: { name: name.trim(), avatar } }), {
+  const register = useAct(() => api<Me>('/auth/mock-register', { body: { name: name.trim(), avatar, lang: lang() } }), {
     onSuccess: () => resetSession(afterAuth(next)),
   });
 
   // Проба в одно касание: гостевой аккаунт и сразу пробная группа с ботами (её собирает главная).
-  const tryNow = useAct(() => api<Me>('/auth/mock-register', { body: { name: t('Гость'), avatar } }), {
+  const tryNow = useAct(() => api<Me>('/auth/mock-register', { body: { name: t('Гость'), avatar, lang: lang() } }), {
     onSuccess: () => (markIntent(TRY_PATH), resetSession(TRY_PATH)),
   });
 

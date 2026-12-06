@@ -15,7 +15,7 @@ describe('server-1 / privacy-2: удаление Санты не меняет о
     expect((await clients[0].post(`/groups/${group.id}/draw`)).status).toBe(200);
     // находим Санту участника 0 (получатель А)
     let santaIdx = -1;
-    for (let i = 1; i < 5; i++) if ((await clients[i].get(`/groups/${group.id}/recipient`)).json.name === users[0].name) santaIdx = i;
+    for (let i = 1; i < 5; i++) if ((await clients[i].recipientName(group.id)) === users[0].name) santaIdx = i;
     expect(santaIdx).toBeGreaterThan(0);
     expect((await clients[santaIdx].post(`/groups/${group.id}/bought`, { value: true })).status).toBe(204);
 

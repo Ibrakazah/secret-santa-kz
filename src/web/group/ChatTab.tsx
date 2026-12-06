@@ -3,7 +3,7 @@ import { draftKey, readDraft, writeDraft } from '../lib/drafts';
 import type { ChatSide, Message } from '../../shared/api';
 import { openThreads, useChat, usePostMessage, useRecipient } from '../lib/hooks';
 import { dfmt, timeRu } from '../lib/format';
-import { Avatar, SantaSilhouette } from '../components/Avatar';
+import { Avatar, MysteryAvatar, SantaSilhouette } from '../components/Avatar';
 import { Empty, ErrorBox, Spinner } from '../components/Ui';
 import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
@@ -274,9 +274,10 @@ export function ChatSection({ groupId, side, jump }: { groupId: string; side: Ch
           active
           jump={jump}
           other={{
-            name: rec.data?.name ?? t('Получатель'),
-            avatar: rec.data ? <Avatar id={rec.data.avatar} size={34} /> : <SantaSilhouette size={34} />,
-            head: rec.data ? <Avatar id={rec.data.avatar} size={36} /> : <SantaSilhouette size={36} />,
+            // ADR-44: до раскрытия Санта не знает имени получателя — «Ваш получатель» и подарок-загадка
+            name: rec.data && !rec.data.hidden ? rec.data.name : t('Ваш получатель'),
+            avatar: rec.data && !rec.data.hidden ? <Avatar id={rec.data.avatar} size={34} /> : rec.data ? <MysteryAvatar size={34} /> : <SantaSilhouette size={34} />,
+            head: rec.data && !rec.data.hidden ? <Avatar id={rec.data.avatar} size={36} /> : rec.data ? <MysteryAvatar size={36} /> : <SantaSilhouette size={36} />,
             note: t('Он(а) не знает, кто вы'),
           }}
         />

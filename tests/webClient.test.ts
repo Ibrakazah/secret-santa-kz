@@ -236,7 +236,9 @@ describe('проба в одно касание и шар после жереб�
     expect(auth).toContain('resetSession(TRY_PATH)');
     expect(auth).toContain('mockOn && !invite && ('); // по приглашению и без демо-режима кнопки нет
     const sb = rd('../src/web/components/home/SandboxButton.tsx');
-    expect(sb).toMatch(/if \(!auto \|\| !me \|\| me\.isDemo\) return;\s+setSp\(\{\}, \{ replace: true \}\);\s+if \(takeIntent\(TRY_PATH\)\) void run\(\);/);
+    // собирает только по одноразовой метке экрана входа (takeIntent), один запрос POST /groups/sandbox
+    expect(sb).toMatch(/if \(!me \|\| me\.isDemo\) return;\s+if \(auto\) setSp\(\{\}, \{ replace: true \}\);\s+if \(takeIntent\(TRY_PATH\)\) void run\(\);/);
+    expect(sb).toContain("'/groups/sandbox'");
     expect(rd('../src/web/group/DrawBlock.tsx')).toContain('nav(`/g/${id}/give`)');
   });
 });

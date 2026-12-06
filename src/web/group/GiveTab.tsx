@@ -3,7 +3,7 @@ import type { GroupDetail, IdeasResult } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
 import { useAct, useRecipient } from '../lib/hooks';
 import { money } from '../lib/format';
-import { Avatar } from '../components/Avatar';
+import { Avatar, MysteryAvatar } from '../components/Avatar';
 import { Empty, ErrorBox, Spinner, Switch } from '../components/Ui';
 import { IlluGiftBox } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
@@ -204,9 +204,10 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
       <section className="card postcard recipient-card">
         <p className="eyebrow">{t('Вы дарите подарок')}</p>
         <div className="recipient-who">
-          <Avatar id={r.avatar} size={72} label />
+          {r.hidden ? <MysteryAvatar size={72} /> : <Avatar id={r.avatar} size={72} label />}
           <div>
-            <h2>{r.gone ? t('Участник вышел из группы') : r.name}</h2>
+            <h2>{r.gone ? t('Участник вышел из группы') : r.hidden ? t('Ваш получатель — тайна до раскрытия') : r.name}</h2>
+            {r.hidden && !r.gone && <p className="muted small">{t('Имя узнаете при раскрытии. Вишлист, вкусы и тайный чат — уже здесь.')}</p>}
             <p className="muted">{group.status === 'revealed' ? t('Пары раскрыты — тайны больше нет.') : t('Никому не говорите — это тайна!')}</p>
           </div>
         </div>
@@ -259,7 +260,7 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
   // первое открытие после жеребьёвки — снежный шар; ушедшему получателю распаковывать нечего
   if (r.gone) return body;
   return (
-    <SnowGlobe key={group.id} groupId={group.id} avatar={r.avatar} name={r.name}>
+    <SnowGlobe key={group.id} groupId={group.id} avatar={r.avatar} name={r.name} hidden={r.hidden}>
       {body}
     </SnowGlobe>
   );

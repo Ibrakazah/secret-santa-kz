@@ -78,6 +78,8 @@ main h1 { text-shadow: 0 0 18px rgba(170, 210, 255, .45); }
 .sg-who { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: sg-appear 1.1s var(--ease-out) .25s both; }
 .sg-who .avatar { border-radius: 50%; box-shadow: 0 0 0 4px var(--gold), 0 0 24px rgba(242, 193, 78, .6); background: #fff; }
 .sg-who strong { max-width: 150px; padding: 3px 12px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ADR-44: «Тайна до раскрытия» вместо имени — в две строки, без многоточия */
+.sg-who strong.sg-mystery { white-space: normal; text-align: center; line-height: 1.2; border-radius: 14px; font-size: .9rem; }
 .sg-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* блик стекла */
 .sg-shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;

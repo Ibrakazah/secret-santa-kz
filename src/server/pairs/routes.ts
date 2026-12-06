@@ -7,6 +7,8 @@ import { FlagInput, type Recipient, type SantaInfo, type Progress } from '../../
 import { memberships, users } from '../db/schema.js';
 import { body, requireAuth, loadOrganizer, conflict, rateLimit, type AppEnv } from '../http.js';
 import { loadWishlist } from '../routes/wishlist.js';
+import { revealIfDue } from './reveal.js';
+import { maskedWishlist } from './giftIdeas.js';
 import { onReminder } from '../notify/events.js';
 import { botReceives, botSantaBuys } from './bots.js';
 import { giverPair, receiverPair, userCard } from './context.js';
@@ -14,9 +16,15 @@ import { giverPair, receiverPair, userCard } from './context.js';
 export const pairsRoutes = new Hono<AppEnv>();
 
 pairsRoutes.get('/groups/:id/recipient', requireAuth, async (c) => {
-  const { db } = c.get('deps');
-  const { group, pair } = await giverPair(db, c.req.param('id'), c.get('user').id);
-  const out: Recipient = { ...(await userCard(db, pair.receiverId)), wishlist: await loadWishlist(db, group.id, pair.receiverId) };
+  const { db, now } = c.get('deps');
+  const { group: loaded, pair } = await giverPair(db, c.req.param('id'), c.get('user').id);
+  const group = await revealIfDue(db, loaded, now());
+  const card = await userCard(db, pair.receiverId);
+  // ADR-44: до раскрытия Санта не знает, кому дарит — ни имени, ни аватара, ни userId; имена в тексте вишлиста маскируем
+  const out: Recipient =
+    group.status === 'revealed'
+      ? { ...card, hidden: false, wishlist: await loadWishlist(db, group.id, pair.receiverId) }
+      : { name: '', avatar: 'gift', gone: card.gone, hidden: true, wishlist: await maskedWishlist(db, group.id, pair.receiverId) };
   return c.json(out);
 });
 

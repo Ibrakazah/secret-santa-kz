@@ -77,7 +77,8 @@ export const MockUser = z.object({ id: z.string(), name: z.string(), avatar });
 export type MockUser = z.infer<typeof MockUser>;
 
 export const MockLoginInput = z.object({ userId: z.string().uuid() });
-export const MockRegisterInput = z.object({ name, avatar });
+/** lang — язык интерфейса на устройстве: гость «Попробовать за минуту» не должен переключать EN/KZ-интерфейс на русский. */
+export const MockRegisterInput = z.object({ name, avatar, lang: Lang.optional() });
 export const email = z.string().trim().toLowerCase().max(200).regex(/^[^\s@]+@[^\s@]+$/, 'Введите почту');
 export const password = z.string().min(8, 'Пароль — минимум 8 символов').max(200);
 export const RegisterInput = z.object({ email, password, name, avatar });
@@ -239,8 +240,8 @@ export const PoolPaidInput = z.object({ userId: z.string().uuid(), paid: z.boole
 export const PoolStatusInput = z.object({ status: z.enum(['collecting', 'bought']) });
 export const Pool = z.object({
   id: z.string(),
-  /** для кого собираем — получатель известен всем, кроме него самого (ему сбор не показываем до раскрытия) */
-  receiver: z.object({ name: z.string(), avatar }),
+  /** для кого собираем. Получателю сбор не показываем до раскрытия; ведущему (его Санте) до раскрытия — hidden=true, name='' (ADR-44) */
+  receiver: z.object({ name: z.string(), avatar, hidden: z.boolean().optional() }),
   title: z.string(),
   url: z.string().nullable(),
   target: z.number(),
@@ -365,7 +366,12 @@ export const Wishlist = z.object({
 export type Wishlist = z.infer<typeof Wishlist>;
 
 // ---------- пары ----------
-export const Recipient = z.object({ name: z.string(), avatar, gone: z.boolean(), wishlist: Wishlist });
+/**
+ * GET /groups/:id/recipient — кому я дарю (ADR-44). До раскрытия получатель анонимен и для Санты: hidden=true,
+ * name='' и avatar='gift' (заглушка), имена участников в тексте вишлиста замаскированы. Вишлист, опросник, размеры и «не дарить» — видны.
+ * После раскрытия — настоящие имя и аватар, hidden=false.
+ */
+export const Recipient = z.object({ name: z.string(), avatar, gone: z.boolean(), hidden: z.boolean(), wishlist: Wishlist });
 export type Recipient = z.infer<typeof Recipient>;
 
 export const SantaInfo = z.object({ santaBought: z.boolean(), santaGone: z.boolean() });

@@ -10,6 +10,7 @@ import { membersRoutes } from './routes/members.js';
 import { drawRoutes } from './routes/draw.js';
 import { wishlistRoutes } from './routes/wishlist.js';
 import { botsRoutes } from './routes/bots.js';
+import { sandboxRoutes } from './routes/sandbox.js';
 import { unfurlRoutes } from './routes/unfurl.js';
 import { relayRoutes } from './routes/relay.js';
 import { catalogRoutes } from './routes/catalog.js';
@@ -141,6 +142,7 @@ export function createApp(deps: Deps) {
 
   app.route('/', auth);
   app.route('/', tgapp);
+  app.route('/', sandboxRoutes);
   app.route('/', groupsRoutes);
   app.route('/', invitesRoutes);
   app.route('/', inviteListRoutes);

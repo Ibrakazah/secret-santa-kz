@@ -22,8 +22,7 @@ describe('ТЗ: уведомления о жеребьёвке и новом с�
       expect(kinds).toContain('drawn');
     }
     // Алия пишет своему получателю
-    const rec = (await clients[0].get(`/groups/${group.id}/recipient`)).json;
-    const recName: string = rec?.receiver?.name ?? rec?.name ?? rec?.recipient?.name;
+    const recName = (await clients[0].recipientName(group.id))!; // ADR-44: API имени до раскрытия не отдаёт
     expect((await clients[0].post(`/groups/${group.id}/chat/recipient`, { text: 'Привет! Какой цвет любишь?' })).status).toBe(201);
     const names = ['Алия', 'Бекзат', 'Дана', 'Ерлан'];
     for (let i = 1; i < clients.length; i++) {

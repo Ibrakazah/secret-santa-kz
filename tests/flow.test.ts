@@ -40,7 +40,8 @@ describe('полный цикл «Тайного Санты»', () => {
       expect(r.status).toBe(200);
       expect(r.json.wishlist.items[0].title).toMatch(/Хотелка/);
       expect(r.json.wishlist.dontGift).toBe('носки');
-      recipients.set(users[i].name, r.json.name);
+      expect(r.json.hidden).toBe(true); // ADR-44: имени до раскрытия нет даже у дарителя
+      recipients.set(users[i].name, (await clients[i].recipientName(group.id))!);
     }
     expect(new Set(recipients.values()).size).toBe(4);
     for (const [g, r] of recipients) expect(g).not.toBe(r);
@@ -102,7 +103,7 @@ describe('полный цикл «Тайного Санты»', () => {
     const { clients, users, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г', 'Д']);
     await clients[0].post(`/groups/${group.id}/draw`);
     const before = new Map<string, string>();
-    for (let i = 0; i < 5; i++) before.set(users[i].name, (await clients[i].get(`/groups/${group.id}/recipient`)).json.name);
+    for (let i = 0; i < 5; i++) before.set(users[i].name, (await clients[i].recipientName(group.id))!);
 
     const victim = clients[2];
     expect((await victim.del('/me')).status).toBe(204);
@@ -111,8 +112,11 @@ describe('полный цикл «Тайного Санты»', () => {
     for (let i = 0; i < 5; i++) {
       if (i === 2) continue;
       const r = await clients[i].get(`/groups/${group.id}/recipient`);
-      const expected = before.get(users[i].name) === 'В' ? 'Удалённый участник' : before.get(users[i].name);
-      expect(r.json.name).toBe(expected);
+      // пара не меняется; у дарителя удалённого — gone=true (имя до раскрытия не отдаётся вовсе, ADR-44)
+      const victimsSanta = before.get(users[i].name) === 'В';
+      // у удалённого имя в базе стёрто — для дарителя удалённого сверяем только gone
+      if (!victimsSanta) expect(await clients[i].recipientName(group.id)).toBe(before.get(users[i].name));
+      expect(r.json.gone).toBe(victimsSanta);
     }
     // получатель удалённого НЕ узнаёт об уходе Санты: иначе по «Удалённому участнику» в списке он вычислил бы Санту
     const victimReceiver = before.get('В')!;
@@ -213,7 +217,7 @@ describe('полный цикл «Тайного Санты»', () => {
     const { clients, users, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г']);
     await clients[0].post(`/groups/${group.id}/draw`);
     const giver = clients[0];
-    const recName = (await giver.get(`/groups/${group.id}/recipient`)).json.name;
+    const recName = (await giver.recipientName(group.id));
     const receiver = clients[users.findIndex((u) => u.name === recName)];
     await giver.post(`/groups/${group.id}/chat/recipient`, { text: 'раз' });
     await giver.post(`/groups/${group.id}/chat/recipient`, { text: 'два' });
@@ -228,7 +232,7 @@ describe('полный цикл «Тайного Санты»', () => {
     const { app } = await setup();
     const { clients, users, group } = await makeGroup(app, ['А', 'Б', 'В', 'Г']);
     await clients[0].post(`/groups/${group.id}/draw`);
-    const recName = (await clients[0].get(`/groups/${group.id}/recipient`)).json.name;
+    const recName = (await clients[0].recipientName(group.id));
     const receiver = clients[users.findIndex((u) => u.name === recName)];
     const msgNotes = async () => (await receiver.get('/notifications')).json.items.filter((n: any) => n.kind === 'message');
     await clients[0].post(`/groups/${group.id}/chat/recipient`, { text: 'раз' });

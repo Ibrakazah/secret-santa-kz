@@ -20,8 +20,7 @@ async function drawn(extra: Record<string, unknown> = {}, names = NAMES) {
 const chainOf = async (clients: Client[], groupId: string) => {
   const m = new Map<string, string>();
   for (const c of clients) {
-    const r = (await c.get(`/groups/${groupId}/recipient`)).json;
-    m.set(c.label, r.name);
+    m.set(c.label, (await c.recipientName(groupId))!); // ADR-44: из базы — API имени до раскрытия не отдаёт
   }
   return m;
 };

@@ -216,7 +216,8 @@ describe('боты после жеребьёвки', () => {
   it('бот-получатель отвечает по смыслу (не больше 7 раз) и «получает» подарок', async () => {
     const { env, org, group, orgId } = await soloDemo();
     const rec = await org.get(`/groups/${group.id}/recipient`);
-    expect(rec.json.name).toMatch(/^Бот /);
+    expect(rec.json).toMatchObject({ name: '', hidden: true }); // ADR-44: имя бота-получателя до раскрытия не отдаётся
+    expect(await org.recipientName(group.id)).toMatch(/^Бот /);
     expect(rec.json.wishlist.items[0].title).toMatch(/Желание бота/);
     await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Привет!' });
     await org.post(`/groups/${group.id}/chat/recipient`, { text: 'Какой у тебя любимый цвет?' });
@@ -325,8 +326,8 @@ async function botScenario(seed: number) {
   }
   const pairs = new Map<string, string>();
   // кому дарит каждый человек (для контроля, что жеребьёвки разные); боты в этой карте не участвуют
-  for (let i = 1; i < clients.length; i++) pairs.set(NAMES[i], JSON.parse((await clients[i].get(`/groups/${group.id}/recipient`)).text).name);
-  pairs.set('Орг', JSON.parse(plain['recipient']).name);
+  for (let i = 1; i < clients.length; i++) pairs.set(NAMES[i], (await clients[i].recipientName(group.id))!);
+  pairs.set('Орг', (await org.recipientName(group.id))!); // ADR-44: из базы — API имени до раскрытия не отдаёт
   const idToName = new Map([...us.map((u) => [u.id, u.name] as const), ...bots.map((b) => [b.userId, b.name] as const)]);
   const norm = (s: string) => {
     let o = s;

@@ -30,3 +30,17 @@ export function SantaSilhouette({ size = 44 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Получатель до раскрытия (ADR-44): Санта знает его вкусы, но не имя — вместо аватара подарок-загадка. */
+export function MysteryAvatar({ size = 44 }: { size?: number }) {
+  return (
+    <svg className="avatar mystery" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ width: size, height: size }}>
+      <circle cx="50" cy="50" r="50" fill="#2f6e8f" />
+      <rect x="24" y="44" width="52" height="36" rx="5" fill="#c8453b" />
+      <rect x="20" y="34" width="60" height="14" rx="4" fill="#e0574b" />
+      <rect x="45" y="34" width="10" height="46" fill="#f2c14e" />
+      <path d="M50 34Q36 18 32 28Q30 36 50 34Q70 36 68 28Q64 18 50 34Z" fill="none" stroke="#f2c14e" strokeWidth="5" strokeLinejoin="round" />
+      <text x="50" y="74" textAnchor="middle" fontSize="26" fontWeight="800" fill="#ffffff" fontFamily="Manrope, sans-serif">?</text>
+    </svg>
+  );
+}

@@ -14,6 +14,7 @@ import { SantaTab } from '../group/SantaTab';
 import { useChatUnread } from '../group/ChatTab';
 import { isUnwrapped } from '../lib/unwrap';
 import { RevealTab } from '../group/RevealTab';
+import { TrialChecklist, isTrialGroup } from '../group/TrialChecklist';
 import { ApiError } from '../lib/api';
 import { useTitle } from '../lib/title';
 import { onTablistKeyDown } from '../lib/tabs';
@@ -232,6 +233,8 @@ export function GroupPage() {
         )}
         <GarlandRule />
       </section>
+
+      {isTrialGroup(d) && <TrialChecklist detail={d} />}
 
       <nav
         className="tabs"

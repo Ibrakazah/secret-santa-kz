@@ -40,6 +40,8 @@ async function state(db: DBorTx, group: GroupRow, me: string): Promise<DeliveryS
   if (give) {
     // ушедшему получателю отправлять некуда — его пункт выдачи не показываем
     if (!(await receiverGone(db, group.id, give.receiverId))) recipient = pref(await prefOf(db, group.id, give.receiverId));
+    // ADR-44: до раскрытия Санта не знает, кому дарит — имя/контакт в заметке к пункту выдачи маскируем, как в чате
+    if (recipient?.note && group.status !== 'revealed') recipient = { ...recipient, note: (await redactForGroup(db, group.id, recipient.note)).text };
     sent = parcel((await db.select().from(parcels).where(eq(parcels.assignmentId, give.id)))[0]);
   }
   const incoming = get ? parcel((await db.select().from(parcels).where(eq(parcels.assignmentId, get.id)))[0]) : null;

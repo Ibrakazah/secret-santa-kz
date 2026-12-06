@@ -278,7 +278,7 @@ async function drawnGroup() {
   await g.clients[0].post(`/groups/${g.group.id}/draw`);
   const names = new Map<string, Client>(g.clients.map((c) => [c.label, c]));
   const pair = async (giver: Client) => {
-    const recipientName = (await giver.get(`/groups/${g.group.id}/recipient`)).json.name as string;
+    const recipientName = (await giver.recipientName(g.group.id)) as string;
     return { giver, receiver: names.get(recipientName)! };
   };
   return { ...env, ...g, pair };

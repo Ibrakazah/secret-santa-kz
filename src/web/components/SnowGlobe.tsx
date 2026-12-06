@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Avatar as AvatarId } from '../../shared/api';
-import { Avatar } from './Avatar';
+import { Avatar, MysteryAvatar } from './Avatar';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from './RevealFx';
 import { isUnwrapped, markUnwrapped } from '../lib/unwrap';
 import { recipientFanfare, shakeGlobe } from '../lib/sfx';
@@ -96,7 +96,7 @@ function useGlobeSnow(canvas: React.RefObject<HTMLCanvasElement | null>, stage: 
  * Пока шар не встряхнули, ничего о получателе не рендерится (имя не мелькнёт ниже).
  * Отметка «открыто» — только id группы в localStorage.
  */
-export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string; avatar: AvatarId; name: string; children: ReactNode }) {
+export function SnowGlobe({ groupId, avatar, name, hidden = false, children }: { groupId: string; avatar: AvatarId; name: string; hidden?: boolean; children: ReactNode }) {
   const [stage, setStage] = useState<Stage>(() => (isUnwrapped(groupId) ? 'done' : 'idle'));
   const [fresh, setFresh] = useState(false);
   const fx = useRef<RevealFxHandle>(null);
@@ -179,7 +179,7 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
   return (
     <>
       <p className="gu-sr" aria-live="polite">
-        {stage === 'settling' || (stage === 'done' && fresh) ? t('Ваш получатель: {name}', { name }) : ''}
+        {stage === 'settling' || (stage === 'done' && fresh) ? (hidden ? t('Ваш получатель — тайна до раскрытия') : t('Ваш получатель: {name}', { name })) : ''}
       </p>
       <RevealFx ref={fx} />
       {stage === 'done' ? (
@@ -188,15 +188,19 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
         <section className={`card postcard gu-card sg-card sg-${stage}`} aria-labelledby="sg-title">
           <p className="eyebrow">{t('Жеребьёвка прошла')}</p>
           <h2 id="sg-title">{t('Ваш получатель — в снежном шаре')}</h2>
-          <p className="muted">{t('Встряхните шар: когда снег уляжется, вы увидите, кому дарите. Даже организатор не знает.')}</p>
+          <p className="muted">
+            {hidden
+              ? t('Встряхните шар: когда снег уляжется, вы увидите вишлист своего получателя. Кто он — тайна до раскрытия, даже для вас.')
+              : t('Встряхните шар: когда снег уляжется, вы увидите, кому дарите. Даже организатор не знает.')}
+          </p>
           {/* шар можно просто коснуться; для клавиатуры и экранного диктора — кнопка ниже */}
           <div className="sg-globe" ref={globeRef} onClick={shake} aria-hidden="true">
             <div className="sg-glass">
               <div className="sg-scene">
                 {revealed ? (
                   <div className="sg-who">
-                    <Avatar id={avatar} size={76} />
-                    <strong>{name}</strong>
+                    {hidden ? <MysteryAvatar size={76} /> : <Avatar id={avatar} size={76} />}
+                    <strong className={hidden ? 'sg-mystery' : undefined}>{hidden ? t('Тайна до раскрытия') : name}</strong>
                   </div>
                 ) : (
                   <svg className="sg-tree" viewBox="0 0 60 70">

@@ -15,7 +15,7 @@ import { giverPair } from './context.js';
 export const giftIdeasRoutes = new Hono<AppEnv>();
 
 /** Вишлист для модели: имена участников группы в свободном тексте маскируются, как в чате (UI обещает, что имена в помощника не уходят). */
-async function wishlistForAi(db: DBorTx, groupId: string, userId: string) {
+export async function maskedWishlist(db: DBorTx, groupId: string, userId: string) {
   const wishlist = await loadWishlist(db, groupId, userId);
   const names = await groupNames(db, groupId);
   const redact = (s: string) => (s ? redactIdentity(s, names).text : s);
@@ -31,7 +31,7 @@ giftIdeasRoutes.post('/groups/:id/recipient/ideas', requireAuth, async (c) => {
   const deps = c.get('deps');
   const me = c.get('user').id;
   const { group, pair } = await giverPair(deps.db, c.req.param('id'), me);
-  const wishlist = await wishlistForAi(deps.db, group.id, pair.receiverId);
+  const wishlist = await maskedWishlist(deps.db, group.id, pair.receiverId);
   return c.json(await giftIdeas(deps, me, { wishlist, budget: group.budget, currency: 'KZT', lang: asLang(c.get('user').lang) }));
 });
 
@@ -42,7 +42,7 @@ giftIdeasRoutes.post('/groups/:id/recipient/ideas/translate', requireAuth, async
   const lang = asLang(c.get('user').lang);
   const { group, pair } = await giverPair(deps.db, c.req.param('id'), me);
   if (lang === 'ru') throw conflict('Перевод не нужен');
-  const wishlist = await wishlistForAi(deps.db, group.id, pair.receiverId);
+  const wishlist = await maskedWishlist(deps.db, group.id, pair.receiverId);
   const translated = await translateIdeas(deps, me, { wishlist, budget: group.budget, currency: 'KZT', lang });
   if (!translated) throw conflict('Не получилось перевести идеи');
   return c.json(translated);

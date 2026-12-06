@@ -14,6 +14,8 @@ import { onPoolOpened } from '../notify/events.js';
 export const poolsRoutes = new Hono<AppEnv>();
 
 const GONE = { name: 'Участник вышел', avatar: 'gift' as const };
+/** ADR-44: ведущий сбора — Санта этого получателя; до раскрытия он не должен узнать, кому дарит. */
+const HIDDEN = { name: '', avatar: 'gift' as const, hidden: true };
 
 async function listPools(db: DBorTx, group: GroupRow, me: string): Promise<PoolList> {
   if (group.status === 'open') return { pools: [] };
@@ -46,7 +48,7 @@ async function listPools(db: DBorTx, group: GroupRow, me: string): Promise<PoolL
       const my = cs.find((x) => x.c.userId === me)?.c;
       return {
         id: p.id,
-        receiver: card.get(receiverId) ?? GONE,
+        receiver: mine && group.status !== 'revealed' ? HIDDEN : card.get(receiverId) ?? GONE,
         title: p.title,
         url: p.url,
         target: p.target,
@@ -118,6 +120,7 @@ poolsRoutes.post('/groups/:id/pools', requireAuth, async (c) => {
     // Уведомляем ВСЕХ, кроме получателя, — и самого ведущего тоже: иначе по тому, кому уведомление не пришло, вычислили бы Санту.
     const members = await tx.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.ghost, false)));
     const [rec] = await tx.select({ name: users.name }).from(users).where(eq(users.id, a.receiverId));
+    // имя уходит только остальным участникам; ведущему (Санте) — формулировка без имени (ADR-44)
     await onPoolOpened(tx, group, rec?.name ?? 'участника', members.map((m) => m.id).filter((id) => id !== a.receiverId), me);
   });
   return c.json(await listPools(db, group, me), 201);

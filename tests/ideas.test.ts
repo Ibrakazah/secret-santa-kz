@@ -195,7 +195,7 @@ describe('ответы опросника в вишлисте', () => {
     let found: any = null;
     for (const c of clients) {
       const r = await c.get(`/groups/${group.id}/recipient`);
-      if (r.json.name === owner.label) found = r;
+      if ((await c.recipientName(group.id)) === owner.label) found = r;
     }
     expect(found.json.wishlist.interestDetails.music).toEqual({ artist: 'Queen', genres: ['rock'], format: ['vinyl'] });
     expect(santa).toBeTruthy();
@@ -205,7 +205,7 @@ describe('ответы опросника в вишлисте', () => {
       const mine = await c.get(`/groups/${group.id}/wishlist`);
       expect(mine.json.interestDetails).toEqual({});
       const r = await c.get(`/groups/${group.id}/recipient`);
-      if (r.json.name !== owner.label) expect(r.text).not.toContain('Queen');
+      if ((await c.recipientName(group.id)) !== owner.label) expect(r.text).not.toContain('Queen');
     }
   });
 
@@ -269,7 +269,7 @@ describe('POST /api/ideas и подсказки Санте', () => {
     // Дана хочет винил Queen; её Санта получает конкретную идею
     await clients[2].put(`/groups/${group.id}/wishlist/interests`, { interestDetails: { music: { artist: 'Queen', format: ['vinyl'] } } });
     let santa: Client | null = null;
-    for (const c of clients) if ((await c.get(`/groups/${group.id}/recipient`)).json.name === 'Дана') santa = c;
+    for (const c of clients) if ((await c.recipientName(group.id)) === 'Дана') santa = c;
     const r = await santa!.get(`/groups/${group.id}/recipient/suggestions`);
     expect(r.status).toBe(200);
     expect(r.json.ideas[0].title).toBe('Виниловая пластинка Queen');

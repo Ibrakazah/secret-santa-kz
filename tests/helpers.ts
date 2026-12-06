@@ -2,6 +2,11 @@ import { createDb } from '../src/server/db';
 import { createApp } from '../src/server/app';
 import { seedDemoUsers } from '../src/server/bootstrap';
 import type { Deps, Env } from '../src/server/http';
+import type { DB } from '../src/server/db';
+import { sql } from 'drizzle-orm';
+
+/** База приложения для тестового «оракула» пар: API до раскрытия не называет получателя даже дарителю (ADR-44). */
+const dbByApp = new WeakMap<object, DB>();
 
 export type Sent = { chatId: number; text: string; link?: string | null };
 
@@ -31,6 +36,7 @@ export async function setup(opts: { ai?: Deps['ai']; env?: Partial<Env>; now?: (
     fetchPage: opts.fetchPage,
   };
   const app = createApp(deps);
+  dbByApp.set(app, db);
   const settle = async () => {
     while (pending.length) await Promise.all(pending.splice(0));
   };
@@ -71,6 +77,20 @@ export class Client {
   put = (p: string, b?: unknown) => this.req('PUT', p, b ?? {});
   patch = (p: string, b?: unknown) => this.req('PATCH', p, b ?? {});
   del = (p: string) => this.req('DELETE', p);
+
+  /**
+   * Только для тестов: имя моего получателя прямо из базы (как бы «знает тест», а не клиент). Нужен, потому что
+   * GET /recipient до раскрытия имя не отдаёт (ADR-44). Пары нет — undefined.
+   */
+  async recipientName(groupId: string): Promise<string | undefined> {
+    const db = dbByApp.get(this.app);
+    if (!db) throw new Error('recipientName: приложение создано не через setup()');
+    const me = (await this.get('/me')).json?.id as string;
+    const r = await db.execute(sql`select u.name from assignments a join users u on u.id = a.receiver_id where a.group_id = ${groupId}::uuid and a.giver_id = ${me}::uuid`);
+    const rows = ((r as { rows?: { name: string }[] }).rows ?? (r as unknown as { name: string }[]));
+    this.log.pop(); // служебный /me не должен попадать в журналы запросов тестов
+    return rows[0]?.name;
+  }
 
   async register(name: string, avatar = 'elf') {
     const r = await this.post('/auth/mock-register', { name, avatar });
