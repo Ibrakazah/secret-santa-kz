@@ -1088,6 +1088,7 @@ export const en: Record<string, string> = {
   "по истории цен WB на {date}": "from WB price history on {date}",
   "по истории цен WB": "from WB price history",
   "≈ из {price} по ориентировочному курсу": "≈ converted from {price} at an approximate rate",
+  "Боты не покупают подарков — в прогрессе считаются только люди.": "Bots don’t buy gifts — progress counts people only.",
   "{bought} из {total} уже купили": "{bought} of {total} have bought",
   "{received} получили": "{received} received",
   "Кофе или чай?": "Coffee or tea?",

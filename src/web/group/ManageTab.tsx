@@ -94,7 +94,7 @@ function ProgressGarland({ total, bought, received }: { total: number; bought: n
   );
 }
 
-function ProgressBlock({ id, remind }: { id: string; remind?: ReactNode }) {
+function ProgressBlock({ id, remind, bots = 0 }: { id: string; remind?: ReactNode; bots?: number }) {
   const q = useProgress(id, true);
   const p: Progress | undefined = q.data;
   return (
@@ -109,6 +109,7 @@ function ProgressBlock({ id, remind }: { id: string; remind?: ReactNode }) {
             {tr('{bought} из {total} уже купили', { bought: <b>{p.bought}</b>, total: p.total })} <span aria-hidden="true">·</span>{' '}
             {tr('{received} получили', { received: <b>{p.received}</b> })}
           </p>
+          {bots > 0 && <p className="muted small">{t('Боты не покупают подарков — в прогрессе считаются только люди.')}</p>}
           <ProgressGarland total={p.total} bought={p.bought} received={p.received} />
           <ul className="progress-legend">
             <li>
@@ -573,6 +574,7 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
       {!open && (
         <ProgressBlock
           id={g.id}
+          bots={detail.members.filter((m) => m.isBot && !m.gone).length}
           remind={
             g.status === 'drawn' ? (
               <div className="progress-remind">
