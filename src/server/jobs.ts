@@ -1,4 +1,4 @@
-// Фоновые задачи. Вызываются из /api/cron (cron-job.org раз в минуту) и «лениво» после запросов.
+// Фоновые задачи. Вызываются суточным Vercel Cron через /api/cron и «лениво» — не чаще раза в минуту после запросов к API.
 import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from './db/index.js';
 import { groups, memberships, jobState } from './db/schema.js';
