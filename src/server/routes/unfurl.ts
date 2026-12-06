@@ -2,7 +2,7 @@
 // Защита от SSRF: только http/https, DNS → отказ для приватных адресов, таймаут, лимит размера, проверка каждого редиректа.
 import { Hono } from 'hono';
 import { lookup } from 'node:dns/promises';
-import { isIP, BlockList } from 'node:net';
+import { isIP, BlockList, type LookupFunction } from 'node:net';
 import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { UnfurlInput, type UnfurlResult } from '../../shared/api.js';
@@ -67,22 +67,22 @@ async function assertPublic(url: URL) {
 
 // Адрес проверяется в момент соединения (а не отдельным DNS-запросом заранее): иначе сервер имён мог бы
 // ответить публичным адресом при проверке и внутренним при подключении (DNS-rebinding).
-export function pinnedLookup(hostname: string, options: any, cb: any) {
+export const pinnedLookup: LookupFunction = (hostname, options, cb) => {
   lookup(hostname, { all: true })
     .then((addrs) => {
       if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private');
       if (options?.all) cb(null, addrs);
       else cb(null, addrs[0].address, addrs[0].family);
     })
-    .catch((e) => cb(e));
-}
+    .catch((e) => cb(e, '')); // при ошибке адрес Node не читает
+};
 
 function request(url: URL, accept: string, signal: AbortSignal): Promise<IncomingMessage> {
   const mod = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const req = mod.request(
       url,
-      { method: 'GET', lookup: pinnedLookup as any, signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: accept } },
+      { method: 'GET', lookup: pinnedLookup, signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecretSantaBot/1.0)', Accept: accept } },
       resolve,
     );
     req.on('error', reject);
@@ -236,6 +236,7 @@ export function parseProduct(html: string, baseUrl: string): UnfurlResult {
   const tags = scanTags(html.length > 1_000_000 ? html.slice(0, 1_000_000) : html);
   for (const raw of tags.ldjson) {
     try {
+      // JSON-LD чужих сайтов произвольной формы: каждое поле ниже проверяется на месте, поэтому any
       const data: any = parseJsonLoose(raw);
       const nodes: any[] = Array.isArray(data) ? data : data?.['@graph'] ?? [data];
       const product = nodes.find((n) => [n?.['@type']].flat().includes('Product'));
@@ -295,7 +296,7 @@ unfurlRoutes.post('/unfurl', requireAuth, async (c) => {
   const { url } = await body(c, UnfurlInput);
   const { db, now, fetchPage } = c.get('deps');
   await rateLimit(db, `unfurl:${c.get('user').id}`, 60, 3600, now());
-  // раунд атак №44: гостевые аккаунты бесплатны — без лимита на IP один адрес держал бы функцию часами (каждый разбор до 8,5 с)
+  // гостевые аккаунты бесплатны — без лимита на IP один адрес держал бы функцию часами (каждый разбор до 8,5 с)
   await rateLimit(db, `unfurl-ip:${clientIp(c)}`, UNFURL_PER_IP_HOUR, 3600, now());
   // ссылка WB может стоить до 40 запросов к CDN — для неё отдельный, более строгий лимит
   if (storeOf(url)?.id === 'wildberries') await rateLimit(db, `unfurl-wb:${c.get('user').id}`, 15, 3600, now());
@@ -405,7 +406,7 @@ unfurlRoutes.get('/img', requireAuth, async (c) => {
   const parsed = UnfurlInput.safeParse({ url: raw });
   if (!parsed.success) throw new HttpError(400, 'validation', 'Плохая ссылка');
   await rateLimit(db, `img:${c.get('user').id}`, 300, 3600, now());
-  // Раунд атак №43: гостевые аккаунты бесплатны, поэтому лимит «на пользователя» не держит трафик — с одного IP
+  // Гостевые аккаунты бесплатны, поэтому лимит «на пользователя» не держит трафик — с одного IP
   // можно было прокачать через функцию 100+ ГБ в час и выбить месячный лимит бесплатного хостинга. Бюджет в КБ:
   // сначала проверка (cost 0), после загрузки — списание по фактическому размеру. Сверх бюджета фронт показывает заглушку.
   const ipKey = `img-kb:${clientIp(c)}`;

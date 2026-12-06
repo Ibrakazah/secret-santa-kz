@@ -238,7 +238,7 @@ export function openRouterClient(apiKey: string, publicUrl: string) {
           }),
         });
         if (!res.ok) throw new Error(`openrouter ${res.status}`);
-        const data: any = await res.json();
+        const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] } | null;
         const content = data?.choices?.[0]?.message?.content;
         if (typeof content !== 'string') throw new Error('empty');
         return content;

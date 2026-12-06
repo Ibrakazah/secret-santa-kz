@@ -146,18 +146,21 @@ export async function enqueue(
   return row.id;
 }
 
+type ClaimedRow = { id: unknown; url: unknown };
+
 /** Атомарно выдаёт одно ожидающее задание; параллельные агенты не получат одно и то же (skip locked). */
 export async function claimOne(db: DB, now: Date): Promise<{ id: string; url: string } | null> {
   const fresh = new Date(now.getTime() - PENDING_TTL_SEC * 1000).toISOString();
-  const res: any = await db.execute(sql`
+  // node-postgres отдаёт { rows }, PGlite в части версий — сразу массив; разбираем обе формы
+  const res = (await db.execute(sql`
     update relay_jobs set status = 'claimed', claimed_at = ${now.toISOString()}::timestamptz
     where id = (
       select id from relay_jobs
       where status = 'pending' and created_at > ${fresh}::timestamptz
       order by created_at limit 1 for update skip locked
     )
-    returning id, url`);
-  const row = (res.rows ?? res)[0];
+    returning id, url`)) as unknown as { rows?: ClaimedRow[] } | ClaimedRow[];
+  const row = (Array.isArray(res) ? res : res.rows ?? [])[0];
   return row ? { id: String(row.id), url: String(row.url) } : null;
 }
 

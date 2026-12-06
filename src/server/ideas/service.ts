@@ -61,8 +61,9 @@ export async function syncIdeas(deps: Pick<Deps, 'db' | 'env' | 'now' | 'fetchId
   let raw: string;
   try {
     raw = await (deps.fetchIdeasSource ?? defaultFetch)(url);
-  } catch (e: any) {
-    throw new HttpError(502, 'internal', `Не удалось получить базу идей: ${String(e?.message ?? e).slice(0, 120)}`);
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    throw new HttpError(502, 'internal', `Не удалось получить базу идей: ${reason.slice(0, 120)}`);
   }
   let json: unknown;
   try {
@@ -90,7 +91,7 @@ export async function syncIdeas(deps: Pick<Deps, 'db' | 'env' | 'now' | 'fetchId
       if (!old) {
         await tx.insert(giftIdeas).values({ ...row, updatedAt: now });
         counts.imported++;
-      } else if (Object.entries(row).some(([k, v]) => (old as any)[k] !== v)) {
+      } else if ((Object.keys(row) as (keyof typeof row)[]).some((k) => old[k] !== row[k])) {
         await tx.update(giftIdeas).set({ ...row, updatedAt: now }).where(eq(giftIdeas.id, i.id));
         counts.updated++;
       }

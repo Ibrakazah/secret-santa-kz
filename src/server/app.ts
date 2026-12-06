@@ -4,6 +4,10 @@ import { HttpError, isUuid, safeEqual, clientIp, requestCtx, type AppEnv, type D
 import { auth } from './routes/auth.js';
 import { tgapp } from './routes/tgapp.js';
 import { groupsRoutes } from './routes/groups.js';
+import { invitesRoutes } from './routes/invites.js';
+import { inviteListRoutes } from './routes/inviteList.js';
+import { membersRoutes } from './routes/members.js';
+import { drawRoutes } from './routes/draw.js';
 import { wishlistRoutes } from './routes/wishlist.js';
 import { botsRoutes } from './routes/bots.js';
 import { unfurlRoutes } from './routes/unfurl.js';
@@ -11,6 +15,10 @@ import { relayRoutes } from './routes/relay.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { ideasRoutes } from './routes/ideas.js';
 import { pairsRoutes } from './pairs/routes.js';
+import { chatRoutes } from './pairs/chat.js';
+import { revealRoutes } from './pairs/revealRoutes.js';
+import { thanksRoutes } from './pairs/thanks.js';
+import { giftIdeasRoutes } from './pairs/giftIdeas.js';
 import { poolsRoutes } from './pairs/pools.js';
 import { deliveryRoutes } from './pairs/delivery.js';
 import { elfRoutes } from './pairs/elf.js';
@@ -22,8 +30,10 @@ import { flushOutbox } from './notify/events.js';
 
 const BOOT_HEADER = 'x-santa-booting';
 /** Ошибка именно установки соединения с базой (не запроса): данные точно не менялись, повтор безопасен даже для POST. */
+type ErrorLike = { code?: unknown; message?: unknown; cause?: unknown } | null | undefined;
 export function isConnectError(err: unknown): boolean {
-  for (let e: any = err, i = 0; e && i < 4; e = e.cause, i++) {
+  // драйвер заворачивает исходную ошибку в cause — смотрим несколько уровней
+  for (let e = err as ErrorLike, i = 0; e && i < 4; e = e.cause as ErrorLike, i++) {
     if (e.code === 'ECONNREFUSED' || e.code === 'ENOTFOUND') return true;
     if (typeof e.message === 'string' && /timeout exceeded when trying to connect|Connection terminated due to connection timeout/i.test(e.message)) return true;
   }
@@ -85,7 +95,7 @@ export function createApp(deps: Deps) {
 
   app.onError((err, c) => {
     if (err instanceof HttpError) {
-      return c.json({ error: { code: err.code, message: err.message, details: err.details } }, err.status as any);
+      return c.json({ error: { code: err.code, message: err.message, details: err.details } }, err.status);
     }
     console.error(err);
     // База не ответила на соединение (холодный старт Neon): запрос до данных не дошёл — клиент безопасно повторит (lib/api.ts)
@@ -132,9 +142,17 @@ export function createApp(deps: Deps) {
   app.route('/', auth);
   app.route('/', tgapp);
   app.route('/', groupsRoutes);
+  app.route('/', invitesRoutes);
+  app.route('/', inviteListRoutes);
+  app.route('/', membersRoutes);
+  app.route('/', drawRoutes);
   app.route('/', wishlistRoutes);
   app.route('/', botsRoutes);
   app.route('/', pairsRoutes);
+  app.route('/', chatRoutes);
+  app.route('/', revealRoutes);
+  app.route('/', thanksRoutes);
+  app.route('/', giftIdeasRoutes);
   app.route('/', poolsRoutes);
   app.route('/', deliveryRoutes);
   app.route('/', elfRoutes);

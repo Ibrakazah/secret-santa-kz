@@ -49,6 +49,7 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(c.req.header('x-telegram-bot-api-secret-token'), env.TELEGRAM_WEBHOOK_SECRET)) {
     return c.body(null, 401);
   }
+  // Обновление от Telegram — чужой JSON: каждое поле ниже проверяется typeof/isSafeInteger, поэтому any
   const update: any = await c.req.json().catch(() => ({}));
   const msg = update?.message;
   // Только личный чат с самим пользователем: группа как адрес уведомлений разослала бы пары всем её участникам.

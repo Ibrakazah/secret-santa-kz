@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { asLang, sx } from '../i18n.js';
 import { MockLoginInput, MockRegisterInput, PatchMeInput, RegisterInput, LoginInput, ChangePasswordInput, ResetRequestInput, ResetConfirmInput, type Me, type AuthConfig } from '../../shared/api.js';
 import { users, tgLinkTokens, groups, memberships, sessions, passwordResets } from '../db/schema.js';
-import { body, createSession, currentUser, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type Env, type SessionUser } from '../http.js';
+import { body, createSession, currentUser, destroySession, requireAuth, notFound, conflict, rateLimit, clientIp, HttpError, isCurator, type AppEnv, type C, type Env, type SessionUser } from '../http.js';
 import { deleteAccount } from '../account/index.js';
 import { forbidDemoAccountDeletion } from '../bots/demoGuard.js';
 
@@ -32,7 +32,7 @@ export const toMe = (u: MeSource, env: Env): Me => ({
 
 export const auth = new Hono<AppEnv>();
 
-const mockOnly = (c: any) => {
+const mockOnly = (c: C) => {
   if (c.get('deps').env.AUTH_MODE !== 'mock') throw notFound();
 };
 
@@ -158,7 +158,7 @@ auth.patch('/me', requireAuth, async (c) => {
       .limit(1);
     if (busy) throw conflict('Имя нельзя менять, пока идёт игра: после жеребьёвки и до раскрытия оно скрывается в чатах. Аватар поменять можно.');
   }
-  // Раунд атак №46: язык общего демо-героя не сохраняем — иначе один проверяющий переключил KZ, и следующий
+  // Язык общего демо-героя не сохраняем — иначе один проверяющий переключил KZ, и следующий
   // на чистом браузере получал казахский интерфейс. Язык демо-входа живёт только на устройстве.
   const set = c.get('user').isDemo ? { ...input, lang: undefined } : input;
   if (!Object.values(set).some((v) => v !== undefined)) return c.json(toMe(c.get('user'), c.get('deps').env));
@@ -205,7 +205,7 @@ const RESET_ATTEMPTS = 5;
 const codeHash = (userId: string, code: string) => createHash('sha256').update(`${userId}:${code}`).digest('hex');
 
 /** Все сессии пользователя закрываются, кроме новой: сменили пароль — чужие входы (если были) больше не действуют. */
-async function relogin(c: any, userId: string) {
+async function relogin(c: C, userId: string) {
   await c.get('deps').db.delete(sessions).where(eq(sessions.userId, userId));
   await createSession(c, userId);
 }

@@ -35,7 +35,7 @@ export function verifyInitData(initData: string, botToken: string, nowMs: number
   const nowSec = Math.floor(nowMs / 1000);
   if (nowSec - authDate > INITDATA_MAX_AGE_SEC || authDate - nowSec > INITDATA_MAX_FUTURE_SEC) return bad('expired');
 
-  let u: any;
+  let u: { id?: unknown; first_name?: unknown; is_bot?: unknown } | null;
   try {
     u = JSON.parse(params.get('user') ?? '');
   } catch {
@@ -43,7 +43,7 @@ export function verifyInitData(initData: string, botToken: string, nowMs: number
   }
   const id = u?.id;
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return bad('user.id');
-  return { ok: true, authDate, user: { id, firstName: typeof u.first_name === 'string' ? u.first_name : '', isBot: u.is_bot === true } };
+  return { ok: true, authDate, user: { id, firstName: typeof u?.first_name === 'string' ? u.first_name : '', isBot: u?.is_bot === true } };
 }
 
 /** Имя для аккаунта из first_name: без @, без управляющих символов, до 40 знаков. */

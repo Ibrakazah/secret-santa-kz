@@ -31,12 +31,15 @@ const two = (n: number) => String(n).padStart(2, '0');
 export const wbBase = (basket: number, nm: number) =>
   `https://basket-${two(basket)}.wbbasket.ru/vol${Math.floor(nm / 1e5)}/part${Math.floor(nm / 1e3)}/${nm}`;
 
-async function findBasket(nm: number, get: Fetch): Promise<{ basket: number; card: any }> {
+/** Поля card.json, которые мы читаем; остальное WB меняет как хочет, поэтому всё unknown и приводится на месте. */
+type WbCard = { imt_name?: unknown; nm_id?: unknown; selling?: { brand_name?: unknown }; media?: { photo_count?: unknown } };
+
+async function findBasket(nm: number, get: Fetch): Promise<{ basket: number; card: WbCard }> {
   const vol = Math.floor(nm / 1e5);
   const tryOne = async (b: number) => {
-    const card = JSON.parse(await get(`${wbBase(b, nm)}/info/ru/card.json`));
+    const card: WbCard | null = JSON.parse(await get(`${wbBase(b, nm)}/info/ru/card.json`));
     if (!card?.imt_name && !card?.nm_id) throw new Error('empty');
-    return { basket: b, card };
+    return { basket: b, card: card as WbCard };
   };
   const cached = basketCache.get(vol);
   if (cached) {
@@ -51,7 +54,7 @@ async function findBasket(nm: number, get: Fetch): Promise<{ basket: number; car
   const g = guessBasket(vol);
   const near = [g, g + 1, g - 1, g + 2, g - 2].filter((b) => b >= 1 && b <= MAX_BASKET);
   const all = Array.from({ length: MAX_BASKET }, (_, i) => i + 1).filter((b) => !near.includes(b));
-  let found: { basket: number; card: any };
+  let found: { basket: number; card: WbCard };
   try {
     found = await Promise.any(near.map(tryOne));
   } catch {

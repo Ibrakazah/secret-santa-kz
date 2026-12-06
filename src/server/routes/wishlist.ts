@@ -5,7 +5,7 @@ import { cleanInterestDetails } from '../../shared/quiz.js';
 import type { DBorTx } from '../db/index.js';
 import { memberships, wishlistItems } from '../db/schema.js';
 import { convert } from '../../shared/stores.js';
-import { body, requireAuth, notFound, isUuid, HttpError, type AppEnv } from '../http.js';
+import { body, requireAuth, notFound, isUuid, HttpError, type AppEnv, type C } from '../http.js';
 import { wishlistOwner } from './bots.js';
 
 export const wishlistRoutes = new Hono<AppEnv>();
@@ -96,17 +96,17 @@ wishlistRoutes.post('/groups/:id/wishlist/items', requireAuth, async (c) => {
   return c.json(toItem(row), 201);
 });
 
-async function ownItem(c: any) {
+async function ownItem(c: C) {
   const { db } = c.get('deps');
   const { group, userId } = await wishlistOwner(c, db);
-  const itemId = c.req.param('itemId');
+  const itemId = c.req.param('itemId') ?? '';
   if (!isUuid(itemId)) throw notFound('Позиция не найдена');
   const [row] = await db
     .select()
     .from(wishlistItems)
     .where(and(eq(wishlistItems.id, itemId), eq(wishlistItems.groupId, group.id), eq(wishlistItems.userId, userId)));
   if (!row) throw notFound('Позиция не найдена');
-  return row as typeof wishlistItems.$inferSelect;
+  return row;
 }
 
 wishlistRoutes.patch('/groups/:id/wishlist/items/:itemId', requireAuth, async (c) => {

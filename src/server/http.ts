@@ -1,11 +1,12 @@
 import { timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context, MiddlewareHandler } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ErrorCode } from '../shared/api.js';
-import type { DB } from './db/index.js';
+import type { DB, DBorTx } from './db/index.js';
 import { sessions, users, groups, memberships, rateLimits } from './db/schema.js';
 
 // ---------- зависимости ----------
@@ -55,7 +56,7 @@ export type C = Context<AppEnv>;
 
 // ---------- ошибки ----------
 export class HttpError extends Error {
-  constructor(public status: number, public code: ErrorCode, message: string, public details?: unknown) {
+  constructor(public status: ContentfulStatusCode, public code: ErrorCode, message: string, public details?: unknown) {
     super(message);
   }
 }
@@ -74,12 +75,12 @@ export async function body<T extends z.ZodTypeAny>(c: C, schema: T): Promise<z.o
       throw new HttpError(400, 'validation', 'Некорректный JSON');
     }
   }
-  const r = schema.safeParse(raw);
-  if (!r.success) {
-    const issue = r.error.issues[0];
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
     throw new HttpError(400, 'validation', issue?.message ?? 'Некорректные данные', { path: issue?.path });
   }
-  return r.data;
+  return parsed.data;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,15 +149,24 @@ export async function loadMember(db: DB, groupId: string, userId: string) {
     .innerJoin(memberships, and(eq(memberships.groupId, groups.id), eq(memberships.userId, userId)))
     .where(eq(groups.id, groupId))
     .limit(1);
-  const r = rows[0];
-  if (!r || r.m.ghost) throw notFound('Группа не найдена');
-  return { group: r.g, membership: r.m, isOrganizer: r.g.organizerId === userId };
+  const row = rows[0];
+  if (!row || row.m.ghost) throw notFound('Группа не найдена');
+  return { group: row.g, membership: row.m, isOrganizer: row.g.organizerId === userId };
 }
 
 export async function loadOrganizer(db: DB, groupId: string, userId: string) {
-  const r = await loadMember(db, groupId, userId);
-  if (!r.isOrganizer) throw forbidden('Это может только организатор');
-  return r;
+  const access = await loadMember(db, groupId, userId);
+  if (!access.isOrganizer) throw forbidden('Это может только организатор');
+  return access;
+}
+
+/** Живые участники группы (без призраков удалённых аккаунтов) — то, что упирается в MEMBERS_MAX. */
+export async function countMembers(db: DBorTx, groupId: string) {
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(memberships)
+    .where(and(eq(memberships.groupId, groupId), eq(memberships.ghost, false)));
+  return Number(n);
 }
 
 // ---------- лимиты (в БД: серверлесс не держит память) ----------
@@ -217,7 +227,7 @@ export const AI_GLOBAL_DAY = 300;
 export const AI_PER_IP_DAY = 40;
 
 /**
- * Раунд атак №44: бюджет ИИ — сначала лимит IP (не тратит общий), потом общий потолок.
+ * Бюджет ИИ: сначала лимит IP (отказ по нему не тратит общий потолок), потом общий потолок.
  * Вне запроса (cron, тесты без контекста) — только общий потолок.
  */
 export async function aiBudget(db: DB, now: Date) {

@@ -72,7 +72,7 @@ const jsonOf = (raw: string) => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastI
 export function parseSurvey(raw: string): { questions: ElfQuestion[]; target: number } | null {
   try {
     const j = jsonOf(raw);
-    const questions: ElfQuestion[] = (Array.isArray(j?.questions) ? j.questions : []).map((x: any) => ({
+    const questions: ElfQuestion[] = (Array.isArray(j?.questions) ? j.questions : []).map((x: { q?: unknown; options?: unknown } | null) => ({
       q: clip(x?.q, 140),
       options: (Array.isArray(x?.options) ? x.options : []).map((o: unknown) => clip(o, 50)).filter(Boolean).slice(0, 4),
     }));

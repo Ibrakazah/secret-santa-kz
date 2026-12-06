@@ -1,7 +1,7 @@
 // Корпоративный режим (ADR-36): импорт списка участников, персональные ссылки, отметка «вступил», большие группы.
 import { describe, it, expect } from 'vitest';
 import { setup, makeGroup, Client } from './helpers';
-import { parseInviteList } from '../src/server/routes/groups';
+import { parseInviteList } from '../src/server/routes/inviteList';
 import { draw, cryptoRng } from '../src/server/draw/algorithm';
 import { csvCell } from '../src/web/lib/csv';
 

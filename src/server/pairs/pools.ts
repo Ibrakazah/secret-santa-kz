@@ -102,7 +102,7 @@ poolsRoutes.post('/groups/:id/pools', requireAuth, async (c) => {
   const { group } = await loadMember(db, c.req.param('id'), me);
   drawnOnly(group);
   await rateLimit(db, `pool:${me}`, 20, 3600, now());
-  // раунд атак №42: «удалить и открыть заново» каждый раз уведомляет всю группу — не больше 3 открытий в сутки на Санту в группе
+  // «удалить и открыть заново» каждый раз уведомляет всю группу — не больше 3 открытий в сутки на Санту в группе
   await rateLimit(db, `pool-open:${group.id}:${me}`, POOL_OPENS_PER_DAY, 86400, now());
   const a = await asGiver(db, group.id, me);
   if (!a) throw notFound('Сначала нужна жеребьёвка');

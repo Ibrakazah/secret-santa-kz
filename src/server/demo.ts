@@ -159,7 +159,7 @@ async function ensureDemoUsers(db: DB) {
     const found = await db.select({ id: users.id }).from(users).where(and(eq(users.isDemo, true), eq(users.name, d.name)));
     if (!found.length) await db.insert(users).values({ name: d.name, avatar: d.avatar, isDemo: true });
   }
-  // язык, сохранённый демо-герою до раунда атак №46, — обратно на русский: на нём сервер пишет идеи и уведомления
+  // язык, сохранённый демо-герою раньше (пока его ещё запоминали), — обратно на русский: на нём сервер пишет идеи и уведомления
   await db.update(users).set({ lang: 'ru' }).where(eq(users.isDemo, true));
 }
 

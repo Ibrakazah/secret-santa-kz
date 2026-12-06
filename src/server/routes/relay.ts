@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { HttpError, safeEqual, isUuid, type AppEnv } from '../http.js';
+import { HttpError, safeEqual, isUuid, type AppEnv, type C } from '../http.js';
 import { relayJobs } from '../db/schema.js';
 import { RelayResult, claimOne, relayTuning, putCache, relayableUrl, touchHeartbeat } from '../market/relay.js';
 
@@ -23,9 +23,9 @@ relayRoutes.use('/relay/*', async (c, next) => {
 });
 
 /** JSON с жёстким лимитом размера: по заголовку и по фактической длине. */
-async function limited<T extends z.ZodTypeAny>(c: any, schema: T, max: number): Promise<z.output<T>> {
+async function limited<T extends z.ZodTypeAny>(c: C, schema: T, max: number): Promise<z.output<T>> {
   if (Number(c.req.header('content-length') ?? 0) > max) throw new HttpError(413, 'validation', 'Слишком большое тело запроса');
-  const text: string = await c.req.text();
+  const text = await c.req.text();
   if (text.length > max) throw new HttpError(413, 'validation', 'Слишком большое тело запроса');
   let raw: unknown = {};
   try {

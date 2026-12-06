@@ -5,7 +5,7 @@
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
 import { users, sessions, memberships, groups, wishlistItems, tgLinkTokens, catalogReports, thanks, deliveryPrefs, pools, poolContributions, santaGuesses } from '../db/schema.js';
-import { removeMember } from '../routes/groups.js';
+import { removeMember } from '../routes/members.js';
 import { purgeBots } from '../bots/store.js';
 import { asGiver, asReceiver } from '../pairs/store.js';
 import { onRecipientGone } from '../notify/events.js';
