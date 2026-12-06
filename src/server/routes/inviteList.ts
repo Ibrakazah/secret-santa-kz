@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { InviteImportInput, INVITES_MAX, type InviteList } from '../../shared/api.js';
 import { MEMBERS_MAX } from '../../shared/limits.js';
 import type { DBorTx } from '../db/index.js';
-import { groups, users, groupInvites } from '../db/schema.js';
+import { groups, users, groupInvites, memberships } from '../db/schema.js';
 import { body, requireAuth, loadOrganizer, notFound, conflict, HttpError, isUuid, rateLimit, countMembers, type AppEnv } from '../http.js';
 import { randomCode } from './groups.js';
 
@@ -96,9 +96,17 @@ inviteListRoutes.post('/groups/:id/invites/import', requireAuth, async (c) => {
     if (existing.length + fresh.length > INVITES_MAX) {
       throw new HttpError(400, 'validation', `В списке группы может быть не больше ${INVITES_MAX} человек`);
     }
-    // вступившие по списку уже среди участников, остальные займут места, когда перейдут по ссылке
+    // вступившие по списку уже среди участников, остальные займут места, когда перейдут по ссылке.
+    // Строку с именем того, кто уже в группе (организатор в своём списке, вступил по общему коду),
+    // не считаем второй раз: иначе ложный отказ. Жёсткий потолок всё равно держит вступление.
     const members = await countMembers(tx, group.id);
-    const waiting = existing.filter((e) => !e.joined).length + fresh.length;
+    const memberRows = await tx
+      .select({ name: users.name })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(and(eq(memberships.groupId, group.id), eq(memberships.ghost, false)));
+    const memberNames = new Set(memberRows.map((m) => m.name.trim().toLowerCase()));
+    const waiting = [...existing.filter((e) => !e.joined), ...fresh].filter((r) => !memberNames.has(r.name.trim().toLowerCase())).length;
     if (fresh.length && members + waiting > MEMBERS_MAX) {
       throw conflict(`В группе может быть не больше ${MEMBERS_MAX} участников: сейчас ${members}, ещё ${waiting} в списке ждут вступления. Уберите часть строк`);
     }
