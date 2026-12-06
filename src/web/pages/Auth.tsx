@@ -129,28 +129,8 @@ export function AuthPage() {
             <p className="muted">
               {invite
                 ? t('По приглашению войдите под своим именем — форма ниже. Демо-герои вступают только в демо-группы.')
-                : t('Выберите любого героя — пароль не нужен.')}
+                : t('Демо-вход: выберите героя, пароль не нужен. Для своей группы — войдите под своим именем.')}
             </p>
-            {users.isPending && <Spinner />}
-            {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
-            {users.data && (
-              <div className="user-grid">
-                {users.data.map((u) => (
-                  <button
-                    key={u.id}
-                    className="user-tile"
-                    disabled={login.isPending}
-                    onClick={() => {
-                      setBusyId(u.id);
-                      login.mutate(u.id);
-                    }}
-                  >
-                    <Avatar id={u.avatar} size={64} />
-                    <span>{busyId === u.id ? t('Входим…') : u.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             <details className="auth-own" open={invite || undefined}>
               <summary>{t('Войти под своим именем')}</summary>
               <form
@@ -182,6 +162,26 @@ export function AuthPage() {
                 {!name.trim() && <small className="muted">{t('Осталось: имя')}</small>}
               </form>
             </details>
+            {users.isPending && <Spinner />}
+            {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
+            {users.data && (
+              <div className="user-grid">
+                {users.data.map((u) => (
+                  <button
+                    key={u.id}
+                    className="user-tile"
+                    disabled={login.isPending}
+                    onClick={() => {
+                      setBusyId(u.id);
+                      login.mutate(u.id);
+                    }}
+                  >
+                    <Avatar id={u.avatar} size={64} />
+                    <span>{busyId === u.id ? t('Входим…') : u.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         )}
         {tab === 'email' && resetting && <ResetPassword initialEmail={email} next={next} onBack={() => setResetting(false)} />}

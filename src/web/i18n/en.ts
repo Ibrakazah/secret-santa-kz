@@ -120,7 +120,7 @@ export const en: Record<string, string> = {
   'Выбрать героя': 'Pick a character',
   'По почте': 'With email',
   'Войти как…': 'Sign in as…',
-  'Выберите любого героя — пароль не нужен.': 'Pick any character — no password needed.',
+  'Демо-вход: выберите героя, пароль не нужен. Для своей группы — войдите под своим именем.': 'Demo sign-in: pick a character, no password needed. For your own group, sign in with your own name.',
   'Входим…': 'Signing in…',
   'Войти под своим именем': 'Sign in with your own name',
   'Как вас зовут': 'What\'s your name',

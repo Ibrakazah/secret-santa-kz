@@ -182,3 +182,13 @@ describe('мелочи: пароль для саней с клавиатуры',
     expect(matchesSecret('sant')).toBe(false);
   });
 });
+
+describe('тестовая защита: экран входа', () => {
+  it('«Войти под своим именем» стоит над демо-героями, герои подписаны как демо-вход', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/web/pages/Auth.tsx', import.meta.url), 'utf8');
+    expect(src.indexOf('className="auth-own"')).toBeGreaterThan(0);
+    expect(src.indexOf('className="auth-own"')).toBeLessThan(src.indexOf('className="user-grid"'));
+    expect(src).toContain('Демо-вход: выберите героя');
+  });
+});

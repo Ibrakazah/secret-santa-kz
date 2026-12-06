@@ -24,7 +24,7 @@
 .auth-step-ico svg { width: 22px; height: 22px; }
 .auth-note { color: var(--snow-2); font-size: var(--fs-small); margin: 0; max-width: 32ch; text-wrap: pretty; }
 .auth-panel { min-width: 0; }
-.auth-own { border-top: 1px dashed var(--paper-edge); padding-top: var(--sp-3); margin-top: var(--sp-4); }
+.auth-own { border-bottom: 1px dashed var(--paper-edge); padding-bottom: var(--sp-3); margin-bottom: var(--sp-3); }
 .auth-own summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 800; color: var(--cran-2); list-style: none; }
 .auth-own summary::-webkit-details-marker { display: none; }
 .auth-own summary::after { content: ""; width: 8px; height: 8px; margin-left: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform var(--d-base) var(--ease-out); }
