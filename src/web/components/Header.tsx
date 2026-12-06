@@ -66,9 +66,9 @@ function Garland() {
       {Array.from({ length: n }, (_, k) => {
         const x = k * s + s / 2;
         return (
-          <g key={k} className="bulb-lamp" style={{ ['--i' as string]: k, color: BULB_COLORS[k % 4] }} onPointerDown={(e) => ring(k, e.currentTarget)}>
+          <g key={k} className="bulb-lamp" style={{ ['--i' as string]: k, color: BULB_COLORS[k % 4] }} onPointerUp={(e) => ring(k, e.currentTarget)}>
             {/* невидимая зона касания пошире самой лампочки: на телефоне в 8 px не попасть */}
-            <rect className="bulb-hit" x={x - s / 2} y="0" width={s} height="24" fill="transparent" />
+            <rect className="bulb-hit" x={x - s / 2} y="0" width={s} height="20" fill="transparent" />
             <rect x={x - 2} y="5.5" width="4" height="3" rx="1" fill="#2c4a42" />
             <ellipse className="bulb-glass" cx={x} cy="13.5" rx="4" ry="5.5" fill="currentColor" />
           </g>

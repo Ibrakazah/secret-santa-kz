@@ -11,7 +11,7 @@ import { useGuess } from '../group/Guess';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from '../components/RevealFx';
-import { countStep } from '../lib/easter';
+import { countStep, countable } from '../lib/easter';
 import { Spinner, ErrorBox } from '../components/Ui';
 import { chime } from '../lib/sound';
 import { useTitle } from '../lib/title';
@@ -162,35 +162,37 @@ function Stat({ value, label }: { value: string | number; label: string }) {
   );
 }
 
-/** Числа на проекторе «докручиваются» до значения (раз при появлении и при каждом росте); «3/5» — по числителю. */
+/** Числа на проекторе «докручиваются» до значения (раз при появлении и при каждом росте); «3/5» — по числителю. «3 + 2» и прочее — как есть. */
 function CountUp({ value }: { value: string | number }) {
   const text = String(value);
-  const m = text.match(/^(\d+)(.*)$/);
-  const target = m ? Number(m[1]) : 0;
+  const m = countable(text);
+  const target = m ? m.n : 0;
   const [shown, setShown] = useState(() => (prefersReducedMotion() ? target : 0));
-  const from = useRef(0);
+  // с какого числа крутить дальше — с того, что сейчас на экране (а не с прошлой цели: иначе число прыгает назад)
+  const onScreen = useRef(shown);
   useEffect(() => {
-    if (!m || prefersReducedMotion()) return setShown(target);
-    const start = from.current;
+    if (!m || prefersReducedMotion()) {
+      onScreen.current = target;
+      return setShown(target);
+    }
+    const start = onScreen.current;
     const t0 = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const p = Math.min(1, (now - t0) / 900);
-      setShown(start + countStep(target - start, p));
+      const v = start + countStep(target - start, p);
+      onScreen.current = v;
+      setShown(v);
       if (p < 1) raf = requestAnimationFrame(tick);
-      else from.current = target;
     };
     raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      from.current = target;
-    };
+    return () => cancelAnimationFrame(raf);
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return <>{text}</>;
   return (
     <>
       {shown}
-      {m[2]}
+      {m.rest}
     </>
   );
 }

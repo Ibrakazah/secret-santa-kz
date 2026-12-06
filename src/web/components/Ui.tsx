@@ -1,5 +1,6 @@
 import { haptic } from '../lib/telegram';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { errMsg } from '../lib/api';
 
 import { t } from '../i18n';
@@ -49,15 +50,21 @@ export function Switch({
   hint?: string;
   disabled?: boolean;
 }) {
+  // волна — только в момент включения, а не при каждой загрузке уже включённого переключателя
+  const [wave, setWave] = useState(false);
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      className={`switch ${checked ? 'on' : ''}`}
+      className={`switch ${checked ? 'on' : ''} ${wave ? 'just-on' : ''}`}
+      onAnimationEnd={() => setWave(false)}
       onClick={() => {
         // включение — маленькое событие («Подарок куплен!»): лёгкий отклик телефона, вспышку рисует CSS
-        if (!checked) haptic('success');
+        if (!checked) {
+          haptic('success');
+          setWave(true);
+        }
         onChange(!checked);
       }}
       disabled={disabled}

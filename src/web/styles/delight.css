@@ -26,7 +26,7 @@
   /* переключатель («Подарок куплен», «получен»): пружинная ручка, при нажатии сплющивается, при включении — волна и точка */
   .switch-knob { transition: transform .38s var(--ease-spring), scale .15s; }
   .switch:active:not(:disabled) .switch-knob { scale: 1.25 .88; }
-  .switch.on .switch-track { animation: sw-wave .7s ease-out; }
+  .switch.on.just-on .switch-track { animation: sw-wave .7s ease-out; }
   .switch-knob::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--green); scale: 0; transition: scale .3s var(--ease-spring) .1s; }
   .switch.on .switch-knob::after { scale: 1; }
   @keyframes sw-wave { from { box-shadow: 0 0 0 0 rgba(79, 178, 134, .65); } to { box-shadow: 0 0 0 14px rgba(79, 178, 134, 0); } }

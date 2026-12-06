@@ -161,6 +161,15 @@ describe('мелочи: пасхалка с санями и счётчики в�
     expect(mid).toBeGreaterThan(6); // ease-out: к середине больше половины
     expect(mid).toBeLessThan(12);
   });
+
+  it('раунд атак №31: на проекторе «докручиваются» только «12» и «3/5», а «3 + 2» — нет (иначе мелькает «0 + 2»)', async () => {
+    const { countable } = await import('../src/web/lib/easter');
+    expect(countable('12')).toEqual({ n: 12, rest: '' });
+    expect(countable('3/5')).toEqual({ n: 3, rest: '/5' });
+    expect(countable('3 + 2')).toBeNull();
+    expect(countable('12:30')).toBeNull();
+    expect(countable('3.5')).toBeNull();
+  });
 });
 
 describe('мелочи: пароль для саней с клавиатуры', () => {

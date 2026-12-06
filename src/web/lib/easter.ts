@@ -34,3 +34,9 @@ export function countStep(target: number, progress: number) {
 /** Слова-пароли для саней с клавиатуры (последние набранные буквы, регистр не важен). */
 export const SECRET_WORDS = ['santa', 'санта', 'хохохо', 'hohoho'];
 export const matchesSecret = (typed: string) => SECRET_WORDS.some((w) => typed.endsWith(w));
+
+/** Что можно «докрутить» на проекторе: только «12» или «3/5». «3 + 2», «12:30», «3.5» — нет, иначе на экране мелькают неверные числа («0 + 2»). */
+export function countable(text: string): { n: number; rest: string } | null {
+  const m = text.match(/^(\d+)(\/\d+)?$/);
+  return m ? { n: Number(m[1]), rest: m[2] ?? '' } : null;
+}
