@@ -9,3 +9,12 @@ dist
 test-results
 playwright-report
 .DS_Store
+
+.idea
+.vscode
+*.tmp
+*.bak
+*.tsbuildinfo
+coverage
+npm-debug.log*
+Thumbs.db

@@ -1,6 +1,7 @@
 {
   "name": "secret-santa",
   "private": true,
+  "description": "Тайный Санта: анонимный обмен новогодними подарками — группы, вишлисты, жеребьёвка, анонимный чат",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,web \"tsx watch src/server/dev.ts\" \"vite\"",
