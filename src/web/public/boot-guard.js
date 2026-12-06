@@ -27,7 +27,8 @@
   window.addEventListener('load', function () {
     setTimeout(function () {
       var root = document.getElementById('root');
-      if (root && !root.childElementCount) retry();
+      // индикатор загрузки из index.html (#boot-loader) — тоже «приложение не смонтировалось»
+      if (root && (!root.childElementCount || document.getElementById('boot-loader'))) retry();
     }, 8000);
   });
 })();

@@ -71,3 +71,17 @@
   .tab { min-width: 0; justify-content: center; gap: 4px; padding: 6px; font-size: .8rem; line-height: 1.15; white-space: normal; text-align: left; }
   .tab > svg { flex: none; width: 16px; height: 16px; }
 }
+
+/* ---------- прилипшие вкладки группы на телефоне: компактнее и непрозрачнее ----------
+   Два ряда вкладок под шапкой занимали ~21% экрана, а сквозь полупрозрачный фон (snow.css, .82) просвечивал текст.
+   Фон почти сплошной с размытием и тонкой границей снизу, вкладки чуть ниже (40px — всё ещё удобная цель для пальца).
+   Селектор с [role] — чтобы перебить snow.css, который подключается позже. */
+@media (max-width: 1023px) {
+  .tabs[role="tablist"] {
+    padding-top: 2px; padding-bottom: 6px;
+    background: rgba(10, 22, 48, .97);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .08), 0 6px 14px -8px rgba(0, 0, 0, .6);
+  }
+  .tabs[role="tablist"] .tab { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+}

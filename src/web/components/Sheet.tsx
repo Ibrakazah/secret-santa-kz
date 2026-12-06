@@ -3,6 +3,68 @@ import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 import { t } from '../i18n';
+
+/*
+ * Системное «Назад» закрывает шторку, а не уводит со страницы (на телефоне это главный жест «закрыть»:
+ * раньше он выкидывал из группы на главную и терял черновик). Открытая шторка кладёт в историю запись
+ * с тем же адресом и пометкой sheets: [...id]; «Назад» снимает её — шторка закрывается. Закрыли кнопкой,
+ * Esc или тапом по фону — сами делаем history.back(), чтобы лишних записей не оставалось.
+ * Состояние роутера (key/idx/usr) копируем в запись, поэтому для react-router адрес не меняется.
+ */
+type HState = { sheets?: string[] } & Record<string, unknown>;
+const histState = (): HState => (window.history.state ?? {}) as HState;
+/** Открытые сейчас шторки (запись в истории может пережить шторку, пока не отработал её back()). */
+const liveSheets = new Set<string>();
+
+/** Верхняя запись истории принадлежит открытой шторке (переход из шторки лучше делать с replace). */
+export function sheetOnTop(): boolean {
+  const s = histState().sheets ?? [];
+  return s.length > 0 && liveSheets.has(s[s.length - 1]);
+}
+
+/** Закрыть верхнюю шторку так же, как системным «Назад» (для кнопки «Назад» Telegram). false — шторок нет. */
+export function closeTopSheet(): boolean {
+  if (!sheetOnTop()) return false;
+  window.history.back();
+  return true;
+}
+
+function useBackCloses(open: boolean, id: string, onCloseRef: { current: () => void }) {
+  const ours = useRef(false); // наша запись ещё в истории
+  useEffect(() => {
+    if (!open) return;
+    liveSheets.add(id);
+    const st = histState();
+    const stack = st.sheets ?? [];
+    if (!stack.includes(id)) {
+      const alive = stack.filter((s) => liveSheets.has(s));
+      const next = { ...st, sheets: [...alive, id] };
+      // сверху запись уже закрытой шторки (её back() ещё не отработал) — занимаем её, а не копим записи
+      if (alive.length < stack.length) window.history.replaceState(next, '');
+      else window.history.pushState(next, '');
+    }
+    ours.current = true;
+    const onPop = () => {
+      if (histState().sheets?.includes(id)) return; // сняли шторку поверх нашей — мы остаёмся
+      ours.current = false;
+      onCloseRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      liveSheets.delete(id);
+      // откладываем: в StrictMode эффект тут же перезапустится, и запись нужно сохранить
+      setTimeout(() => {
+        if (liveSheets.has(id) || !ours.current) return;
+        ours.current = false;
+        const s = histState().sheets ?? [];
+        // сверху не наша запись — значит, из шторки ушли на другой адрес: «назад» увёл бы с него
+        if (s[s.length - 1] === id) window.history.back();
+      }, 0);
+    };
+  }, [open, id, onCloseRef]);
+}
+
 /** Нижняя шторка на мобильном, по центру на широком экране. */
 export function Sheet({
   open,
@@ -22,6 +84,7 @@ export function Sheet({
   // onClose часто приходит новой стрелкой на каждый рендер: держим в ref, чтобы эффект не перезапускался
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackCloses(open, titleId, onCloseRef);
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;

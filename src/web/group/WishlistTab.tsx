@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom';
 import { WishQuiz } from './WishQuiz';
 import { Confetti } from '../components/Confetti';
 import { useToast } from '../components/Toast';
-import { plural, priceNoteText } from '../lib/format';
+import { amountInput, plural, priceNoteText } from '../lib/format';
 
 import { locale, t } from '../i18n';
 const isHttp = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
@@ -165,7 +165,8 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
       const body = {
         title: title.trim(),
         comment: comment.trim() || null,
-        url: url.trim() || null,
+        // превью показано по lastFetched: если поле почему-то пустое, сохраняем ссылку, с которой нашли товар
+        url: url.trim() || (found && isHttp(lastFetched.current) ? lastFetched.current : null),
         imageUrl,
         price: price ? Math.round(Number(price)) : null,
         currency: price ? currency ?? groupCurrency : null,
@@ -208,6 +209,11 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
             onChange={(e) => {
               fromShare.current = false;
               setUrl(e.target.value);
+              // ссылку стёрли сами — товар по ней больше не «наш», и при сохранении её не подставляем
+              if (!e.target.value.trim()) {
+                setFound(null);
+                lastFetched.current = '';
+              }
             }}
             onPaste={(e) => {
               const t = e.clipboardData.getData('text');
@@ -227,6 +233,12 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
                 return;
               }
               fromShare.current = false;
+              // голую ссылку кладём в поле сами, а не ждём вставки браузером: в части WebView и клавиатур событие paste
+              // приходит, а input — нет; тогда превью товара появлялось, а в поле (и в сохранённом желании) ссылки не было
+              if (isHttp(t)) {
+                e.preventDefault();
+                setUrl(t.trim());
+              }
               setTimeout(() => unfurl(t), 0);
             }}
             onBlur={(e) => unfurl(e.target.value)}
@@ -288,7 +300,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
           <span>{t('Цена, примерно')}{currency && currency !== groupCurrency ? `, ${currency}` : ''}</span>
           <input className="input" inputMode="numeric" value={price} onChange={(e) => {
               priceTouched.current = true;
-              setPrice(e.target.value.replace(/[^\d]/g, ''));
+              setPrice(amountInput(e.target.value, price));
             }}
             placeholder={t('Необязательно')}
           />

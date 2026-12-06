@@ -77,13 +77,13 @@ function HandPicks({ cats, picks, budget, currency, specific }: { cats: string[]
   return (
     <section className="card stack-sm">
       <div className="card-head">
-        <h2>{specific ? t('Идеи по ответам получателя') : cats.length ? t('Подойдёт по интересам') : t('Идеи под бюджет')}</h2>
+        <h2>{specific ? t('Идеи по ответам получателя') : cats.length ? t('Подойдёт по интересам') : budget > 0 ? t('Идеи под бюджет') : t('Популярные идеи')}</h2>
         <Link className="btn-link" to={`/ideas?budget=${budget}&cur=${currency}&for=${cats.join(',')}`}>
           {t('Все подборки →')}
         </Link>
       </div>
       <p className="muted small">
-        {specific ? t('Получатель рассказал о вкусах в опроснике — идеи построены по его ответам и учитывают «что не дарить».') : cats.length ? t('Угадали по вишлисту получателя и учли «что не дарить».') : t('Подборка по бюджету группы.')}
+        {specific ? t('Получатель рассказал о вкусах в опроснике — идеи построены по его ответам и учитывают «что не дарить».') : cats.length ? t('Угадали по вишлисту получателя и учли «что не дарить».') : budget > 0 ? t('Подборка по бюджету группы.') : t('Подборка популярных идей — в группе нет лимита бюджета.')}
       </p>
       {specific ? (
         grid

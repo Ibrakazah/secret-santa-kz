@@ -4,6 +4,15 @@ import { lang, locale, t } from '../i18n';
 const nf = new Intl.NumberFormat(locale());
 
 /** Сумма в тенге. Если сохранённая сумма в другой валюте (старые данные) — пересчёт с пометкой «≈». */
+/**
+ * Поле суммы: оставляем только цифры. Отрицательное («-500», в том числе вставкой) не превращаем молча в 500 —
+ * такую правку просто не принимаем, в поле остаётся прежнее значение.
+ */
+export function amountInput(raw: string, prev: string): string {
+  if (/[-−–]\s*\d/.test(raw)) return prev;
+  return raw.replace(/\D/g, '');
+}
+
 export function money(amount: number, currency?: string | null) {
   if (currency && currency !== 'KZT') {
     const kzt = convert(amount, currency, 'KZT');

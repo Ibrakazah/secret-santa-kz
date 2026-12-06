@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { GroupDetail } from '../../shared/api';
 import { api } from '../lib/api';
 import { useAct, useMe } from '../lib/hooks';
-import { dateInput, dateRu, localInputToIso, plural } from '../lib/format';
+import { amountInput, dateInput, dateRu, localInputToIso, plural } from '../lib/format';
 import { Switch } from '../components/Ui';
 import { DatePicker, TimePicker, newYearChips, shiftDate } from '../components/DatePicker';
 import { Avatar } from '../components/Avatar';
@@ -135,7 +135,7 @@ export function NewGroupPage() {
                   className="input"
                   inputMode="numeric"
                   value={budget ? nf.format(Number(budget)) : ''}
-                  onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+                  onChange={(e) => setBudget(amountInput(e.target.value, budget).slice(0, 9))}
                   aria-label={t('Своя сумма бюджета в тенге')}
                   placeholder={t('Своя сумма')}
                   autoFocus
@@ -143,6 +143,7 @@ export function NewGroupPage() {
                 <span className="budget-cur" aria-hidden="true">₸</span>
               </div>
             )}
+            {mode === 'custom' && budgetNum === 0 && <small className="muted">{t('Пусто или 0 — без лимита бюджета')}</small>}
           </div>
         </section>
 

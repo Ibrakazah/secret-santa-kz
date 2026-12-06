@@ -19,7 +19,8 @@ export function JoinPage() {
   const join = useAct(() => api<{ groupId: string }>(`/invites/${encodeURIComponent(code)}/join`, { method: 'POST' }), {
     invalidate: [['groups']],
     onSuccess: (r) => nav(`/g/${r.groupId}`),
-    errors: me?.isDemo ? { forbidden: t('Демо-герои вступают только в демо-группы.') } : undefined,
+    // already_drawn здесь значит именно «вступить нельзя» (общий текст — «обновите страницу»)
+    errors: { already_drawn: t('Жеребьёвка уже прошла — вступить нельзя'), ...(me?.isDemo ? { forbidden: t('Демо-герои вступают только в демо-группы.') } : {}) },
   });
   // Демо-герой открыл приглашение настоящей группы: общий аккаунт туда не пускаем (чужие пары) — объясняем и даём войти под своим именем.
   const demoBlocked = !!me?.isDemo && join.error instanceof ApiError && join.error.code === 'forbidden';

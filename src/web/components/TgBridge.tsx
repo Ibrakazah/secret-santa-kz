@@ -5,6 +5,7 @@ import type { Me } from '../../shared/api';
 import { api, errMsg } from '../lib/api';
 import { isMiniApp, startInvite, tgApp, tgTry } from '../lib/telegram';
 import { Snow } from './Snow';
+import { closeTopSheet } from './Sheet';
 
 import { t } from '../i18n';
 const TONE = '#10264d'; // --pine: тон шапки и фона приложения
@@ -121,6 +122,8 @@ export function TgBridge() {
     const bb = tgApp()?.BackButton;
     if (!isMiniApp() || !bb) return;
     const back = () => {
+      // открыта шторка — «Назад» закрывает её, как системный жест, а не уводит со страницы с черновиком
+      if (closeTopSheet()) return;
       // Как прежняя стрелка «Мои группы»: с экранов группы, профиля и приглашения — на главную (а не назад в форму создания).
       const i = (window.history.state as { idx?: number } | null)?.idx ?? 0;
       if (i > 0 && !/^\/(g\/|j\/|profile|groups\/new|curate)/.test(window.location.pathname)) nav(-1);

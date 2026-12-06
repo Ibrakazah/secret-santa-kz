@@ -4,7 +4,7 @@ import type { GroupStatus, Pool, PoolList, WishItem } from '../../shared/api';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
 import { giftBought } from '../lib/sfx';
-import { money } from '../lib/format';
+import { amountInput, money } from '../lib/format';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -160,7 +160,7 @@ function OtherPool({ groupId, pool, open, forMe }: { groupId: string; pool: Pool
             if (n > 0) pledge.mutate(n);
           }}
         >
-          <input className="input pool-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} placeholder={t('Сумма, ₸')} aria-label={t('Сколько скинуться на подарок для {name}', { name: pool.receiver.name })} />
+          <input className="input pool-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(amountInput(e.target.value, amount))} placeholder={t('Сумма, ₸')} aria-label={t('Сколько скинуться на подарок для {name}', { name: pool.receiver.name })} />
           <button className="btn btn-gold btn-sm" disabled={!(n > 0) || n === pool.myAmount || pledge.isPending}>
             {pool.myAmount ? t('Изменить') : t('Скинусь')}
           </button>
@@ -225,7 +225,7 @@ function NewPool({ groupId, wishlist, budget, onDone }: { groupId: string; wishl
       </label>
       <label className="field">
         <span>{t('Сколько нужно собрать, ₸')}</span>
-        <input className="input" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ''))} placeholder="60000" />
+        <input className="input" inputMode="numeric" value={target} onChange={(e) => setTarget(amountInput(e.target.value, target))} placeholder="60000" />
       </label>
       <p className="muted small">
         {t('Ваше имя в сборе не показывается. Но деньги вы будете собирать сами, и те, кто скинется, узнают, что Санта — вы. Получателю сбор не виден до раскрытия.')}

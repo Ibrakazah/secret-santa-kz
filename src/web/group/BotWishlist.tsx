@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Member, Wishlist, WishItem } from '../../shared/api';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
+import { amountInput } from '../lib/format';
 import { Sheet } from '../components/Sheet';
 import { Spinner, ErrorBox } from '../components/Ui';
 import { Icon } from '../components/Icon';
@@ -102,7 +103,7 @@ function Body({ groupId, bot, budget }: { groupId: string; bot: Member; budget: 
         </label>
         <label className="field">
           <span>{t('Цена, ₸')}</span>
-          <input className="input" inputMode="numeric" value={price} placeholder={t('Необязательно')} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} />
+          <input className="input" inputMode="numeric" value={price} placeholder={t('Необязательно')} onChange={(e) => setPrice(amountInput(e.target.value, price))} />
         </label>
         <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || add.isPending}>
           <Icon name="plus" size={18} /> {t('Добавить')}

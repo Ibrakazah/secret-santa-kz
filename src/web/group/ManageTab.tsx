@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { GroupDetail } from '../../shared/api';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
-import { dateInput, dateRu, dateTimeRu, isoToDateTime, localInputToIso, plural } from '../lib/format';
+import { amountInput, dateInput, dateRu, dateTimeRu, isoToDateTime, localInputToIso, plural } from '../lib/format';
 import { DatePicker, TimePicker } from '../components/DatePicker';
 import { RevealTimeField, revealIso, sameReveal, type RevealTimeState } from '../components/RevealTimeField';
 import { Switch } from '../components/Ui';
@@ -70,7 +70,9 @@ function EditGroup({ detail, open, onClose }: { detail: GroupDetail; open: boole
         </label>
         <label className="field">
           <span>{t('Бюджет, ₸')}</span>
-          <input className="input" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ''))} />
+          <input className="input" inputMode="numeric" value={budget} onChange={(e) => setBudget(amountInput(e.target.value, budget))} />
+          {/* 0 и пустое поле сервер понимает как «без лимита» — говорим об этом, а не сохраняем молча */}
+          {!(Number(budget) > 0) && <small className="muted">{t('Пусто или 0 — без лимита бюджета')}</small>}
         </label>
         <div className="field">
           <span>{t('Дата вручения')}</span>

@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import { relTime } from '../lib/format';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
-import { Sheet } from './Sheet';
+import { Sheet, sheetOnTop } from './Sheet';
 import { useToast } from './Toast';
 import { chime, unlockAudio } from '../lib/sound';
 import { SoundToggle } from './SoundToggle';
@@ -226,8 +226,10 @@ function Bell() {
   const close = useCallback(() => setOpen(false), []);
   const pick = (n: NotificationDTO) => {
     if (!n.read) read.mutate([n.id]);
+    // из шторки уходим на место её записи в истории: иначе «Назад» со страницы уведомления вёл бы на пустую запись шторки
+    const replace = sheetOnTop();
     setOpen(false);
-    if (n.link) nav(n.link);
+    if (n.link) nav(n.link, { replace });
   };
   const readAll =
     unread > 0 ? (

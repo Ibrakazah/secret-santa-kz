@@ -21,6 +21,41 @@ const HEADINGS: Record<string, string> = {
   plants: t('Какие растения у вас живут?'),
   beauty: t('Как отдыхаете и заботитесь о себе?'),
 };
+/*
+ * Подписи вопросов в shared/quiz.ts — в третьем лице («Как заваривает»): так их читает Санта в ответах получателя (RecipientTags).
+ * Форму же человек заполняет о себе, а заголовки блоков обращаются к нему на «вы» — поэтому в форме свои подписи.
+ * Ключ — «интерес.вопрос»; нет в карте — подпись из quiz.ts.
+ */
+const FORM_LABELS: Record<string, string> = {
+  'music.genres': t('Какие жанры вам нравятся'),
+  'music.format': t('Что вам приятнее получить'),
+  'music.owned': t('Что у вас уже есть'),
+  'coffee.brew': t('Как завариваете'),
+  'coffee.taste': t('Что любите'),
+  'coffee.owned': t('Что у вас уже есть'),
+  'books.medium': t('Как читаете'),
+  'games.platform': t('На чём играете'),
+  'sport.kind': t('Каким спортом занимаетесь'),
+  'art.craft': t('Чем занимаетесь'),
+  'art.wants': t('Чего не хватает или что хотите попробовать'),
+  'photo.camera': t('Чем снимаете'),
+  'photo.style': t('Что снимаете'),
+  'photo.prints': t('Печатаете ли снимки'),
+  'travel.style': t('Как путешествуете'),
+  'travel.dream': t('Куда мечтаете поехать'),
+  'home.style': t('Какой уют вам нравится'),
+  'home.room': t('Что хотите обновить'),
+  'home.winter': t('Что вам по душе зимой'),
+  'tech.devices': t('Чем пользуетесь'),
+  'tech.like': t('Что вам нравится'),
+  'tech.owned': t('Что у вас уже есть'),
+  'food.likes': t('Что любите'),
+  'food.cooking': t('Как у вас с готовкой'),
+  'beauty.relax': t('Как отдыхаете'),
+  'beauty.scent': t('Какие ароматы вам нравятся'),
+};
+const formLabel = (interestId: string, q: InterestQuestion) => FORM_LABELS[`${interestId}.${q.id}`] ?? t(q.label);
+
 const headingOf = (interestId: string) => HEADINGS[interestId] ?? (CAT.get(interestId) ? t(CAT.get(interestId)!.title) : t('Расскажите подробнее'));
 
 /** Интересы, по которым есть уточняющие вопросы. */
@@ -29,12 +64,12 @@ export const interestsWithQuestions = (interests: string[]) => interests.filter(
 /** Сколько вопросов блока отвечено. */
 export const answeredCount = (a: InterestAnswers | undefined) => Object.values(a ?? {}).filter((v) => (Array.isArray(v) ? v.length > 0 : !!v)).length;
 
-function Question({ q, value, onChange }: { q: InterestQuestion; value: AnswerValue | undefined; onChange: (v: AnswerValue | undefined) => void }) {
+function Question({ q, label, value, onChange }: { q: InterestQuestion; label: string; value: AnswerValue | undefined; onChange: (v: AnswerValue | undefined) => void }) {
   if (q.type === 'text') {
     const s = typeof value === 'string' ? value : '';
     return (
       <label className="field gq-q">
-        <span>{t(q.label)}</span>
+        <span>{label}</span>
         <input
           className="input"
           value={s}
@@ -55,8 +90,8 @@ function Question({ q, value, onChange }: { q: InterestQuestion; value: AnswerVa
     } else onChange(picked[0] === id ? undefined : id);
   };
   return (
-    <div className="field gq-q" role="group" aria-label={t(q.label)}>
-      <span>{t(q.label)}{multi && <small className="gq-hint"> {t('— можно несколько')}</small>}</span>
+    <div className="field gq-q" role="group" aria-label={label}>
+      <span>{label}{multi && <small className="gq-hint"> {t('— можно несколько')}</small>}</span>
       <div className="pick-grid">
         {q.options!.map((o) => (
           <button key={o.id} type="button" className={`pick gq-pick ${picked.includes(o.id) ? 'on' : ''}`} aria-pressed={picked.includes(o.id)} onClick={() => toggle(o.id)}>
@@ -76,6 +111,7 @@ function InterestQuestions({ interestId, answers, onChange }: { interestId: stri
         <Question
           key={q.id}
           q={q}
+          label={formLabel(interestId, q)}
           value={answers?.[q.id]}
           onChange={(v) => {
             const next = { ...(answers ?? {}) };
