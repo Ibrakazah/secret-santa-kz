@@ -3,6 +3,8 @@
 // теги каталога и названия магазинов — каждая видимая строка должна быть в словаре каталога (или в основном) для kk и en.
 import { afterEach, beforeAll, describe, it, expect } from 'vitest';
 import { CATEGORIES } from '../src/shared/gifts';
+import { usableIdea, type IdeaRow } from '../src/shared/ideaSource';
+import ideasSource from './i18n-ideas-source.json';
 import { INTEREST_QUESTIONS } from '../src/shared/quiz';
 import { TEMPLATES } from '../src/shared/ideaTemplates';
 import { BUDGET_BANDS, OCCASION_TAGS, RECIPIENT_TAGS } from '../src/shared/catalog';
@@ -27,6 +29,13 @@ function visible(): Map<string, string> {
       add(g.title, `идея ${g.id}`);
       add(g.why, `идея ${g.id} (why)`);
     }
+  }
+  // база идей santa-ideas (снимок tests/i18n-ideas-source.json): сервер отдаёт из неё русские title/why, фронт переводит их через t().
+  // Кураторские id содержат дефис (hm-candle); id без дефиса — произвольные записи, добавленные вручную в источнике, их не переводим
+  for (const r of ideasSource as IdeaRow[]) {
+    if (!r.id.includes('-') || !usableIdea(r)) continue;
+    add(r.title, `идея источника ${r.id}`);
+    add(r.why, `идея источника ${r.id} (why)`);
   }
   for (const [interest, qs] of Object.entries(INTEREST_QUESTIONS)) {
     for (const q of qs) {
