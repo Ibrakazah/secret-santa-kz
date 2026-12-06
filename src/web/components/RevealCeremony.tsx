@@ -103,9 +103,13 @@ export function RevealCeremony({
   const [skipped, setSkipped] = useState(reduced);
   const fx = useRef<RevealFxHandle>(null);
   const els = useRef<(HTMLElement | null)[]>([]);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onStart?.();
+    // на телефоне коробка с «Развязать бант» оказывалась ниже края экрана: доводим её под шапку
+    const el = stageRef.current;
+    if (el && el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- onStart зовём один раз при монтировании
 
   // салют за карточками включаем, когда подарок открыт, а не сразу при монтировании — иначе он гремел над закрытой коробкой
@@ -190,7 +194,7 @@ export function RevealCeremony({
     <div className="stack rv-ceremony">
       <RevealFx ref={fx} />
       {!reduced && (
-        <div className={`rv-stage ${showCards ? 'rv-stage-out' : ''}`} aria-hidden={showCards}>
+        <div ref={stageRef} className={`rv-stage ${showCards ? 'rv-stage-out' : ''}`} aria-hidden={showCards}>
           <div className={`gu-card rv-present${stage === 'opening' ? ' gu-opening' : ''}`}>
             <div className="gu-stage">
               <div className="gu-box" onClick={unwrap}>

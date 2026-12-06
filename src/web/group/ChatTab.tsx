@@ -227,6 +227,12 @@ function Conversation({
           placeholder={side === 'recipient' ? t('Сообщение получателю…') : t('Ответить Санте…')}
           aria-label={t('Сообщение')}
           onChange={(e) => setText(e.target.value)}
+          // клавиатура телефона выезжает не сразу: потом доводим поле в середину видимой области
+          onFocus={(e) => {
+            const el = e.currentTarget;
+            if (!window.matchMedia?.('(pointer: coarse)').matches) return;
+            setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
