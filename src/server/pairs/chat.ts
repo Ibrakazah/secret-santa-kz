@@ -8,7 +8,7 @@ import type { DBorTx } from '../db/index.js';
 import { body, requireAuth, loadMember, notFound, rateLimit, type AppEnv, type C } from '../http.js';
 import { onMessage } from '../notify/events.js';
 import { asGiver, asReceiver } from './store.js';
-import { botReply, botSantaBuys } from './bots.js';
+import { botReply, botSantaBuys, botSantaReply } from './bots.js';
 import { groupNames } from './redact.js';
 import { giverPair, receiverPair } from './context.js';
 
@@ -122,6 +122,7 @@ chatRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
       .where(eq(assignments.id, pair.id));
     await onMessage(tx, group, pair, iAmGiver, now());
     if (iAmGiver) await botReply(tx, group, pair, now(), clean.text); // получатель-бот отвечает по смыслу, до 6 раз
+    else await botSantaReply(tx, group, pair, now(), clean.text);
     return row;
   });
   return c.json(toMessage(saved, iAmGiver, names), 201);

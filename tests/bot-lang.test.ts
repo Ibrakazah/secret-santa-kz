@@ -114,3 +114,31 @@ describe('эльф в пробной группе: вывод на языке С
     expect(await elf(undefined, 'кофе или чай?')).toMatch(/^Эльф спросил: «Эльфы собирают пожелания/);
   });
 });
+
+describe('бот-Санта в пробной группе отвечает получателю', () => {
+  it('ru и en: ответ приходит, без имён ботов; в группе с другим человеком бот-Санта молчит', async () => {
+    for (const lang of ['ru', 'en'] as const) {
+      const { me, gid } = await trial(lang);
+      expect((await me.post(`/groups/${gid}/chat/santa`, { text: lang === 'en' ? 'Hi Santa!' : 'Привет, Санта!' })).status).toBe(201);
+      const m = (await me.get(`/groups/${gid}/chat/santa`)).json.messages as { mine: boolean; text: string }[];
+      const replies = m.filter((x) => !x.mine).map((x) => x.text);
+      expect(replies).toHaveLength(1);
+      if (lang === 'en') expect(replies[0]).not.toMatch(CYR);
+      noBotNames(replies);
+    }
+    // смешанная группа: мгновенный ответ выдал бы, что Санта — бот
+    const env = await setup();
+    const org = new Client(env.app);
+    await org.post('/auth/mock-register', { name: 'Орг', avatar: 'elf' });
+    const g = (await org.post('/groups/sandbox', { tz: 'Asia/Almaty' })).json.group;
+    const guest = new Client(env.app);
+    await guest.post('/auth/mock-register', { name: 'Человек', avatar: 'elf' });
+    expect((await guest.post(`/invites/${g.inviteCode}/join`)).status).toBe(200);
+    expect((await org.post(`/groups/${g.id}/draw`)).status).toBe(200);
+    for (const c of [org, guest]) {
+      await c.post(`/groups/${g.id}/chat/santa`, { text: 'Привет, Санта!' });
+      const m = (await c.get(`/groups/${g.id}/chat/santa`)).json.messages as { mine: boolean }[];
+      expect(m.filter((x) => !x.mine)).toHaveLength(0);
+    }
+  });
+});

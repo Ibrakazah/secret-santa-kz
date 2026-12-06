@@ -1,6 +1,6 @@
 // Поведение ботов после жеребьёвки. Тексты — детерминированные заготовки, без ИИ.
 // Боты нужны, чтобы организатор мог пройти все экраны один. Ради анонимности бот действует только в парах самого организатора
-// (бот — его получатель; бот-Санта сам не пишет). Пары «бот ↔ кто-то ещё» остаются немыми: иначе по активности было бы видно, кто чей Санта.
+// (бот — его получатель; бот-Санта отвечает только в группе из одних ботов). Пары «бот ↔ кто-то ещё» остаются немыми: иначе по активности было бы видно, кто чей Санта.
 // Модуль читает assignments, поэтому живёт в pairs/ (инвариант кода в tests/features.test.ts).
 import { and, eq, sql } from 'drizzle-orm';
 import type { DBorTx } from '../db/index.js';
@@ -10,7 +10,7 @@ import { redactForGroup } from './redact.js';
 import { readerLang, sx } from '../i18n.js';
 import type { Lang } from '../../shared/api.js';
 
-export const BOT_PHRASES = () => [...REPLIES, ...COLORS, ...ALLERGY, ...SIZES, ...THANKS, LATE, 'Люблю {color} 🎨', 'Давно мечтаю: «{wish}». Но любой подарок от души обрадует!'];
+export const BOT_PHRASES = () => [...SANTA_REPLIES, SANTA_LATE, ...REPLIES, ...COLORS, ...ALLERGY, ...SIZES, ...THANKS, LATE, 'Люблю {color} 🎨', 'Давно мечтаю: «{wish}». Но любой подарок от души обрадует!'];
 
 const REPLIES = [
   'Ой, как приятно получить сообщение от Санты! Спасибо, что стараешься — я люблю сюрпризы, жду с нетерпением!',
@@ -29,6 +29,13 @@ const ALLERGY = [
 const SIZES = ['Одежда M, обувь 38.', 'Одежда L, обувь 42.', 'Одежда S, обувь 37.', 'Одежда XL, обувь 44.'];
 const THANKS = ['Тебе спасибо! 🎄', 'Это тебе спасибо, Санта! ✨', 'Взаимно! С наступающим! ❄️'];
 const LATE = 'Больше ничего не скажу — пусть будет сюрприз! 🤫';
+// Реплики бота-Санты: без намёков на личность и на сам подарок.
+const SANTA_REPLIES = [
+  'Хо-хо-хо! Письмо получил, вишлист изучаю. Кто я — узнаешь на раскрытии 🎅',
+  'Записал! Постараюсь угадать с подарком. Подсказок о себе не дам 🤫',
+  'Спасибо, это поможет с выбором. Подарок будет к дню вручения 🎁',
+];
+const SANTA_LATE = 'Остальное — сюрприз. До встречи на раскрытии! 🎄';
 /** Сколько раз бот отвечает в одном чате: хватает, чтобы пройти заготовки, и чат не превращается в болтовню с ботом. */
 const MAX_REPLIES = 6;
 
@@ -94,6 +101,35 @@ export async function botReply(tx: DBorTx, g: { id: string; name: string }, a: {
   await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: false, body: clean.text, masked: clean.count });
   await tx.update(assignments).set({ receiverLastReadSeq: seq }).where(eq(assignments.id, a.id));
   await onMessage(tx, g, a, false, now);
+}
+
+/**
+ * Организатор написал своему Санте-боту. Бот отвечает только в группе, где все остальные участники — боты (пробная):
+ * там и так ясно, что Санта — бот, а в смешанной группе мгновенный ответ выдал бы, что Санта не человек.
+ */
+export async function botSantaReply(tx: DBorTx, g: { id: string; name: string }, a: { id: string; giverId: string; receiverId: string }, now: Date, text: string) {
+  const [bot] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, a.giverId), eq(users.isBot, true)));
+  if (!bot) return;
+  const [{ humans }] = await tx
+    .select({ humans: sql<number>`count(*)::int` })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.groupId, g.id), eq(users.isBot, false)));
+  if (Number(humans) !== 1) return;
+  const [r] = await tx
+    .select({ replied: sql<number>`count(*) filter (where ${messages.fromGiver})::int`, last: sql<number>`coalesce(max(${messages.seq}), 0)::int` })
+    .from(messages)
+    .where(eq(messages.assignmentId, a.id));
+  const replied = Number(r.replied);
+  if (replied > MAX_REPLIES) return;
+  const seq = Number(r.last) + 1;
+  const [reader] = await tx.select({ lang: users.lang }).from(users).where(eq(users.id, a.receiverId));
+  const L = readerLang(reader?.lang, text);
+  const answer = sx(L, replied === MAX_REPLIES ? SANTA_LATE : SANTA_REPLIES[replied % SANTA_REPLIES.length]);
+  const clean = await redactForGroup(tx, g.id, answer);
+  await tx.insert(messages).values({ assignmentId: a.id, seq, fromGiver: true, body: clean.text, masked: clean.count });
+  await tx.update(assignments).set({ giverLastReadSeq: seq }).where(eq(assignments.id, a.id));
+  await onMessage(tx, g, a, true, now);
 }
 
 /** Организатор отметил «подарок куплен», а получатель — бот: бот «получает» подарок. */
