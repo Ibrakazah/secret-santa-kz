@@ -388,25 +388,27 @@ function addPatternSpans(text: string, spans: Span[]) {
       (plus && digits.length >= 10 && digits.length <= 15);
     if (phone) push(m.index!, m.index! + m[0].length);
   }
+  // флаг d у регулярок ниже даёт m.indices: границы первой группы — то, что прячем
+  const firstGroup = (m: RegExpMatchArray): [number, number] => m.indices![1]!;
   // «инста: alia_k», «ник - alia», «tg: @alia»; и без двоеточия: «инста alia_k», «мой тг nurlan_k»
   const kw = 'инст(?:а|аграм|агр|ограм)?|insta(?:gram)?|ig|телеграм+|телега|telegram|tg|тг|вацап|ватсап|вотсап|whats\\s?app|вконтакте|вк|vk|snap(?:chat)?|тикток|tiktok|discord|дискорд|ник(?:нейм)?|nick(?:name)?|username|юзер(?:нейм)?|логин|login';
   for (const m of text.matchAll(re(`(?<![\\p{L}])(?:${kw})(?![\\p{L}])\\s*(?:[:=—–-])\\s*@?([A-Za-z\\d_.]{3,32})`, 'giud'))) {
-    const [a, b] = (m as any).indices[1];
+    const [a, b] = firstGroup(m);
     push(a, b);
   }
   for (const m of text.matchAll(re(`(?<![\\p{L}])(?:${kw})(?![\\p{L}])\\s+@?([A-Za-z\\d_.]{4,32})(?![\\p{L}\\d])`, 'giud'))) {
-    const [a, b] = (m as any).indices[1];
+    const [a, b] = firstGroup(m);
     if (!STOP_LATIN_NICK.has(text.slice(a, b).toLowerCase())) push(a, b);
   }
   // «меня зовут X», «my name is X», «зови меня X», «моё имя Нурлан»
   const intro = '(?:меня\\s+зовут|зовут\\s+меня|мо[её]\\s+имя|имя\\s+мо[её]|меня\\s+называют|называй(?:те)?\\s+меня|зови(?:те)?\\s+меня|меня\\s+звать|звать\\s+меня|my\\s+name\\s+is|my\\s+name[’\']s|call\\s+me|i[’\']m\\s+called|менің\\s+атым|менин\\s+атым)(?:\\s*[-—:–]\\s*|\\s+)';
   for (const m of text.matchAll(re(`(?<![\\p{L}])${intro}(\\p{L}[\\p{L}'’-]{1,29})`, 'giud'))) {
-    const [a, b] = (m as any).indices[1];
+    const [a, b] = firstGroup(m);
     push(a, b);
   }
   // «я Алия», «I am Aliya», «I'm Aliya» — только слово с большой буквы, чтобы не ломать «я думаю»
   const capitalized = (m: RegExpMatchArray) => {
-    const [a, b] = (m as any).indices[1] as [number, number];
+    const [a, b] = firstGroup(m);
     const w = text.slice(a, b);
     if (isCap(w) && !STOP_CAPITALIZED.has(w.toLowerCase())) push(a, b);
   };

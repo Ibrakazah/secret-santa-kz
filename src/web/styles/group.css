@@ -220,3 +220,19 @@ a.pool-title { text-decoration: underline; text-underline-offset: 3px; }
 /* Открытка-история 9:16 */
 .story-preview { display: block; width: min(100%, 300px); aspect-ratio: 9 / 16; margin: 0 auto 12px; border-radius: 18px; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
 .story-actions { display: grid; gap: 8px; width: 100%; }
+
+/* «Что видит организатор»: анонимность видна рядом со счётчиками */
+.org-sees { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md, 12px); background: #fff7e0; color: var(--ink); box-shadow: inset 4px 0 0 var(--gold-deep), 0 6px 14px -10px rgba(0, 0, 0, .35); }
+.org-sees-seal { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #d8435f, #8f1c31 70%); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); color: var(--gold); }
+.org-sees-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.org-sees-head { margin: 0; font-size: var(--fs-small); line-height: 1.4; text-wrap: pretty; }
+.org-sees-head strong { color: var(--cran-2); }
+.org-sees-more > summary { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 800; font-size: var(--fs-small); color: var(--cran-2); list-style: none; }
+.org-sees-more > summary::-webkit-details-marker { display: none; }
+.org-sees-more > summary::after { content: ""; width: 7px; height: 7px; margin-left: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform var(--d-base, .2s) var(--ease-out, ease); }
+.org-sees-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.org-sees-more > summary:focus-visible, .org-sees-link:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 2px; border-radius: 6px; }
+.org-sees-more[open] { display: flex; flex-direction: column; gap: 6px; }
+.org-sees-cap { margin: 0; font-size: var(--fs-caption); line-height: 1.45; color: var(--ink-2); }
+.org-sees-json { display: block; padding: 8px 10px; border-radius: 8px; background: var(--bg-pine, #17352d); color: var(--gold); font: 600 .8rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.org-sees-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: var(--fs-small); font-weight: 800; color: var(--cran-2); }

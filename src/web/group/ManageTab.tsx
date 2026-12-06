@@ -13,6 +13,7 @@ import { Icon } from '../components/Icon';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { startDrawShuffle } from '../components/DrawShuffle';
+import { ANON_README_URL, serverReplyPreview } from '../lib/anonProof';
 
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
@@ -94,13 +95,42 @@ function ProgressGarland({ total, bought, received }: { total: number; bought: n
   );
 }
 
+/** Плашка «Что видит организатор»: анонимность видна и проверяема за секунды — показываем весь ответ сервера организатору как есть. */
+function OrganizerSees({ reply }: { reply?: Progress }) {
+  return (
+    <div className="org-sees" role="note">
+      <span className="org-sees-seal" aria-hidden="true">
+        <Icon name="lock" size={18} />
+      </span>
+      <div className="org-sees-body">
+        <p className="org-sees-head">
+          <strong>{t('Вы видите только числа.')}</strong> {t('Кто кому дарит — не видите даже вы.')}
+        </p>
+        <details className="org-sees-more">
+          <summary>{t('Как это проверено')}</summary>
+          {reply && (
+            <>
+              <p className="org-sees-cap">{t('Весь ответ сервера вам — имён в нём нет:')}</p>
+              <code className="org-sees-json">{serverReplyPreview(reply)}</code>
+            </>
+          )}
+          <p className="org-sees-cap">{t('Пару видит только сам даритель. Тест сверяет ответы сервера при разных жеребьёвках — они совпадают.')}</p>
+          <a className="org-sees-link" href={ANON_README_URL} target="_blank" rel="noopener noreferrer">
+            {t('Код и тест на GitHub')} <Icon name="external" size={14} />
+          </a>
+        </details>
+      </div>
+    </div>
+  );
+}
+
 function ProgressBlock({ id, remind, bots = 0 }: { id: string; remind?: ReactNode; bots?: number }) {
   const q = useProgress(id, true);
   const p: Progress | undefined = q.data;
   return (
     <section className="card stack-sm">
       <h2>{t('Как идут подарки')}</h2>
-      <p className="muted">{t('Только общие цифры — кто кому дарит, не видит никто, кроме самого Санты.')}</p>
+      <OrganizerSees reply={p} />
       {!p ? (
         <Spinner />
       ) : (

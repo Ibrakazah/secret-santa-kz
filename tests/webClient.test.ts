@@ -274,3 +274,25 @@ describe('раунд атак №46: язык демо-героя', () => {
     expect(rd('../src/web/components/Header.tsx')).toContain('serverLang={me?.isDemo ? undefined : me?.lang}');
   });
 });
+
+describe('тестовая защита: анонимность видна организатору', () => {
+  it('плашка показывает ответ сервера как есть — лишнее поле не спрячется', async () => {
+    const { serverReplyPreview, ANON_README_URL } = await import('../src/web/lib/anonProof');
+    expect(serverReplyPreview({ total: 6, bought: 2, received: 0 })).toBe('{"total":6, "bought":2, "received":0}');
+    // без белого списка полей: если сервер отдаст организатору имя, оно окажется на экране
+    expect(serverReplyPreview({ total: 1, santaName: 'Тимур' })).toContain('Тимур');
+    expect(ANON_README_URL).toBe('https://github.com/Ibrakazah/secret-santa-kz#как-устроена-анонимность');
+  });
+
+  it('плашка стоит рядом со счётчиками и переведена', async () => {
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    const manage = rd('../src/web/group/ManageTab.tsx');
+    expect(manage).toContain('<OrganizerSees reply={p} />');
+    expect(manage).toContain("t('Кто кому дарит — не видите даже вы.')");
+    for (const f of ['../src/web/i18n/en.ts', '../src/web/i18n/kk.ts']) {
+      expect(rd(f)).toContain("'Вы видите только числа.':");
+      expect(rd(f)).toContain("'Как это проверено':");
+    }
+  });
+});

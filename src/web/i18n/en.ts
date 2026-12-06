@@ -433,7 +433,6 @@ export const en: Record<string, string> = {
   'Никого не нашли.': 'No one found.',
   'Лампочки участников: {received} получили, {bought} купили из {n}': 'Member lights: {received} received, {bought} bought, out of {n}',
   'Как идут подарки': 'How the gifts are going',
-  'Только общие цифры — кто кому дарит, не видит никто, кроме самого Санты.': 'Overall numbers only — nobody sees who is giving to whom except that Santa.',
   'получили': 'received',
   'купили': 'bought',
   'Кто кому не дарит': 'Who won\'t give to whom',
@@ -1189,4 +1188,10 @@ export const en: Record<string, string> = {
   'По приглашению войдите под своим именем — форма ниже. Демо-герои вступают только в демо-группы.': 'To accept an invite, sign in with your own name — the form is below. Demo heroes can only join demo groups.',
   'ИИ сейчас недоступен: эльф задаст общий вопрос о пожеланиях, вашу тему он не использует': 'AI is unavailable right now: the elf will ask a general question about wishes and won\'t use your topic',
   'Под такие «не дарить» и бюджет готовых идей не нашлось — загляните в «Что подарить?» на главной.': 'No ready ideas for these “don\'t give” items and budget — have a look at “What to give?” on the home page.',
+  'Вы видите только числа.': 'You only see numbers.',
+  'Кто кому дарит — не видите даже вы.': 'Who gives to whom — not even you can see.',
+  'Как это проверено': 'How this is verified',
+  'Весь ответ сервера вам — имён в нём нет:': 'The server\'s entire reply to you — no names in it:',
+  'Пару видит только сам даритель. Тест сверяет ответы сервера при разных жеребьёвках — они совпадают.': 'Only the giver sees their pair. A test compares server replies across different draws — they match.',
+  'Код и тест на GitHub': 'Code and test on GitHub',
 };
