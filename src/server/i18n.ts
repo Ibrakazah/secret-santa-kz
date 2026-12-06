@@ -121,7 +121,7 @@ const kk: Dict = {
   "Шумной компанией": "Көңілді топпен",
   "Тихо, в кругу семьи": "Тыныш, отбасымен",
   "В поездке": "Сапарда",
-  "Сплю до полуночи 😴": "Түн ортасына дейін ұйықтаймын 😴",
+  "Сплю до полуночи 😴": "Түн ортасына жетпей ұйықтап қаламын 😴",
   "Что на новогоднем столе главное?": "Жаңа жылдық дастарқанда ең бастысы не?",
   "Оливье": "Оливье",
   "Мандарины": "Мандарин",
@@ -342,6 +342,20 @@ export const asLang = (v: unknown): Lang => (v === 'kk' || v === 'en' ? v : 'ru'
 
 /** Язык Telegram-клиента (language_code) → наш язык: для тех, кто ещё не привязан. */
 export const tgLang = (code: string | undefined): Lang => (code?.startsWith('kk') ? 'kk' : code?.startsWith('en') ? 'en' : 'ru');
+
+/**
+ * Язык человека, который будет читать ответ бота или эльфа. Сохранённый kk/en — он.
+ * 'ru' — значение по умолчанию (а у общих демо-героев язык не сохраняется вовсе, ADR-40): тогда смотрим на текст,
+ * который человек сам написал — казахские буквы → kk, только латиница → en, иначе ru.
+ */
+export function readerLang(stored: unknown, ...texts: string[]): Lang {
+  const l = asLang(stored);
+  if (l !== 'ru') return l;
+  const t = texts.join(' ');
+  if (/[әғқңөұүһі]/i.test(t)) return 'kk';
+  if (/[a-z]/i.test(t) && !/[а-яё]/i.test(t)) return 'en';
+  return 'ru';
+}
 
 export function sx(l: Lang, ru: string, vars?: Record<string, string | number>): string {
   const s = l === 'ru' ? ru : (DICTS[l][ru] ?? ru);

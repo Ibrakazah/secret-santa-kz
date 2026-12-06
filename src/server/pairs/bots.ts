@@ -7,7 +7,7 @@ import type { DBorTx } from '../db/index.js';
 import { assignments, memberships, messages, users, wishlistItems } from '../db/schema.js';
 import { onMessage } from '../notify/events.js';
 import { redactForGroup } from './redact.js';
-import { asLang, sx } from '../i18n.js';
+import { readerLang, sx } from '../i18n.js';
 import type { Lang } from '../../shared/api.js';
 
 export const BOT_PHRASES = () => [...REPLIES, ...COLORS, ...ALLERGY, ...SIZES, ...THANKS, LATE, 'Люблю {color} 🎨', 'Давно мечтаю: «{wish}». Но любой подарок от души обрадует!'];
@@ -86,7 +86,8 @@ export async function botReply(tx: DBorTx, g: { id: string; name: string }, a: {
   if (replied > MAX_REPLIES) return;
   const seq = Number(r.last) + 1;
   const [giver] = await tx.select({ lang: users.lang }).from(users).where(eq(users.id, a.giverId));
-  const L = asLang(giver?.lang);
+  // отвечаем на языке читателя-Санты: users.lang, а если там 'ru' по умолчанию — по языку его сообщения
+  const L = readerLang(giver?.lang, text);
   const answer = replied === MAX_REPLIES ? sx(L, LATE) : await topicReply(tx, g.id, bot.id, text, replied === 0, L);
   // заготовка тоже идёт через скрытие имён: правило «в чате нет имён» не имеет исключений для ботов
   const clean = await redactForGroup(tx, g.id, answer);

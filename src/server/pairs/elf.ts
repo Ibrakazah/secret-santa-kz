@@ -11,7 +11,7 @@ import { ELF_MAX } from '../../shared/limits.js';
 import type { DBorTx } from '../db/index.js';
 import { elfMissions, users } from '../db/schema.js';
 import { aiBudget, body, conflict, HttpError, isUuid, loadMember, notFound, rateLimit, requireAuth, type AppEnv, type Deps } from '../http.js';
-import { asLang, sx } from '../i18n.js';
+import { asLang, readerLang, sx } from '../i18n.js';
 import { onElfAsked, onElfReport } from '../notify/events.js';
 import { redactForGroup } from './redact.js';
 import { revealIfDue } from './reveal.js';
@@ -176,7 +176,7 @@ async function aiReport(deps: Deps, userId: string, m: Pick<Mission, 'topic' | '
  * и только победитель гонки зовёт модель. Раньше модель звали до UPDATE: 15 параллельных ответов = 11 вызовов на квоте Санты.
  */
 async function claimAndReport(deps: Deps, g: { id: string; name: string }, a: { giverId: string; receiverId: string }, m: Mission, answers: Answer[]) {
-  const lang = await langOf(deps.db, a.giverId);
+  const lang = await langOf(deps.db, a.giverId, m.topic);
   const won = await deps.db.transaction(async (tx) => {
     const done = await tx
       .update(elfMissions)
@@ -192,9 +192,10 @@ async function claimAndReport(deps: Deps, g: { id: string; name: string }, a: { 
   return true;
 }
 
-async function langOf(db: DBorTx, userId: string): Promise<Lang> {
+/** Язык Санты-читателя: users.lang, а при 'ru' по умолчанию — по языку его вопроса эльфу (i18n.ts, readerLang). */
+async function langOf(db: DBorTx, userId: string, topic: string): Promise<Lang> {
   const [u] = await db.select({ lang: users.lang }).from(users).where(eq(users.id, userId));
-  return asLang(u?.lang);
+  return readerLang(u?.lang, topic);
 }
 
 /** Детерминированный выбор бота — как заготовки чата: один и тот же бот отвечает одинаково. */
@@ -244,14 +245,16 @@ elfRoutes.post('/groups/:id/elf', requireAuth, async (c) => {
   if (group.status !== 'drawn') throw conflict(group.status === 'open' ? 'Эльф работает после жеребьёвки' : 'Пары уже раскрыты — эльф отдыхает');
   const a = await asGiver(deps.db, group.id, me);
   if (!a) throw notFound('Жеребьёвка ещё не проведена');
-  const [receiver] = await deps.db.select({ lang: users.lang, deletedAt: users.deletedAt }).from(users).where(eq(users.id, a.receiverId));
+  const [receiver] = await deps.db.select({ lang: users.lang, deletedAt: users.deletedAt, isBot: users.isBot }).from(users).where(eq(users.id, a.receiverId));
   if (!receiver || receiver.deletedAt) throw conflict('Получатель вышел из группы — эльфу не к кому идти');
   const before = await missionsOf(deps.db, a.id);
   if (before.some((m) => m.status === 'asked')) throw conflict('Эльф уже в пути — дождитесь ответа');
   if (before.length >= ELF_MAX) throw conflict(`Эльф уже ходил ${ELF_MAX} раза — больше вопросов не задать`);
   await rateLimit(deps.db, `elf:${me}`, 10, 86400, deps.now());
 
-  const survey = await makeSurvey(deps, me, topic, asLang(receiver.lang));
+  // анкету читает получатель — она на его языке. Получатель-бот её не читает: вопросы и выбранные им варианты
+  // попадут в вывод Санте, поэтому анкета бота — на языке Санты (иначе kk/en-Санта получал русский вывод)
+  const survey = await makeSurvey(deps, me, topic, receiver.isBot ? await langOf(deps.db, me, topic) : asLang(receiver.lang));
   // имена участников группы в вопросах скрываются: Санта не может подписаться через тему
   const questions: ElfQuestion[] = [];
   for (const q of survey.questions) {
