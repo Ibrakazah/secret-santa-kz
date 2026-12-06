@@ -22,6 +22,7 @@ import { ChatSection } from './ChatTab';
 import { PoolsSection } from './Pools';
 import { GiveDelivery } from './Delivery';
 import { ElfScout } from './Elf';
+import { giftBought } from '../lib/sfx';
 
 import { t } from '../i18n';
 /** Подборка под интересы получателя: ответы его опросника, угаданные по тексту категории и реальные товары из каталога. Без ИИ, имя получателя никуда не уходит. */
@@ -217,7 +218,7 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
           <>
             <Switch
               checked={me.bought}
-              onChange={(v) => bought.mutate(v)}
+              onChange={(v) => (v && giftBought(), bought.mutate(v))}
               disabled={bought.isPending}
               label={t('Подарок куплен')}
               hint={me.bought ? t('Получатель увидит, что Санта уже всё купил') : t('Отметьте, когда купите — организатор увидит общий прогресс')}

@@ -11,6 +11,7 @@ import { useGuess } from '../group/Guess';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from '../components/RevealFx';
+import { useSkyMode } from '../components/sky';
 import { countStep, countable } from '../lib/easter';
 import { Spinner, ErrorBox } from '../components/Ui';
 import { chime } from '../lib/sound';
@@ -58,6 +59,7 @@ export function PartyPage() {
   const status = useRevealStatus(id, !!g.data && g.data.group.status !== 'open', true);
   const revealed = g.data?.group.status === 'revealed' || !!status.data?.revealed;
   const rv = useReveal(id, revealed);
+  useSkyMode(revealed ? 'fireworks' : 'night');
   const guess = useGuess(id, !!g.data && g.data.group.status === 'drawn', true);
   const isOrg = !!g.data?.me.isOrganizer;
   const progress = useProgress(id, isOrg && g.data?.group.status === 'drawn');

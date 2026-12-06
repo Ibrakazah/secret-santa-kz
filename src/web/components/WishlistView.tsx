@@ -5,6 +5,7 @@ import { searchLinks, storeOf, type Store } from '../../shared/stores';
 import { Empty } from './Ui';
 import { IlluWishlist } from './Illustrations';
 import { Icon } from './Icon';
+import { GiftIcon } from './GiftIcon';
 
 import { t } from '../i18n';
 const isHttp = (u?: string | null) => !!u && /^https?:\/\//i.test(u);
@@ -18,13 +19,13 @@ export function host(u: string) {
 }
 
 /**
- * Позиция без фото: единая заглушка «подарок» на бумаге с пунктирной рамкой,
- * чтобы не выглядело как незагрузившаяся картинка.
+ * Позиция без фото: значок по названию товара (книга, наушники, плед…) на цветной плитке,
+ * чтобы карточка не выглядела как незагрузившаяся картинка. Без названия — общий значок подарка.
  */
-function ThumbFallback({ className = '' }: { title?: string; className?: string }) {
+function ThumbFallback({ title, className = '' }: { title?: string; className?: string }) {
   return (
-    <div className={`thumb thumb-empty ${className}`} role="img" aria-label={t('Фото нет')}>
-      <Icon name="gift" size={28} />
+    <div className={`thumb thumb-empty ${title ? 'thumb-gift' : ''} ${className}`} role="img" aria-label={t('Фото нет')}>
+      {title ? <GiftIcon title={title} size={64} /> : <Icon name="gift" size={28} />}
     </div>
   );
 }
@@ -71,8 +72,8 @@ export function ItemBody({ item, groupCurrency, search }: { item: WishItem; grou
   const store = storeOf(item.url);
   return (
     <div className="item-body">
-      <strong>{item.title}</strong>
-      {item.comment && <p>{item.comment}</p>}
+      <strong className="item-title" title={item.title}>{item.title}</strong>
+      {item.comment && <p className="item-note">{item.comment}</p>}
       <div className="item-meta">
         {item.price != null && <PriceChip price={item.price} currency={item.currency} groupCurrency={groupCurrency} />}
         {isHttp(item.url) &&

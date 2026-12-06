@@ -3,7 +3,7 @@ import type { Avatar as AvatarId } from '../../shared/api';
 import { Avatar } from './Avatar';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from './RevealFx';
 import { isUnwrapped, markUnwrapped } from '../lib/unwrap';
-import { chime } from '../lib/sound';
+import { recipientFanfare, shakeGlobe } from '../lib/sfx';
 import { haptic } from '../lib/telegram';
 
 import { t } from '../i18n';
@@ -126,7 +126,7 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
     timers.current = [
       setTimeout(() => setStage('settling'), T_SHAKE),
       setTimeout(() => {
-        chime(5);
+        recipientFanfare();
         haptic('success');
         const r = globeRef.current?.getBoundingClientRect();
         if (r) fx.current?.fire('sparks', r.left + r.width / 2, r.top + r.height * 0.4);
@@ -142,15 +142,15 @@ export function SnowGlobe({ groupId, avatar, name, children }: { groupId: string
     if (stage === 'done') return;
     poke.current++;
     haptic('light');
+    shakeGlobe();
     if (stage !== 'idle') return; // повторные тапы просто подкручивают вьюгу
     markUnwrapped(groupId);
     if (prefersReducedMotion()) {
-      chime(5);
+      recipientFanfare();
       setFresh(true);
       setStage('done');
       return;
     }
-    chime(0);
     setStage('shaking');
     runCeremony();
   };

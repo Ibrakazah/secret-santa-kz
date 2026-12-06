@@ -15,7 +15,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { isMiniApp } from '../lib/telegram';
 import { Switch } from '../components/Ui';
-import { useSoundOn } from '../components/Header';
+import { useSoundOn } from '../components/SoundToggle';
 import { clearUnwrapped } from '../lib/unwrap';
 
 import { t } from '../i18n';
@@ -247,7 +247,7 @@ export function ProfilePage() {
   );
 }
 
-/** Праздничные эффекты: звук колокольчиков и повтор распаковки получателя (удобно на демо). */
+/** Праздничные эффекты: звуки и повтор распаковки получателя (удобно на демо). */
 function FestiveBlock() {
   const [sound, setSound] = useSoundOn();
   const toast = useToast();
@@ -257,8 +257,8 @@ function FestiveBlock() {
       <Switch
         checked={sound}
         onChange={setSound}
-        label={t('Звук колокольчиков')}
-        hint={t('Перезвон при раскрытии пар, распаковке подарка и жеребьёвке. По умолчанию выключен.')}
+        label={t('Звуки')}
+        hint={t('Колокольчики, бубенцы и салют: жеребьёвка, снежный шар, чат, раскрытие пар.')}
       />
       <button
         type="button"

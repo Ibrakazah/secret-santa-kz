@@ -179,3 +179,77 @@
 .hm-sandbox[disabled] { opacity: .6; cursor: progress; }
 @media (min-width: 1024px) { .hm-sandbox { grid-column: 1 / -1; } }
 .auth-try { margin-top: var(--sp-3); max-width: 340px; }
+
+/* ---------- вход и главная без прокрутки: всё на одном экране телефона ---------- */
+/* подвала больше нет: нижние отступы — только под «домашнюю полоску» iPhone */
+body, #root { min-height: 100vh; min-height: 100dvh; }
+#root { padding-bottom: 0; }
+.page { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+@media (max-width: 1023px) {
+  .page:has(.entry-wide), .page:has(.hm-empty) { padding-top: 12px; }
+
+  /* вход: плотнее, второстепенное мельче */
+  .auth-grid { gap: 12px; }
+  .auth-intro { gap: 6px; }
+  .auth-intro .illu-slot { width: 168px !important; height: 96px !important; }
+  .auth-intro h1 { font-size: 1.3rem; }
+  .auth-intro .lead { font-size: .9rem; line-height: 1.4; }
+  .auth-steps { margin-top: 2px; display: flex; justify-content: center; gap: 14px; }
+  .auth-steps li { flex-direction: row; gap: 6px; font-size: .8rem; }
+  .auth-step-ico { width: 26px; height: 26px; }
+  .auth-step-ico svg { width: 15px; height: 15px; }
+  .auth-note { font-size: .78rem; }
+  .auth-try { margin-top: 4px; min-height: 48px; }
+  .auth-panel.stack { gap: 10px; }
+  .auth-panel .card { padding: 14px 14px 12px; }
+  .auth-panel .postcard { padding-top: 20px; }
+  .auth-panel .card > * + * { margin-top: 8px; }
+  .auth-panel .card > h2 { font-size: 1rem; }
+  .auth-panel .card > .muted { font-size: .82rem; line-height: 1.35; }
+  .auth-own { padding-bottom: 4px; margin-bottom: 4px; }
+  .auth-panel .user-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .auth-panel .user-tile { padding: 4px 0; gap: 2px; min-height: 0; font-size: .72rem; }
+  .auth-panel .user-tile .avatar, .auth-panel .user-tile svg:first-child { width: 44px !important; height: 44px !important; }
+  .auth-panel .user-tile > span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .7rem; letter-spacing: -.01em; }
+
+  /* пустая главная: короткие шаги в ряд, баннеры ниже */
+  .greet { gap: 2px; }
+  .greet h1 { font-size: 1.35rem; }
+  .greet .lead { font-size: .92rem; }
+  .home-wide:has(.hm-empty) { gap: 12px; }
+  .hm-empty { gap: 10px; padding: 18px 14px 16px; }
+  .hm-empty .hm-extras { gap: 10px; }
+  .home-wide:has(.hm-empty) .hm-extras { gap: 10px; }
+  .home-wide:has(.hm-empty) .hm-ideas { min-height: 0; padding: 10px 14px; }
+  .home-wide:has(.hm-empty) .hm-ideas-icon { width: 40px; height: 40px; }
+  .home-wide:has(.hm-empty) .hm-ideas-text small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+  .home-wide:has(.hm-empty) .hm-code { padding: 10px 14px; gap: 6px; }
+  .home-wide:has(.hm-empty) .hm-code-input, .home-wide:has(.hm-empty) .hm-code .btn { min-height: 44px; }
+}
+/* пустая главная на любой ширине: картинка меньше, три шага в ряд */
+.hm-empty .illu-slot { width: 112px !important; height: 84px !important; }
+.hm-empty .hm-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 520px; text-align: center; }
+.hm-empty .hm-steps li { flex-direction: column; gap: 4px; font-size: .8rem; line-height: 1.2; }
+@media (min-width: 1024px) { .hm-empty { padding: 18px 20px; gap: 10px; } .home-wide:has(.hm-empty) { gap: 14px; } }
+/* низкие экраны (iPhone SE и подобные): прячем декоративные картинки, функции остаются */
+@media (max-width: 1023px) and (max-height: 760px) {
+  .auth-intro .illu-slot, .hm-empty .illu-slot { display: none !important; }
+  .auth-panel .card > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .auth-panel .postcard { padding-top: 16px; }
+  .greet h1 { font-size: 1.2rem; }
+  .auth-note { display: none; }
+  .auth-grid { gap: 8px; }
+  .auth-try { min-height: 44px; }
+  .home-wide:has(.hm-empty) { gap: 8px; }
+  .home-wide:has(.hm-empty) .hm-extras { gap: 8px; }
+  .hm-empty { padding-top: 14px; padding-bottom: 12px; gap: 8px; }
+  .auth-intro .lead { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .home-wide:has(.hm-empty) .hm-ideas-text small { -webkit-line-clamp: 1; }
+}
+@media (min-width: 1024px) {
+  .page:has(.entry-wide), .page:has(.home-wide) { padding-top: 12px; }
+  .auth-intro .illu-slot { width: 220px !important; height: 126px !important; }
+  .auth-intro { gap: 10px; }
+  .auth-steps { gap: 8px; }
+  .auth-step-ico { width: 34px; height: 34px; }
+}

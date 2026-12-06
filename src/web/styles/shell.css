@@ -29,9 +29,24 @@ main.page:focus { outline: none; }
 /* гирлянда: сам провод и лампы рисует SVG (Header.tsx) */
 .topbar .garland { height: 18px; margin-top: -2px; background: none; animation: none; opacity: 1; overflow: visible; pointer-events: none; }
 .garland-svg { display: block; width: 100%; height: 20px; overflow: visible; }
-.bulb-lamp { filter: drop-shadow(0 0 4px currentColor); animation: hdr-bulb 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.3s); }
-@keyframes hdr-bulb { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .bulb-lamp { animation: none !important; opacity: 1 !important; } }
+/* лампочки гирлянды «горят»: яркое ядро + ореол, который пульсирует вместе с яркостью.
+   Три характера: случайное мерцание, бегущая волна, медленное дыхание. Анимируются только opacity/transform маленьких элементов. */
+.bulb-halo, .bulb-glass, .bulb-core { transform-box: fill-box; transform-origin: center; }
+.bulb-halo { opacity: .85; }
+.bulb-fx-0 :is(.bulb-glass, .bulb-halo, .bulb-core) { animation-name: bulb-flicker; animation-duration: calc(var(--d, 2s) * 1.6); animation-delay: calc(var(--i) * -0.73s); }
+.bulb-fx-1 :is(.bulb-glass, .bulb-halo, .bulb-core) { animation-name: bulb-wave; animation-duration: 2.2s; animation-delay: calc(var(--i) * -0.18s); }
+.bulb-fx-2 :is(.bulb-glass, .bulb-halo, .bulb-core) { animation-name: bulb-breathe; animation-duration: var(--d, 2s); animation-delay: calc(var(--i) * -0.41s); }
+.bulb-lamp :is(.bulb-glass, .bulb-halo, .bulb-core) { animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.bulb-fx-0 .bulb-halo { animation-name: halo-flicker; }
+.bulb-fx-1 .bulb-halo { animation-name: halo-wave; }
+.bulb-fx-2 .bulb-halo { animation-name: halo-breathe; }
+@keyframes bulb-flicker { 0%, 100% { opacity: 1; } 8% { opacity: .55; } 12% { opacity: 1; } 46% { opacity: .9; } 52% { opacity: .35; } 58% { opacity: 1; } 80% { opacity: .75; } }
+@keyframes halo-flicker { 0%, 100% { opacity: .9; transform: scale(1); } 8% { opacity: .3; transform: scale(.75); } 12% { opacity: .9; transform: scale(1); } 52% { opacity: .1; transform: scale(.6); } 58% { opacity: .95; transform: scale(1.05); } 80% { opacity: .55; transform: scale(.85); } }
+@keyframes bulb-wave { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes halo-wave { 0%, 100% { opacity: .05; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes bulb-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+@keyframes halo-breathe { 0%, 100% { opacity: .95; transform: scale(1.1); } 50% { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .bulb-lamp, .bulb-lamp * { animation: none !important; opacity: 1 !important; } .bulb-halo { opacity: .8 !important; } }
 
 /* ---------- снег ---------- */
 .snow { z-index: var(--z-snow); }

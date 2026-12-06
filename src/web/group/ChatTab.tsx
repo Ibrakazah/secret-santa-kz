@@ -9,6 +9,7 @@ import { Illu } from '../components/Illustrations';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { noteTab, useMarkNotesRead } from '../lib/notes';
+import { chatReceive, chatSend } from '../lib/sfx';
 
 import { t } from '../i18n';
 /** Текст сообщения: скрытые сервером фрагменты (▒▒▒) выделены и поясняют, почему скрыты. */
@@ -125,6 +126,7 @@ function Conversation({
     }
     if (lastSeq === prevSeq) return;
     const mine = msgs[msgs.length - 1]?.mine;
+    if (!mine) chatReceive();
     const nearEnd = end.getBoundingClientRect().top < window.innerHeight + 240;
     if (mine || nearEnd) end.scrollIntoView({ block: 'end' });
   }, [lastSeq, q.isPending]); // eslint-disable-line react-hooks/exhaustive-deps -- реагируем только на новое сообщение, msgs/jump читаем на месте
@@ -142,6 +144,7 @@ function Conversation({
       },
       onError: () => writeDraft(dKey, text),
       onSuccess: (sent) => {
+        chatSend();
         setText('');
         // кнопка «Отправить» на время запроса выключается и теряет фокус — возвращаем его в поле,
         // чтобы можно было сразу писать дальше (на телефоне не закрывается клавиатура)

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GroupStatus, Pool, PoolList, WishItem } from '../../shared/api';
 import { api } from '../lib/api';
 import { useAct } from '../lib/hooks';
+import { giftBought } from '../lib/sfx';
 import { money } from '../lib/format';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
@@ -100,7 +101,7 @@ function MyPool({ groupId, pool, open }: { groupId: string; pool: Pool; open: bo
       {open && (
         <div className="row-gap wrap">
           {pool.status === 'collecting' ? (
-            <button className="btn btn-primary btn-sm" onClick={() => status.mutate('bought')} disabled={status.isPending}>
+            <button className="btn btn-primary btn-sm" onClick={() => (giftBought(), status.mutate('bought'))} disabled={status.isPending}>
               <Icon name="check" size={16} /> {t('Подарок куплен')}
             </button>
           ) : (

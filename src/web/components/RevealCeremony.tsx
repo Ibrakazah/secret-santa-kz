@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/telegram';
-import { chime, jingle } from '../lib/sound';
+import { chime } from '../lib/sound';
+import { revealFanfare } from '../lib/sfx';
 import type { RevealResult } from '../../shared/api';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
@@ -156,7 +157,7 @@ export function RevealCeremony({
   useEffect(() => {
     if (stage !== 'done') return;
     // звук и вибрация — не движение: при reduced-motion остаются (звук всё равно выключен по умолчанию)
-    jingle();
+    revealFanfare();
     haptic('success');
     if (reduced) return;
     fx.current?.fire('burst');

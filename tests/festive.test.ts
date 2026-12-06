@@ -66,8 +66,11 @@ describe('распаковка получателя: отметка на уст�
 });
 
 describe('колокольчики', () => {
-  it('звук по умолчанию выключен и переключается', () => {
+  it('звуки по умолчанию включены (до жеста всё равно тишина) и переключаются', () => {
     const s = memStorage();
+    expect(isSoundOn(s)).toBe(true);
+    setSoundOn(false, s);
+    expect(s.getItem(SOUND_KEY)).toBe('0');
     expect(isSoundOn(s)).toBe(false);
     setSoundOn(true, s);
     expect(s.getItem(SOUND_KEY)).toBe('1');

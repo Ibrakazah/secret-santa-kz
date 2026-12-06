@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { prefersReducedMotion } from './RevealFx';
 import { strike } from '../lib/sound';
+import { shuffle } from '../lib/sfx';
 import { haptic } from '../lib/telegram';
 
 import { t } from '../i18n';
@@ -64,6 +65,7 @@ function DrawShuffle({ avatars, onDone }: { avatars: AvatarId[]; onDone: () => v
   }, [onDone]);
 
   useEffect(() => {
+    shuffle();
     const t1 = setTimeout(
       () => {
         setSealed(true);

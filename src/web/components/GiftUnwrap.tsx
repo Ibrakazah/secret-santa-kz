@@ -4,6 +4,7 @@ import { Avatar } from './Avatar';
 import { RevealFx, prefersReducedMotion, type RevealFxHandle } from './RevealFx';
 import { isUnwrapped, markUnwrapped } from '../lib/unwrap';
 import { chime } from '../lib/sound';
+import { recipientFanfare } from '../lib/sfx';
 import { haptic } from '../lib/telegram';
 
 import { t } from '../i18n';
@@ -68,7 +69,7 @@ export function GiftUnwrap({ groupId, avatar, name, children }: { groupId: strin
     if (stage !== 'opening') return;
     const t1 = setTimeout(() => chime(2), T_LID);
     const t2 = setTimeout(() => {
-      chime(5);
+      recipientFanfare();
       haptic('success');
       const r = boxRef.current?.getBoundingClientRect();
       if (r) fx.current?.fire('sparks', r.left + r.width / 2, r.top + r.height * 0.45);
@@ -85,7 +86,7 @@ export function GiftUnwrap({ groupId, avatar, name, children }: { groupId: strin
     markUnwrapped(groupId);
     haptic('light');
     if (prefersReducedMotion()) {
-      chime(5);
+      recipientFanfare();
       setFresh(true);
       setStage('done');
       return;

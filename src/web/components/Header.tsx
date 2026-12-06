@@ -10,7 +10,8 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { useToast } from './Toast';
-import { SOUND_EVENT, chime, isSoundOn, setSoundOn, unlockAudio } from '../lib/sound';
+import { chime, unlockAudio } from '../lib/sound';
+import { SoundToggle } from './SoundToggle';
 import { SLEIGH_EVENT, makeTapCounter } from '../lib/easter';
 import { haptic } from '../lib/telegram';
 import { Sleigh } from './Sleigh';
@@ -62,15 +63,27 @@ function Garland() {
   };
   return (
     <svg className="garland-svg" width="100%" height="20" viewBox={`0 0 ${w} 20`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path d={wire} stroke="#2c4a42" strokeWidth="1.5" fill="none" />
+      <defs>
+        {BULB_COLORS.map((c, i) => (
+          <radialGradient key={c} id={`bulb-halo-${i}`}>
+            <stop offset="0" stopColor={c} stopOpacity=".95" />
+            <stop offset=".45" stopColor={c} stopOpacity=".38" />
+            <stop offset="1" stopColor={c} stopOpacity="0" />
+          </radialGradient>
+        ))}
+      </defs>
+      <path d={wire} stroke="#2c4a42" strokeWidth="1" fill="none" />
       {Array.from({ length: n }, (_, k) => {
         const x = k * s + s / 2;
         return (
-          <g key={k} className="bulb-lamp" style={{ ['--i' as string]: k, color: BULB_COLORS[k % 4] }} onPointerUp={(e) => ring(k, e.currentTarget)}>
+          <g key={k} className={`bulb-lamp bulb-fx-${k % 3}`} style={{ ['--i' as string]: k, ['--d' as string]: `${(1.3 + ((k * 7) % 5) * 0.35).toFixed(2)}s`, color: BULB_COLORS[k % 4] }} onPointerUp={(e) => ring(k, e.currentTarget)}>
             {/* невидимая зона касания пошире самой лампочки: на телефоне в 8 px не попасть */}
             <rect className="bulb-hit" x={x - s / 2} y="0" width={s} height="20" fill="transparent" />
+            {/* ореол: мягкое свечение вокруг лампочки, пульсирует вместе с её яркостью */}
+            <circle className="bulb-halo" cx={x} cy="13.5" r="12" fill={`url(#bulb-halo-${k % 4})`} />
             <rect x={x - 2} y="5.5" width="4" height="3" rx="1" fill="#2c4a42" />
             <ellipse className="bulb-glass" cx={x} cy="13.5" rx="4" ry="5.5" fill="currentColor" />
+            <ellipse className="bulb-core" cx={x - 1} cy="12" rx="1.4" ry="2.2" fill="#fff" />
           </g>
         );
       })}
@@ -265,55 +278,9 @@ function Bell() {
   );
 }
 
-/* ---------- колокольчики ---------- */
+/* ---------- звук: переключатель «Звуки» живёт в SoundToggle.tsx ---------- */
 
-/** Состояние «звук включён», общее для шапки и профиля. */
-export function useSoundOn(): [boolean, (v: boolean) => void] {
-  const [on, setOn] = useState(isSoundOn);
-  useEffect(() => {
-    const sync = () => setOn(isSoundOn());
-    window.addEventListener(SOUND_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(SOUND_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
-  // после перезагрузки AudioContext «спит» до жеста — будим на первом касании
-  useEffect(() => {
-    if (!on) return;
-    const wake = () => unlockAudio();
-    window.addEventListener('pointerdown', wake, { once: true });
-    return () => window.removeEventListener('pointerdown', wake);
-  }, [on]);
-  const set = useCallback((v: boolean) => {
-    setSoundOn(v);
-    setOn(v);
-    if (v) chime(0); // подтверждение: включение — это жест, контекст просыпается
-  }, []);
-  return [on, set];
-}
-
-/** Переключатель звука колокольчиков. По умолчанию выключен. */
-function SoundToggle() {
-  const [on, set] = useSoundOn();
-  const toast = useToast();
-  return (
-    <button
-      type="button"
-      className={`icon-btn sound-btn${on ? ' on' : ''}`}
-      aria-pressed={on}
-      aria-label={t('Звук колокольчиков')}
-      title={on ? t('Колокольчики: вкл') : t('Колокольчики: выкл')}
-      onClick={() => {
-        set(!on);
-        toast(on ? t('Колокольчики выключены') : t('Колокольчики включены'));
-      }}
-    >
-      <Icon name={on ? 'music' : 'music-off'} size={20} />
-    </button>
-  );
-}
+export { useSoundOn } from './SoundToggle';
 
 /* ---------- шапка ---------- */
 

@@ -3,6 +3,8 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router
 import { Header } from './components/Header';
 import { OfflineBar } from './components/OfflineBar';
 import { Snow } from './components/Snow';
+import { Scene } from './components/Scene';
+import { ButtonSparkles } from './components/ButtonSparkles';
 import { DrawShuffleHost } from './components/DrawShuffle';
 import { Spinner } from './components/Ui';
 import { Illu } from './components/Illustrations';
@@ -63,7 +65,9 @@ function Shell() {
       <a className="skip-link" href="#main">
         {t('К содержимому')}
       </a>
+      <Scene />
       <Snow />
+      <ButtonSparkles />
       <Header />
       <OfflineBar />
       <main className="page" id="main" tabIndex={-1}>
@@ -74,7 +78,6 @@ function Shell() {
           </Suspense>
         </Boundary>
       </main>
-      <footer className="foot">{t('С Новым годом! Пары знает только Санта.')}</footer>
       <DrawShuffleHost />
     </>
   );
@@ -88,6 +91,7 @@ function PartyShell() {
   return (
     <>
       <ScrollToTop />
+      <Scene />
       <Snow />
       <main className="party-main" id="main" tabIndex={-1}>
         <Boundary key={screenKey(pathname)}>

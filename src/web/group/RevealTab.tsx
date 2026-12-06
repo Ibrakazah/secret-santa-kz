@@ -16,6 +16,7 @@ import { Confetti } from '../components/Confetti';
 import { Icon } from '../components/Icon';
 import { Illu } from '../components/Illustrations';
 import { ThanksPhoto } from '../components/ThanksPhoto';
+import { useSkyMode } from '../components/sky';
 import { preparePhoto, type PreparedPhoto } from '../lib/photo';
 
 import { StoryButton, type StoryInput } from '../components/StoryCard';
@@ -363,6 +364,9 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
   const [opened, setOpened] = useState<Set<number> | null>(null);
   const [burst, setBurst] = useState(0);
   const [ceremony, setCeremony] = useState(play ? 1 : 0); // >0 — идёт церемония (число — номер повтора)
+  // салют за карточками — когда пары уже на экране: сразу, если церемонии нет, или как только развязали бант
+  const [unwrapped, setUnwrapped] = useState(!play);
+  useSkyMode(unwrapped ? 'fireworks' : null);
   const total = q.data?.pairs.length ?? 0;
 
   // первый показ данных: карточки открыты (церемония показывает пары сама)
@@ -407,7 +411,10 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
           me={me}
           thanks={<ThanksForm groupId={groupId} pairs={pairs} />}
           canThank={mine}
-          onStart={() => markSeen(groupId)}
+          onStart={() => {
+            markSeen(groupId);
+            setUnwrapped(true);
+          }}
           onThankClick={() => document.getElementById('rv-thanks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         />
         {storyBtn}
@@ -497,6 +504,8 @@ export function RevealTab({ detail }: { detail: GroupDetail }) {
     if (st.data) offset.current = Date.parse(st.data.serverNow) - st.dataUpdatedAt;
   }, [st.data, st.dataUpdatedAt]);
   const revealed = !!st.data?.revealed;
+  // фон экрана раскрытия — ночь; салют включает Revealed, когда пары открыты
+  useSkyMode('night');
   const [now, setNow] = useState(() => Date.now());
   // часы нужны только для отсчёта: после раскрытия не перерисовываем всю цепочку 4 раза в секунду
   useEffect(() => {

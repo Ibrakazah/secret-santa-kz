@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { firework } from '../lib/sfx';
 
 type FxKind = 'burst' | 'sparks' | 'snow';
 export type RevealFxHandle = { fire: (kind: FxKind, x?: number, y?: number) => void };
@@ -113,6 +114,7 @@ export const RevealFx = forwardRef<RevealFxHandle>(function RevealFx(_, ref) {
       const list = parts.current;
       const mobile = w < 500;
       if (kind === 'burst') {
+        firework(w ? (cx / w) * 2 - 1 : 0);
         const n = mobile ? 90 : 150;
         for (let i = 0; i < n; i++) {
           const a = Math.random() * Math.PI * 2;

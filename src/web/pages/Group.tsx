@@ -37,23 +37,35 @@ function defaultTab(status: string | undefined): TabId {
   return 'people';
 }
 
-/** Тонкая гирлянда-разделитель под шапкой группы (18px, на всю ширину, без анимации). */
+/** Тонкая гирлянда-разделитель под шапкой группы (18px, на всю ширину): лампочки горят и мерцают каждая в своём ритме. */
+const RULE_COLORS = ['#e04a66', '#f2c14e', '#4fb286', '#7fb4ff'];
+const RULE_N = 44; // 44 × 24 px — шире любой страницы, лишнее обрезается
 function GarlandRule() {
-  const colors = ['#e04a66', '#f2c14e', '#4fb286', '#7fb4ff'];
+  let wire = 'M0 3';
+  for (let k = 0; k < RULE_N; k++) wire += ` Q${k * 24 + 12} 9 ${(k + 1) * 24} 3`;
   return (
-    <svg className="garland-rule" width="100%" height="18" aria-hidden="true" focusable="false">
+    <svg className="garland-rule" width="100%" height="18" viewBox={`0 0 ${RULE_N * 24} 18`} preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false">
       <defs>
-        <pattern id="garland-rule-pat" width="96" height="18" patternUnits="userSpaceOnUse">
-          <path d="M0 3Q12 9 24 3Q36 9 48 3Q60 9 72 3Q84 9 96 3" stroke="#2c4a42" strokeWidth="1.5" fill="none" />
-          {colors.map((c, i) => (
-            <g key={c} transform={`translate(${12 + i * 24} 0)`} style={{ color: c }}>
-              <rect x="-2" y="6" width="4" height="3" rx="1" fill="#2c4a42" />
-              <ellipse cx="0" cy="12" rx="4" ry="5.5" fill="currentColor" />
-            </g>
-          ))}
-        </pattern>
+        {RULE_COLORS.map((c, i) => (
+          <radialGradient key={c} id={`rule-halo-${i}`}>
+            <stop offset="0" stopColor={c} stopOpacity=".95" />
+            <stop offset=".45" stopColor={c} stopOpacity=".38" />
+            <stop offset="1" stopColor={c} stopOpacity="0" />
+          </radialGradient>
+        ))}
       </defs>
-      <rect width="100%" height="18" fill="url(#garland-rule-pat)" />
+      <path d={wire} stroke="#2c4a42" strokeWidth="1" fill="none" />
+      {Array.from({ length: RULE_N }, (_, k) => {
+        const x = k * 24 + 12;
+        return (
+          <g key={k} className={`bulb-lamp bulb-fx-${k % 3}`} style={{ ['--i' as string]: k, ['--d' as string]: `${(1.3 + ((k * 7) % 5) * 0.35).toFixed(2)}s`, color: RULE_COLORS[k % 4] }}>
+            <circle className="bulb-halo" cx={x} cy="12" r="10" fill={`url(#rule-halo-${k % 4})`} />
+            <rect x={x - 2} y="6" width="4" height="3" rx="1" fill="#2c4a42" />
+            <ellipse className="bulb-glass" cx={x} cy="12" rx="3.6" ry="5" fill="currentColor" />
+            <ellipse className="bulb-core" cx={x - 0.9} cy="10.6" rx="1.2" ry="2" fill="#fff" />
+          </g>
+        );
+      })}
     </svg>
   );
 }
