@@ -1,41 +1,50 @@
 # API
 
 Типы и zod-схемы — `src/shared/api.ts`. Все ответы JSON. Ошибка: `{ "error": { "code", "message", "details?" } }`.
-Сессия — httpOnly-cookie `sid`. Все `/api/*` отдаются с `Cache-Control: no-store`.
+Сессия — httpOnly-cookie `sid`. Все `/api/*` отдаются с `Cache-Control: no-store`. Превышение любого лимита ниже — 429 `rate_limited`. Изменяющие запросы с чужим `Origin` — 403, с типом тела не JSON (форма, `text/plain`) — 415; серверные маршруты по секрету (`/api/relay/*`, `/api/telegram/webhook`, `/api/cron*`) под эту проверку не попадают.
 
 | Метод и путь | Кто | Тело | Ответ |
 |---|---|---|---|
-| GET `/api/health` | все | — | `{ok, db}` |
+| GET `/api/health` | все | — | `{ok, db}`; 503 с `ok: false`, если база не отвечает |
 | GET `/api/auth/config` | все | — | `AuthConfig` |
-| POST `/api/auth/register` | все | `RegisterInput` | `Me`; 409 если почта занята |
-| POST `/api/auth/login` | все | `LoginInput` | `Me`; 401 «Неверная почта или пароль»; 429 при переборе |
+| POST `/api/auth/register` | все | `RegisterInput` | `Me`; 409 если почта занята; 100 в час на IP (общий счётчик с `mock-register`) |
+| POST `/api/auth/login` | все | `LoginInput` | `Me`; 401 «Неверная почта или пароль»; 429: 10 попыток в минуту на пару IP + почта |
 | GET `/api/auth/mock-users` | все (AUTH_MODE=mock) | — | `MockUser[]` |
 | POST `/api/auth/mock-login` | все (mock) | `MockLoginInput` | `Me` |
 | POST `/api/auth/mock-register` | все (mock) | `MockRegisterInput` | `Me` |
-| POST `/api/auth/telegram` | все (нужен `TELEGRAM_BOT_TOKEN`, иначе 404) | `{initData: string}` (`TelegramAuthInput`) | `Me` + cookie `sid`; 401 при неверной подписи, `auth_date` старше часа (или позже чем на минуту вперёд), нет `user.id`, `user.is_bot`; 409 если этот Telegram привязан к демо-аккаунту; 429: 60 попыток за 10 мин на IP, 20 на tg id |
+| POST `/api/auth/telegram` | все (нужен `TELEGRAM_BOT_TOKEN`, иначе 404) | `{initData: string}` (`TelegramAuthInput`) | `Me` + cookie `sid`; 401 при неверной подписи, `auth_date` старше часа (или позже чем на минуту вперёд), нет `user.id`, `user.is_bot`; 409 если этот Telegram привязан к демо-аккаунту; 409 и для ботов и удалённых аккаунтов; 429: 20 попыток за 10 мин на tg id и 60 неудачных проверок подписи за 10 мин на IP |
 | POST `/api/auth/logout` | авториз. | — | 204 |
-| GET `/api/me` | авториз. | — | `Me` (401 без сессии) |
+| GET `/api/me` | все | — | `Me`; без сессии 401, а с `?soft=1` — 200 `null` |
 | PATCH `/api/me` | авториз. | `PatchMeInput` | `Me` |
 | DELETE `/api/me` | авториз. | — | 204 |
 | POST `/api/me/telegram` | авториз. | — | `TelegramLink` |
+| POST `/api/me/telegram/test` | авториз. | — | 204: пробное сообщение в привязанный чат; без привязки 409, Telegram не принял — 502; 3 за 10 мин |
+| POST `/api/me/password` | авториз. | `ChangePasswordInput` `{current, password}` | `Me`; неверный текущий — 400, у аккаунта без пароля — 409; остальные сессии закрываются; 10 в час (ADR-39) |
+| POST `/api/auth/reset/request` | все | `ResetRequestInput` `{email}` | 204 всегда, есть ли такая почта и привязан ли Telegram — не видно; код (6 цифр, 15 мин) уходит в Telegram-бот; 3 в час на почту, 10 на IP |
+| POST `/api/auth/reset/confirm` | все | `ResetConfirmInput` `{email, code, password}` | `Me` + новая сессия; неверный или просроченный код — 400, 5 попыток на код; 20 в час на IP |
 | GET `/api/me/telegram` | авториз. | — | `{linked, configured}`; после входа через Mini App `linked: true` без кода |
 | GET `/api/groups` | авториз. | — | `GroupSummary[]` |
-| POST `/api/groups` | авториз. | `GroupInput` | `GroupDetail` |
+| POST `/api/groups` | авториз. | `GroupInput` | `GroupDetail`; 30 в час |
 | GET `/api/groups/:id` | участник | — | `GroupDetail` |
 | PATCH `/api/groups/:id` | организатор | `PatchGroupInput` | `GroupDetail` |
 | DELETE `/api/groups/:id` | организатор, open | — | 204 |
-| GET `/api/invites/:code` | все | — | `InvitePreview` (`isMember` false без сессии) |
-| POST `/api/invites/:code/join` | авториз. | — | `{groupId}`; после жеребьёвки 409 `already_drawn` |
+| GET `/api/invites/:code` | все | — | `InvitePreview` (`isMember` false без сессии); код — общий или личный из списка; 60 проверок за 10 мин на IP |
+| POST `/api/invites/:code/join` | авториз. | — | `{groupId}`; после жеребьёвки 409 `already_drawn`; демо-аккаунт в чужую группу и обычный в демо-группу — 403; 60 за 10 мин на пользователя |
 | DELETE `/api/groups/:id/members/:userId` | организатор (не себя) или сам (не организатор), open | — | 204 |
+| POST `/api/groups/:id/invite/reset` | организатор, open | — | `GroupDetail` с новым кодом приглашения; после жеребьёвки 409 `already_drawn` |
+| GET `/api/groups/:id/invites` | организатор | — | `InviteList`: список приглашённых по именам, у каждого личный код и `joined` (ADR-36) |
+| POST `/api/groups/:id/invites/import` | организатор, open | `InviteImportInput` `{text}` | `InviteList` (`skipped` — строки, которые не разобраны или уже есть); не больше 500 человек в списке (400); 30 в час |
+| DELETE `/api/groups/:id/invites/:inviteId` | организатор | — | `InviteList` |
 | GET `/api/groups/:id/exclusions` | организатор | — | `ExclusionsBody` |
 | PUT `/api/groups/:id/exclusions` | организатор, open | `ExclusionsBody` | `ExclusionsBody` |
 | POST `/api/groups/:id/draw/check` | организатор | — | `DrawCheck` |
 | POST `/api/groups/:id/draw` | организатор | — | `GroupDetail`; ошибки `draw_impossible` (details.blockers), `too_few_members`, `already_drawn` |
+| POST `/api/groups/:id/draw/cancel` | организатор | — | `GroupDetail` (группа снова open; пары, чат и «Угадай Санту» стираются); до жеребьёвки и после раскрытия 409 `conflict`; 5 в час на группу |
 | POST `/api/groups/:id/bots` | организатор, open | `BotInput` (`name?`) | 201 `Member` (`isBot: true`); без имени — из встроенного списка «Бот …»; больше 6 ботов — 409 `conflict`; после жеребьёвки — 409 `already_drawn`; ADR-22 |
 | DELETE `/api/groups/:id/bots/:botId` | организатор, open | — | 204; чужой или не бот этой группы — 404 |
 | GET `/api/groups/:id/wishlist` | участник (свой); с `?asBot=<botId>` — организатор, вишлист своего бота | — | `Wishlist` |
 | PUT `/api/groups/:id/wishlist/meta` | участник (`?asBot=` — организатор для своего бота) | `WishlistMetaInput` | `Wishlist` |
-| POST `/api/groups/:id/wishlist/items` | участник (`?asBot=`) | `WishItemInput` | `WishItem` |
+| POST `/api/groups/:id/wishlist/items` | участник (`?asBot=`) | `WishItemInput` | 201 `WishItem`; больше 30 позиций — 400 |
 | PATCH `/api/groups/:id/wishlist/items/:itemId` | участник (`?asBot=`) | `WishItemInput` | `WishItem` |
 | DELETE `/api/groups/:id/wishlist/items/:itemId` | участник (`?asBot=`) | — | 204 |
 | GET `/api/groups/:id/recipient` | даритель | — | `Recipient` (404 до жеребьёвки) |
@@ -43,22 +52,43 @@
 | POST `/api/groups/:id/received` | получатель | `FlagInput` | 204 |
 | GET `/api/groups/:id/santa` | получатель | — | `SantaInfo` |
 | GET `/api/groups/:id/progress` | организатор | — | `Progress` (403 остальным); считает только живых участников — боты не входят |
-| GET `/api/groups/:id/chat/:side?after=<seq>` | side = `recipient` (я дарю) / `santa` (мне дарят) | — | `ChatPage` |
-| POST `/api/groups/:id/chat/:side` | то же | `SendMessageInput` | `Message` |
+| GET `/api/groups/:id/chat/:side?after=<seq>&read=1` | side = `recipient` (я дарю) / `santa` (мне дарят) | — | `ChatPage`, до 200 сообщений за раз; прочитанным тред считается только с `read=1` (фоновый опрос бейджей не читает за человека) |
+| POST `/api/groups/:id/chat/:side` | то же | `SendMessageInput` | 201 `Message`; 20 в минуту |
 | POST `/api/groups/:id/reveal/consent` | участник, до revealed | `FlagInput` | 204 |
 | POST `/api/groups/:id/reveal/open` | организатор, drawn | `RevealOpenInput` | 204; раньше даты вручения без `confirmEarly` → 409 `conflict` |
 | GET `/api/groups/:id/reveal` | участник, revealed | — | `RevealResult` |
 | GET `/api/groups/:id/reveal/status` | участник | — | `RevealStatus` `{revealed, revealAt, secondsLeft, serverNow, revealedAt, drawn}`; для таймера обратного отсчёта |
 | PUT `/api/groups/:id/wishlist/interests` | участник (`?asBot=`) | `InterestsInput` `{interestDetails}` | `Wishlist`; ответы опросника по интересам |
-| POST `/api/groups/:id/chat/preview` | участник | `SendMessageInput` `{text}` | `ChatPreview` `{text, masked, hidden}`: что будет скрыто в тексте до отправки; ничего не сохраняется |
+| POST `/api/groups/:id/chat/preview` | участник | `SendMessageInput` `{text}` | `ChatPreview` `{text, masked, hidden}`: что будет скрыто в тексте до отправки; ничего не сохраняется; 120 в минуту |
 | GET `/api/groups/:id/recipient/suggestions` | даритель | — | `SuggestResult`; идеи по ответам получателя и бюджету группы, без ИИ |
-| POST `/api/ideas` | авториз. | `SuggestInput` | `SuggestResult` `{ideas: SuggestedIdea[], source: 'db'|'builtin'}` |
+| POST `/api/ideas` | авториз. | `SuggestInput` | `SuggestResult` `{ideas: SuggestedIdea[], source: 'db'|'builtin'}`; 120 в минуту |
 | POST `/api/catalog/sync-ideas` | куратор | — | `IdeasSyncResult`; 401/403; 502 при пустом или сломанном источнике |
 | POST `/api/groups/:id/thanks` | получатель, revealed | `ThanksInput` `{text, photo?}`; `photo` — JPEG в base64 (не передано — фото не меняется, `null` — убрать) | 204; до раскрытия 409 `not_revealed`; не JPEG по сигнатуре или битый base64 → 400; фото > 300 КБ → 413 |
 | GET `/api/groups/:id/thanks/:thanksId/photo` | участник, revealed | — | `image/jpeg` (`nosniff`, `Cache-Control: private`); адрес берётся из `RevealPair.thanksPhotoUrl`, в JSON самого фото нет; не участник, чужой или несуществующий id → 404, до раскрытия 409 |
 | POST `/api/groups/:id/remind` | организатор, drawn | — | 204 (не чаще раза в 10 мин, иначе 429) |
-| POST `/api/groups/:id/recipient/ideas` | даритель | — | `IdeasResult` |
-| POST `/api/unfurl` | авториз. | `UnfurlInput` | `UnfurlResult` (`source: 'relay'` — карточка от казахстанского ретранслятора, ADR-19) |
+| POST `/api/groups/:id/recipient/ideas` | даритель | — | `IdeasResult` (`source`: cache / ai / fallback); ИИ — 5 раз в сутки на пользователя; при исчерпании этого или общих потолков (40 в сутки на IP, 300 на сайт) не 429, а запасной список (`fallback`); неудачный вызов модели личный счётчик не тратит |
+| POST `/api/groups/:id/recipient/ideas/translate` | даритель | — | `IdeasResult` на языке Санты; для `ru` и без готовой русской подборки — 409; при лимите (20 в сутки) тоже 409 |
+| GET `/api/groups/:id/delivery` | участник | — | `DeliveryState` `{mine, recipient, sent, incoming}`: мой пункт выдачи, пункт получателя (только Санте), моя посылка, входящая (без имени отправителя); ADR-38 |
+| PUT `/api/groups/:id/delivery/me` | участник, до раскрытия | `DeliveryPrefInput` `{city, point, note?}` | `DeliveryState`; после раскрытия 409; 30 в час |
+| DELETE `/api/groups/:id/delivery/me` | участник | — | `DeliveryState` |
+| POST `/api/groups/:id/delivery/parcel` | даритель, drawn | `ParcelInput` `{place, code?, note?}` | `DeliveryState`; повторный вызов правит данные, ставит «куплено»; записка маскируется как чат; получатель ушёл или уже забрал — 409; 20 в час |
+| DELETE `/api/groups/:id/delivery/parcel` | даритель, drawn | — | `DeliveryState`; забранную посылку не убрать (409) |
+| POST `/api/groups/:id/delivery/received` | получатель | — | `DeliveryState`: код стирается, Санте уведомление, ставит «получено»; повтор — не ошибка; посылки нет — 404; работает и после раскрытия |
+| GET `/api/groups/:id/pools` | участник | — | `PoolList`; получатель до раскрытия сбор не видит (ADR-37) |
+| POST `/api/groups/:id/pools` | даритель, drawn | `PoolInput` | 201 `PoolList`; один сбор на получателя, повторно 409; 20 в час и 3 открытия в сутки на дарителя в группе |
+| POST `/api/groups/:id/pools/:poolId/pledge` | участник, drawn | `PledgeInput` `{amount}` | `PoolList`; `0` — отказаться от взноса (если ведущий отметил «отдал», 409); после «куплено» 409 |
+| POST `/api/groups/:id/pools/:poolId/paid` | ведущий сбора | `PoolPaidInput` `{userId, paid}` | `PoolList`; не ведущему 404 |
+| POST `/api/groups/:id/pools/:poolId/status` | ведущий, drawn | `PoolStatusInput` `{status: collecting|bought}` | `PoolList` |
+| DELETE `/api/groups/:id/pools/:poolId` | ведущий, drawn | — | `PoolList` |
+| GET `/api/groups/:id/guess` | участник | — | `GuessState` (игра «Угадай Санту», ADR-43: `options`, моя догадка, сколько уже гадают) |
+| PUT `/api/groups/:id/guess` | участник, drawn | `GuessInput` `{userId: uuid|null}` | `GuessState`; `null` — снять догадку; себя или чужого 400; до жеребьёвки и после раскрытия 409; 60 в час |
+| GET `/api/groups/:id/elf` | даритель | — | `ElfPage` `{missions, left, canAsk}`; до жеребьёвки 404 (ADR-41) |
+| POST `/api/groups/:id/elf` | даритель, drawn | `ElfAskInput` `{topic}` (3–140 знаков) | 201 `ElfPage` (`generic: true`, если ИИ недоступен и вопрос общий); эльф уже в пути или это 4-й — 409; 10 в сутки |
+| GET `/api/groups/:id/elf/inbox` | получатель | — | `ElfInbox`: открытая анкета без темы |
+| POST `/api/groups/:id/elf/:mid/answer` | получатель | `ElfAnswerInput` | 204; уже отвечено 409; не на все вопросы или неизвестный вариант 400; 20 в час |
+| POST `/api/groups/:id/elf/:mid/skip` | получатель | — | 204 |
+| POST `/api/unfurl` | авториз. | `UnfurlInput` | `UnfurlResult` (`source: 'relay'` — карточка от казахстанского ретранслятора, ADR-19); 60 в час на пользователя, 200 на IP, для Wildberries ещё 15 в час |
+| GET `/api/img?u=<https-адрес>` | авториз. | — | картинка (тип по сигнатуре файла, svg не отдаётся); прокси для картинок вишлиста, чтобы владелец картинки не увидел IP Санты; не вышло — 404; 300 в час на пользователя, 300 МБ в сутки на IP и 2 ГБ на сайт |
 | POST `/api/relay/claim` | `Bearer RELAY_TOKEN` (без токена в env — 404) | — | `{id, url}` или 204 (долгий опрос ≤ 5 с) |
 | POST `/api/relay/result` | `Bearer RELAY_TOKEN` | `{id, result}` или `{id, error}` | `{ok, status}`; плохой результат → 400 |
 | POST `/api/relay/push` | `Bearer RELAY_TOKEN` | `{items: [{url, result}]}` (≤ 100) | `{ok, stored}` |
@@ -71,8 +101,9 @@
 | POST `/api/catalog/:id/report` | авториз. | — | `{ok, already, hidden}`: одна жалоба на пользователя; на третьей карточка уходит из выдачи в pending (`hidden: true`); на не опубликованную карточку 404; лимит 20 в час; в счётчик идут только жалобы аккаунтов старше 24 часов (остальные записываются, `hidden` всегда `false`) |
 | GET `/api/notifications` | авториз. | — | `NotificationsPage` |
 | POST `/api/notifications/read` | авториз. | `{ids?: string[]}` | 204 |
-| POST `/api/cron` | `Authorization: Bearer CRON_SECRET` | — | `{ran: string[]}` |
-| POST `/api/telegram/webhook` | Telegram | update | 200. `/start join_КОД` → сообщение с кнопкой web_app на `/j/КОД`; `/start` → кнопка на главную; `/start ТОКЕН` и голый токен привязывают чат, как раньше |
+| GET, POST `/api/cron` | `Authorization: Bearer CRON_SECRET` | — | `{ran: string[]}`; GET — для Vercel Cron (раз в сутки в 05:00 UTC), POST — для внешних пингеров; без секрета в env или с чужим — 401 |
+| GET, POST `/api/cron/demo` | `Bearer CRON_SECRET` | — | `{ran}`: ночной (21:00 UTC) сброс общих демо-аккаунтов; работает только при `AUTH_MODE=mock` и `DEMO_RESET`, не чаще раза в 20 часов |
+| POST `/api/telegram/webhook` | Telegram, заголовок `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET` (иначе 401) | update | 200; обрабатываются только личные чаты. `/start join_КОД` → сообщение с кнопкой web_app на `/j/КОД`; `/start` → кнопка на главную; `/start ТОКЕН` и голый токен привязывают чат, как раньше |
 
 ## Только тенге
 

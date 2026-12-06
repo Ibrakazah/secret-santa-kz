@@ -93,8 +93,8 @@ function forceEdge(adj: number[][], matchR: number[], u: number, r: number): num
   const prev = new Array<number>(n).fill(-2);
   prev[start] = -1;
   const queue = [start];
-  while (queue.length && prev[u] === -2) {
-    const x = queue.shift()!;
+  for (let head = 0; head < queue.length && prev[u] === -2; ) {
+    const x = queue[head++]; // без shift(): он O(n) и на сотнях людей превращает BFS в квадрат
     for (const rr of adj[x]) {
       const w = matchR[rr];
       if (rr === r || prev[w] !== -2) continue;
@@ -116,11 +116,55 @@ function forceEdge(adj: number[][], matchR: number[], u: number, r: number): num
  * чья пара однозначна хотя бы при одном его варианте (это предупреждение: в маленьких группах с «парами»
  * так бывает по самой математике, например 4 человека и одна пара-исключение; отказ там ломал бы обычный сценарий).
  */
-function organizerSees(adj: number[][], matchR: number[], o: number): { all: number[]; some: number[] } {
+function organizerSees(adj: number[][], matchR: number[], o: number, banned: Set<number>[]): { all: number[]; some: number[] } {
   const n = adj.length;
+  const deg = adj.map((rs) => rs.length); // исключения симметричны: у получателя столько же дарителей, сколько у него получателей
+  const edges = deg.reduce((a, b) => a + b, 0);
+  return quietEnough(n, edges, deg) ? { all: [], some: [] } : organizerSeesExact(adj, matchR, o, banned, deg, edges);
+}
+
+/**
+ * Можно ли без перебора сказать, что организатор не вычислит ни одной пары. Если чья-то пара однозначна при его
+ * варианте o → r, то после o → r и ещё одного ребра i → r' совершенного паросочетания нет, и по Холлу есть
+ * дарители S и получатели T без рёбер между ними, |S| + |T| ≥ n − 1. Все пары S × T — это самодарение или
+ * исключения, поэтому a · (max(a, n − 1 − a) − 1) ≤ 2X, где a = min(|S|, |T|), X — число исключений.
+ * У каждого из меньшей стороны вариантов не больше a + 1. Значит, если у всех вариантов больше A + 1
+ * (A — наибольшее такое a) и не меньше трёх, подсказки нет. Исключений в группе не больше 500, так что
+ * в больших группах A = 1–2 и проверка сводится к «нет ли человека почти без вариантов».
+ */
+function quietEnough(n: number, edges: number, deg: number[]): boolean {
+  const twoX = n * (n - 1) - edges;
+  let maxA = 0;
+  for (let a = 1; a <= n; a++) if (a * (Math.max(a, n - 1 - a) - 1) <= twoX) maxA = a;
+  let minDeg = Infinity;
+  for (const d of deg) if (d < minDeg) minDeg = d;
+  return minDeg >= Math.max(maxA + 2, 3);
+}
+
+/** Полный разбор по каждому варианту организатора: малые группы и группы, где у кого-то почти нет вариантов. */
+function organizerSeesExact(
+  adj: number[][], matchR: number[], o: number, banned: Set<number>[], deg: number[], edges: number,
+): { all: number[]; some: number[] } {
+  const n = adj.length;
+  // «Все пары однозначны» = в оставшемся графе ровно одно совершенное паросочетание, а у такого графа
+  // на m + m вершинах не больше m(m + 1)/2 рёбер. Если рёбер больше, отказа этот вариант не даст.
+  const m = n - 1;
+  const uniqueMax = (m * (m + 1)) / 2;
+  // Получатели с одинаковыми исключениями взаимозаменяемы (перестановка двух таких — симметрия графа, организатор
+  // на месте), поэтому вывод для них одинаков: хватает одного представителя. Отдельный ключ — для тех, кто исключён друг с другом.
+  const key = (x: number, withSelf: boolean) => [...banned[x], ...(withSelf ? [x] : [])].sort((a, b) => a - b).join(',');
+  const seenOpen = new Set<string>();
+  const seenClosed = new Set<string>();
   const some = new Set<number>();
   let all: number[] = [];
   for (const r of adj[o]) {
+    const open = key(r, false);
+    const closed = key(r, true);
+    if (seenOpen.has(open) || seenClosed.has(closed)) continue;
+    seenOpen.add(open);
+    seenClosed.add(closed);
+    const allPossible = !all.length && edges - deg[o] - deg[r] + 1 <= uniqueMax;
+    if (some.size && !allPossible) continue; // предупреждение уже есть, отказа этот вариант не даст
     const forced = forceEdge(adj, matchR, o, r);
     if (!forced) continue;
     const fixedAdj = adj.map((rs, i) => (i === o ? [r] : rs));
@@ -149,19 +193,23 @@ export function draw({ participants, exclusions, rng, organizer }: DrawInput): D
   const n = people.length;
   if (n < 3) return { ok: false, reason: 'too_few', blockers: [] };
 
-  const banned = new Set(exclusions.map(([a, b]) => exclusionKey(a, b)));
   const idx = new Map(people.map((p, i) => [p, i]));
+  // Исключения по индексам: строковый ключ на каждую из n² пар заметно тормозил на тысяче участников.
+  const banned = people.map(() => new Set<number>());
+  for (const [a, b] of exclusions) {
+    const ia = idx.get(a);
+    const ib = idx.get(b);
+    if (ia === undefined || ib === undefined) continue;
+    banned[ia].add(ib);
+    banned[ib].add(ia);
+  }
 
   // Список смежности по индексам, перемешанный.
-  const adj: number[][] = people.map((g) =>
-    shuffle(
-      people.filter((r) => r !== g && !banned.has(exclusionKey(g, r))).map((r) => idx.get(r)!),
-      rng,
-    ),
-  );
+  const all = people.map((_, i) => i);
+  const adj: number[][] = all.map((g) => shuffle(all.filter((r) => r !== g && !banned[g].has(r)), rng));
 
   const matchR: number[] = new Array(n).fill(-1); // получатель → даритель
-  const order = shuffle(people.map((_, i) => i), rng);
+  const order = shuffle(all, rng);
 
   for (const g of order) {
     const visitedR = new Array<boolean>(n).fill(false);
@@ -196,7 +244,7 @@ export function draw({ participants, exclusions, rng, organizer }: DrawInput): D
     if (tight.length) return { ok: false, reason: 'too_constrained', blockers: tight };
     const o = organizer === undefined ? undefined : idx.get(organizer);
     if (o !== undefined) {
-      const seen = organizerSees(adj, matchR, o);
+      const seen = organizerSees(adj, matchR, o, banned);
       if (seen.all.length) return { ok: false, reason: 'too_constrained', blockers: seen.all.map((i) => people[i]) };
       if (seen.some.length) hint = true;
     }

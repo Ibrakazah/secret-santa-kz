@@ -4,6 +4,7 @@ import {
   GroupInput, PatchGroupInput, ExclusionsBody, InviteImportInput, INVITES_MAX,
   type GroupDetail, type GroupSummary, type InvitePreview, type InviteList,
 } from '../../shared/api.js';
+import { MEMBERS_MAX } from '../../shared/limits.js';
 import type { DB, DBorTx } from '../db/index.js';
 import { groups, memberships, users, exclusions, wishlistItems, groupInvites, deliveryPrefs } from '../db/schema.js';
 import { hasRecipient as hasRecipientFn } from '../pairs/store.js';
@@ -159,8 +160,10 @@ groupsRoutes.get('/groups/:id', requireAuth, async (c) => {
   const { db, rng, now } = c.get('deps');
   const { group } = await loadMember(db, c.req.param('id'), c.get('user').id);
   // «Ленивая» автожеребьёвка: если пора — проводим прямо сейчас, не дожидаясь cron.
+  // В фоне после ответа: в большой группе жеребьёвка заметно дольше обычного запроса, участник не должен её ждать.
+  // Клиент увидит пары на следующем запросе; двойной запуск отсекает блокировка строки группы в runDraw.
   if (group.status === 'open' && group.autoDraw && group.drawAt.getTime() <= now().getTime()) {
-    await runDueAutoDraws(db, rng, now());
+    c.get('deps').defer(runDueAutoDraws(db, rng, now(), group.id).catch((e) => console.error('lazy autodraw failed', e?.message)));
   }
   // «Ленивое» раскрытие: пришло revealAt — раскрываем все пары разом (атомарно, один раз), уведомления уходят в той же транзакции.
   await revealIfDue(db, group, now());
@@ -266,7 +269,8 @@ groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
   const groupId = await db.transaction(async (tx) => {
     const { group: found, personal } = await resolveCode(tx, c.req.param('code'));
     if (!found) throw notFound('Приглашение не найдено — проверьте код');
-    const [g] = await tx.select().from(groups).where(eq(groups.id, found.id)).for('share');
+    // FOR UPDATE, а не SHARE: под SHARE два вступления параллельно увидели бы 499 и оба прошли за потолок
+    const [g] = await tx.select().from(groups).where(eq(groups.id, found.id)).for('update');
     // персональная ссылка из списка организатора: отмечаем, что этот человек вступил (первый вступивший по ней)
     const markPersonal = async () => {
       if (!personal || personal.joinedUserId) return;
@@ -287,12 +291,23 @@ groupsRoutes.post('/invites/:code/join', requireAuth, async (c) => {
         ? 'Демо-аккаунт может вступать только в демо-группы. Войдите под своим именем'
         : 'Это демо-группа: в неё входят только демо-аккаунты');
     }
+    if ((await countMembers(tx, g.id)) >= MEMBERS_MAX) {
+      throw conflict(`В группе уже ${MEMBERS_MAX} участников — это максимум. Попросите организатора создать ещё одну группу`);
+    }
     await tx.insert(memberships).values({ groupId: g.id, userId });
     await markPersonal();
     return g.id;
   });
   return c.json({ groupId });
 });
+
+async function countMembers(db: DBorTx, groupId: string) {
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(memberships)
+    .where(and(eq(memberships.groupId, groupId), eq(memberships.ghost, false)));
+  return Number(n);
+}
 
 /** Код группы (6 символов) или персональный код из списка (8): оба ведут в группу. */
 async function resolveCode(db: DBorTx, raw: string) {
@@ -380,11 +395,20 @@ groupsRoutes.post('/groups/:id/invites/import', requireAuth, async (c) => {
   const { rows, skipped } = parseInviteList(input.text);
   const out = await db.transaction(async (tx) => {
     await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, group.id)).for('update');
-    const have = await tx.select({ name: groupInvites.name, contact: groupInvites.contact }).from(groupInvites).where(eq(groupInvites.groupId, group.id));
+    const have = await tx
+      .select({ name: groupInvites.name, contact: groupInvites.contact, joined: groupInvites.joinedUserId })
+      .from(groupInvites)
+      .where(eq(groupInvites.groupId, group.id));
     const keys = new Set(have.map((h) => (h.contact || h.name).toLowerCase()));
     const fresh = rows.filter((r) => !keys.has((r.contact || r.name).toLowerCase()));
     if (have.length + fresh.length > INVITES_MAX) {
       throw new HttpError(400, 'validation', `В списке группы может быть не больше ${INVITES_MAX} человек`);
+    }
+    // вступившие по списку уже среди участников, остальные займут места, когда перейдут по ссылке
+    const members = await countMembers(tx, group.id);
+    const waiting = have.filter((h) => !h.joined).length + fresh.length;
+    if (fresh.length && members + waiting > MEMBERS_MAX) {
+      throw conflict(`В группе может быть не больше ${MEMBERS_MAX} участников: сейчас ${members}, ещё ${waiting} в списке ждут вступления. Уберите часть строк`);
     }
     if (fresh.length) {
       await tx.insert(groupInvites).values(fresh.map((r) => ({ groupId: group.id, name: r.name, contact: r.contact, code: personalCode(rng) })));

@@ -4,6 +4,8 @@ export const BOTS_MAX = 6;
 export const ASBOT_PARAM = 'asBot';
 /** Больше строк в одной группе не импортируем: жеребьёвка и экраны рассчитаны на сотни, не тысячи. */
 export const INVITES_MAX = 500;
+/** Потолок участников группы (вместе с организатором и ботами): под него рассчитаны жеребьёвка и экраны. */
+export const MEMBERS_MAX = 500;
 export const CATALOG_MAX_IMPORT = 50;
 /** Эльф-разведчик (ADR-41): столько раз Санта может отправить эльфа к своему получателю. */
 export const ELF_MAX = 3;

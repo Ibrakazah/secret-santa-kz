@@ -1,8 +1,9 @@
 // Боты-участники (для показа функций): организатор добавляет до 6 штук до жеребьёвки и заполняет им вишлисты.
 // Больше организатор ничего за бота не может: пара бота, его получатель и чаты ему недоступны (инварианты анонимности).
 import { Hono } from 'hono';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { AVATARS, ASBOT_PARAM, BOTS_MAX, BotInput, type Member } from '../../shared/api.js';
+import { MEMBERS_MAX } from '../../shared/limits.js';
 import { groups, memberships, users } from '../db/schema.js';
 import { body, requireAuth, loadMember, loadOrganizer, conflict, notFound, type C, type AppEnv } from '../http.js';
 import { BOT_NAMES, loadGroupBot } from '../bots/store.js';
@@ -25,6 +26,11 @@ botsRoutes.post('/groups/:id/bots', requireAuth, async (c) => {
       .innerJoin(memberships, and(eq(memberships.userId, users.id), eq(memberships.groupId, group.id)))
       .where(and(eq(users.isBot, true), eq(users.botGroupId, group.id)));
     if (bots.length >= BOTS_MAX) throw conflict(`Ботов в группе не больше ${BOTS_MAX}`);
+    const [{ n }] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(memberships)
+      .where(and(eq(memberships.groupId, group.id), eq(memberships.ghost, false)));
+    if (Number(n) >= MEMBERS_MAX) throw conflict(`В группе уже ${MEMBERS_MAX} участников — это максимум`);
     const taken = new Set(bots.map((b) => b.name));
     const free = BOT_NAMES.filter((n) => !taken.has(n));
     const name = input.name ?? free[Math.floor(rng() * free.length)] ?? `Бот ${bots.length + 1}`;

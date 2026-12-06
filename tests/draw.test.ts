@@ -193,3 +193,82 @@ describe('жеребьёвка: свойства (fast-check)', () => {
     );
   });
 });
+
+/** Эталон подсказки перебором: при каком-то получателе организатора (индекс 0) у кого-то из остальных ровно один вариант. */
+function bruteHint(people: string[], exclusions: [string, string][]): boolean {
+  const n = people.length;
+  const all = allDraws(people, exclusions);
+  for (const r of new Set(all.map((p) => p[0]))) {
+    const fixed = all.filter((p) => p[0] === r);
+    for (let g = 1; g < n; g++) if (new Set(fixed.map((p) => p[g])).size <= 1) return true;
+  }
+  return false;
+}
+
+describe('жеребьёвка: подсказка организатору и большие группы', () => {
+  it('n ≤ 8, с организатором: organizer_hint ровно тогда, когда перебор находит однозначную чужую пару', () => {
+    fc.assert(
+      fc.property(instance(8), ({ n, exclusions, seed }) => {
+        const p = ids(n);
+        const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
+        const r = draw({ participants: p, exclusions: ex, rng: seeded(seed), organizer: p[0] });
+        if (!r.ok || n === 3) return true;
+        return (r.warning === 'organizer_hint') === bruteHint(p, ex);
+      }),
+      { numRuns: 3000 },
+    );
+  });
+
+  it('n = 9–10, мало исключений (оценка без перебора): подсказка совпадает с перебором', () => {
+    // здесь чаще срабатывает оценка без перебора — сверяем её с полным разбором на группах, где перебор ещё посилен
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 9, max: 10 }).chain((n) =>
+          fc.record({
+            n: fc.constant(n),
+            exclusions: fc.array(fc.tuple(fc.integer({ min: 0, max: n - 1 }), fc.integer({ min: 0, max: n - 1 })).filter(([a, b]) => a !== b), { maxLength: 2 * n }),
+            seed: fc.integer(),
+          }),
+        ),
+        ({ n, exclusions, seed }) => {
+          const p = ids(n);
+          const ex = exclusions.map(([a, b]) => [p[a], p[b]] as [string, string]);
+          const r = draw({ participants: p, exclusions: ex, rng: seeded(seed), organizer: p[0] });
+          if (!r.ok) return true;
+          return (r.warning === 'organizer_hint') === bruteHint(p, ex);
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+
+  const big = (n: number) => {
+    const p = Array.from({ length: n }, (_, i) => `m${String(i).padStart(4, '0')}`);
+    const ex: [string, string][] = [];
+    for (let i = 2; i + 1 < n && ex.length < 250; i += 2) ex.push([p[i], p[i + 1]]); // семейные пары
+    for (let i = 4; ex.length < 500; i++) ex.push([p[1], p[i]]); // и один, исключённый почти со всеми
+    return { p, ex };
+  };
+
+  it('500 и 1000 участников с организатором и 500 исключениями — быстро и корректно', () => {
+    for (const [n, budget] of [[500, 300], [1000, 1000]] as const) {
+      const { p, ex } = big(n);
+      const t = performance.now();
+      const r = draw({ participants: p, exclusions: ex, rng: seeded(n), organizer: p[0] });
+      const ms = performance.now() - t;
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(validatePairs(p, ex, r.pairs)).toBeNull();
+      expect(ms).toBeLessThan(budget);
+    }
+  });
+
+  it('в большой группе человек с двумя вариантами по-прежнему даёт organizer_hint', () => {
+    const n = 300;
+    const p = Array.from({ length: n }, (_, i) => `m${String(i).padStart(4, '0')}`);
+    // у m0001 остаются только m0000 (организатор) и m0002: получив m0002, организатор знает, что m0001 дарит ему
+    const ex: [string, string][] = [];
+    for (let i = 3; i < n; i++) ex.push([p[1], p[i]]);
+    const r = draw({ participants: p, exclusions: ex, rng: seeded(9), organizer: p[0] });
+    expect(r).toMatchObject({ ok: true, warning: 'organizer_hint' });
+  });
+});

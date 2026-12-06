@@ -113,9 +113,12 @@ async function autodrawFailOnce(db: DB, g: typeof groups.$inferSelect, reason: s
   });
 }
 
-/** Автожеребьёвка: группы с auto_draw, наступившей датой и ≥ 3 участниками. */
-export async function runDueAutoDraws(db: DB, rng: () => number, now: Date) {
-  const due = await db.select().from(groups).where(and(eq(groups.status, 'open'), eq(groups.autoDraw, true)));
+/** Автожеребьёвка: группы с auto_draw, наступившей датой и ≥ 3 участниками. onlyGroup — ленивый запуск для одной группы. */
+export async function runDueAutoDraws(db: DB, rng: () => number, now: Date, onlyGroup?: string) {
+  const due = await db
+    .select()
+    .from(groups)
+    .where(and(eq(groups.status, 'open'), eq(groups.autoDraw, true), onlyGroup ? eq(groups.id, onlyGroup) : undefined));
   const done: string[] = [];
   for (const g of due) {
     if (g.drawAt.getTime() > now.getTime()) continue;
