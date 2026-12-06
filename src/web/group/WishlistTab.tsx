@@ -90,6 +90,9 @@ type WishDraft = {
   titleTouched: boolean;
   imageTouched: boolean;
   priceTouched: boolean;
+  /** название/цена пришли из превью товара (а не набраны руками) — уходят вместе со стёртой ссылкой */
+  titleAuto?: boolean;
+  priceAuto?: boolean;
 };
 const draftKey = (groupId: string) => `wish-draft:${groupId}`;
 function readDraft(groupId: string): WishDraft | null {
@@ -123,6 +126,9 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
   // фото и цену считаем «своими», только если человек сам их правил в этом окне: иначе они принадлежат прошлой ссылке
   const imageTouched = useRef(false);
   const priceTouched = useRef(false);
+  // название и цена подставлены из найденного товара (или текста «Поделиться») и с тех пор не правились руками
+  const titleAuto = useRef(false);
+  const priceAuto = useRef(false);
   const [titleOpen, setTitleOpen] = useState(false);
 
   useEffect(() => {
@@ -136,9 +142,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     setCurrency(editing ? editing.currency ?? null : draft?.currency ?? null);
     // в черновике нет найденного товара (закрыли, пока искали) — пусть ссылка разберётся заново
     lastFetched.current = editing?.url ?? (draft?.found ? draft.lastFetched : '');
-    titleTouched.current = !!editing || !!draft?.titleTouched;
+    // при правке готового желания название тоже не «своё», пока его не трогали в этом окне:
+    // вставили ссылку на другой товар — название сменится вместе с фото и ценой
+    titleTouched.current = !!draft?.titleTouched;
     imageTouched.current = !!draft?.imageTouched;
     priceTouched.current = !!draft?.priceTouched;
+    titleAuto.current = !!draft?.titleAuto;
+    priceAuto.current = !!draft?.priceAuto;
     fromShare.current = false;
     setTitleOpen(!editing);
     setFound(draft?.found ?? null);
@@ -159,6 +169,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     if (!priceTouched.current && !fromShare.current) {
       setPrice('');
       setCurrency(null);
+      priceAuto.current = false;
     }
     setFetching(true);
     const my = ++reqSeq.current;
@@ -168,9 +179,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
       // догадка по адресу хуже, чем название из текста «Поделиться» — его не перетираем
       if (r.partial && fromShare.current) return;
       setFound(r);
-      if (r.title && !titleTouched.current) setTitle(r.title);
+      if (r.title && !titleTouched.current) {
+        titleAuto.current = true;
+        setTitle(r.title);
+      }
       if (r.imageUrl && !imageTouched.current) setImageUrl(r.imageUrl);
       if (r.price != null && !priceTouched.current) {
+        priceAuto.current = true;
         setPrice(String(r.price));
         setCurrency(r.currency);
       }
@@ -211,6 +226,8 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
       titleTouched: titleTouched.current,
       imageTouched: imageTouched.current,
       priceTouched: priceTouched.current,
+      titleAuto: titleAuto.current,
+      priceAuto: priceAuto.current,
     });
   }, [title, comment, url, imageUrl, price, currency, found]); // eslint-disable-line react-hooks/exhaustive-deps -- пишем по правке полей
 
@@ -293,10 +310,24 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
             onChange={(e) => {
               fromShare.current = false;
               setUrl(e.target.value);
-              // ссылку стёрли сами — товар по ней больше не «наш», и при сохранении её не подставляем
+              // ссылку стёрли сами — товар по ней больше не «наш», и при сохранении её не подставляем;
+              // вместе с ней уходит всё, что пришло из превью: фото, цена и название, если их не правили руками
               if (!e.target.value.trim()) {
+                reqSeq.current++; // ответ на запрос по стёртой ссылке не должен вернуть превью
+                setFetching(false);
                 setFound(null);
                 lastFetched.current = '';
+                setImageUrl(null);
+                if (priceAuto.current) {
+                  priceAuto.current = false;
+                  priceTouched.current = false;
+                  setPrice('');
+                  setCurrency(null);
+                }
+                if (titleAuto.current && !titleTouched.current) {
+                  titleAuto.current = false;
+                  setTitle('');
+                }
               }
             }}
             onPaste={(e) => {
@@ -307,9 +338,13 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
                 e.preventDefault();
                 setUrl(shared.url);
                 fromShare.current = !!shared.title;
-                if (shared.title && !titleTouched.current) setTitle(shared.title);
+                if (shared.title && !titleTouched.current) {
+                  titleAuto.current = true;
+                  setTitle(shared.title);
+                }
                 if (shared.price != null) {
                   priceTouched.current = true;
+                  priceAuto.current = true;
                   setPrice(String(shared.price));
                   setCurrency(shared.currency);
                 }
@@ -375,6 +410,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
               placeholder={t('Например, тёплый плед')}
               onChange={(e) => {
                 titleTouched.current = true;
+                titleAuto.current = false;
                 setTitle(e.target.value);
               }}
             />
@@ -383,8 +419,11 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
         <label className="field">
           <span>{t('Цена, примерно')}{currency && currency !== groupCurrency ? `, ${currency}` : ''}</span>
           <input className="input" inputMode="numeric" value={price} onChange={(e) => {
+              const v = amountInput(e.target.value, price);
+              if (v === price) return; // отклонённая правка («12.5», «-500») цену «своей» не делает
               priceTouched.current = true;
-              setPrice(amountInput(e.target.value, price));
+              priceAuto.current = false;
+              setPrice(v);
             }}
             placeholder={t('Необязательно')}
           />

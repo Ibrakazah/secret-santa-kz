@@ -83,6 +83,7 @@ export function RevealCeremony({
   onStart,
   onUnwrap,
   onThankClick,
+  past = true,
 }: {
   pairs: Pair[];
   me: RevealMe;
@@ -92,6 +93,8 @@ export function RevealCeremony({
   /** Подарок открыт (бант развязан, «Пропустить» или reduced-motion) — пары вот-вот на экране. */
   onUnwrap?: () => void;
   onThankClick: () => void;
+  /** день обмена наступил — «кто кому дарил»; раскрыли раньше — «кто кому дарит» */
+  past?: boolean;
 }) {
   const reduced = useRef(prefersReducedMotion()).current;
   const total = pairs.length;
@@ -196,7 +199,7 @@ export function RevealCeremony({
               {stage === 'opening' && (
                 <div className="gu-rise rv-present-letter">
                   <Icon name="sparkle" size={22} />
-                  <strong>{t('Кто кому дарил')}</strong>
+                  <strong>{past ? t('Кто кому дарил') : t('Кто кому дарит')}</strong>
                 </div>
               )}
             </div>
@@ -219,7 +222,7 @@ export function RevealCeremony({
       {showCards && (
         <>
           <section className="reveal-head rv-head">
-            <h2>{t('Вот кто кому дарил!')}</h2>
+            <h2>{past ? t('Вот кто кому дарил!') : t('Вот кто кому дарит!')}</h2>
             <p className="lead">{t('Все пары раскрылись одновременно.')}</p>
           </section>
           {stage === 'cascade' && total > 1 && (

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { GroupDetail, RevealResult } from '../../shared/api';
 import { api, ApiError } from '../lib/api';
 import { useAct, useMe, useReveal, useRevealStatus } from '../lib/hooks';
-import { dateTimeRu } from '../lib/format';
+import { dateTimeRu, daysUntil } from '../lib/format';
 import { ErrorBox, Spinner } from '../components/Ui';
 import { ConfirmSheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
@@ -287,7 +287,7 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
 }
 
 /** Хоровод: после переворота всех карточек (≥768px, CSS) — аватары по кругу, ленты-стрелки прорисовываются по очереди. */
-function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
+function Round({ pairs, me, past }: { pairs: Pair[]; me: RevealMe; past: boolean }) {
   const layout = useMemo(() => {
     const key = (x: Pair['giver']) => `${x.name}|${x.avatar}`;
     const next = new Map(pairs.map((p) => [key(p.giver), key(p.receiver)]));
@@ -333,7 +333,7 @@ function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
   }, [pairs]);
   if (pairs.length < 2 || layout.order.length > 12) return null;
   return (
-    <section className="rv-round" aria-label={t('Хоровод: кто кому дарил')}>
+    <section className="rv-round" aria-label={past ? t('Хоровод: кто кому дарил') : t('Хоровод: кто кому дарит')}>
       <div className="rv-round-box">
         <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
           {layout.arrows.map((d, i) => (
@@ -356,8 +356,11 @@ function Round({ pairs, me }: { pairs: Pair[]; me: RevealMe }) {
   );
 }
 
-/** play — сыграть церемонию (конверт открывается, пары раскрываются каскадом); иначе сразу открытые карточки. */
-function Revealed({ groupId, groupName, year, play }: { groupId: string; groupName: string; year: string; play: boolean }) {
+/**
+ * play — сыграть церемонию (конверт открывается, пары раскрываются каскадом); иначе сразу открытые карточки.
+ * past — день обмена уже наступил: «кто кому дарил»; если организатор раскрыл раньше — «кто кому дарит».
+ */
+function Revealed({ groupId, groupName, year, play, past }: { groupId: string; groupName: string; year: string; play: boolean; past: boolean }) {
   const q = useReveal(groupId, true);
   const { data: user } = useMe();
   const me: RevealMe = user ? { name: user.name, avatar: user.avatar } : null;
@@ -411,6 +414,7 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
           me={me}
           thanks={<ThanksForm groupId={groupId} pairs={pairs} />}
           canThank={mine}
+          past={past}
           onStart={() => {
             markSeen(groupId);
             setUnwrapped(false); // «показать ещё раз» — снова ночь над закрытой коробкой
@@ -439,7 +443,7 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
     <div className="stack">
       <Confetti burst={burst} />
       <section className="reveal-head rv-head">
-        <h2>{t('Вот кто кому дарил')}</h2>
+        <h2>{past ? t('Вот кто кому дарил') : t('Вот кто кому дарит')}</h2>
         {total > 0 && (
           <p className="rv-progress" aria-live="polite">
             {allOpen ? t('Все пары открыты') : t('Нажмите на карточку, чтобы узнать. Открыто {size} из {total}', { size: open.size, total })}
@@ -485,7 +489,7 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
           ))}
         </div>
       )}
-      {allOpen && <Round pairs={pairs} me={me} />}
+      {allOpen && <Round pairs={pairs} me={me} past={past} />}
       {showThanks && <ThanksForm groupId={groupId} pairs={pairs} />}
       {storyBtn}
     </div>
@@ -545,5 +549,13 @@ export function RevealTab({ detail }: { detail: GroupDetail }) {
     if (st.isError && !st.data) return <ErrorBox error={st.error} onRetry={() => void refetch()} />;
     return <Waiting detail={detail} seconds={seconds} shaking={due} />;
   }
-  return <Revealed groupId={id} groupName={detail.group.name} year={detail.group.exchangeDate.slice(0, 4)} play={!!decided.current} />;
+  return (
+    <Revealed
+      groupId={id}
+      groupName={detail.group.name}
+      year={detail.group.exchangeDate.slice(0, 4)}
+      play={!!decided.current}
+      past={daysUntil(detail.group.exchangeDate, detail.group.tz) <= 0}
+    />
+  );
 }
