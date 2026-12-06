@@ -503,9 +503,14 @@ groupsRoutes.post('/groups/:id/draw', requireAuth, async (c) => {
   return c.json(await groupDetail(db, group.id, c.get('user').id));
 });
 
+/** Сколько раз в час можно отменить жеребьёвку в одной группе. */
+export const DRAW_CANCEL_PER_HOUR = 5;
+
 groupsRoutes.post('/groups/:id/draw/cancel', requireAuth, async (c) => {
-  const { db } = c.get('deps');
+  const { db, now } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
+  // раунд атак №41: каждый цикл «провести → отменить» шлёт всем участникам два уведомления в Telegram — без лимита это рассылка спама руками организатора
+  await rateLimit(db, `draw-cancel:${group.id}`, DRAW_CANCEL_PER_HOUR, 3600, now());
   await cancelDraw(db, group.id);
   return c.json(await groupDetail(db, group.id, c.get('user').id));
 });

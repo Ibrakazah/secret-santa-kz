@@ -482,20 +482,19 @@ describe('только тенге', () => {
 
 describe('раунд атак №40: бот-получатель живого гостя', () => {
   it('гость отметил «куплено», а его получатель — бот: у организатора не растёт «получили» (иначе видно, кто дарит боту)', async () => {
-    const env = await setup();
-    const { clients, group, users: us } = await makeGroup(env.app, ['Орг', 'Гость']);
-    const [org, guest] = clients;
-    await addBots(org, group.id, 3);
-    // жеребьёвка случайна: отменяем и проводим заново, пока получателем гостя не станет бот
-    let toBot = false;
-    for (let i = 0; i < 40 && !toBot; i++) {
-      if (i) expect((await org.post(`/groups/${group.id}/draw/cancel`, {})).status).toBeLessThan(300);
-      expect((await org.post(`/groups/${group.id}/draw`)).status).toBe(200);
+    // жеребьёвка случайна: берём свежую группу, пока получателем гостя не окажется бот (3 шанса из 4 на попытку)
+    let found: { org: Client; guest: Client; group: { id: string } } | null = null;
+    for (let i = 0; i < 10 && !found; i++) {
+      const env = await setup();
+      const { clients, group, users: us } = await makeGroup(env.app, ['Орг', 'Гость']);
+      await addBots(clients[0], group.id, 3);
+      expect((await clients[0].post(`/groups/${group.id}/draw`)).status).toBe(200);
       const [a] = await env.db.select().from(assignments).where(and(eq(assignments.groupId, group.id), eq(assignments.giverId, us[1].id)));
       const [rec] = await env.db.select().from(users).where(eq(users.id, a.receiverId));
-      toBot = rec.isBot;
+      if (rec.isBot) found = { org: clients[0], guest: clients[1], group };
     }
-    expect(toBot).toBe(true);
+    expect(found).not.toBeNull();
+    const { org, guest, group } = found!;
     const before = (await org.get(`/groups/${group.id}/progress`)).json;
     expect((await guest.post(`/groups/${group.id}/bought`, { value: true })).status).toBeLessThan(300);
     const after = (await org.get(`/groups/${group.id}/progress`)).json;

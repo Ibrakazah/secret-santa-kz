@@ -373,6 +373,39 @@ describe('отмена жеребьёвки', () => {
   });
 });
 
+describe('раунд атак №41: отмена жеребьёвки как рассылка', () => {
+  it('отменить жеребьёвку можно не чаще 5 раз в час на группу; лимит не трогает другие группы и снимается через час', async () => {
+    const { users: usersTable } = await import('../src/server/db/schema');
+    const { DRAW_CANCEL_PER_HOUR } = await import('../src/server/routes/groups');
+    const { eq } = await import('drizzle-orm');
+    const env = await setup();
+    const { clients, users, group } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    await env.db.update(usersTable).set({ tgChatId: 501 }).where(eq(usersTable.id, users[1].id));
+    const cycle = async () => {
+      const d = (await clients[0].post(`/groups/${group.id}/draw`)).status;
+      await env.settle();
+      const c = (await clients[0].post(`/groups/${group.id}/draw/cancel`)).status;
+      await env.settle();
+      return [d, c];
+    };
+    for (let i = 0; i < DRAW_CANCEL_PER_HOUR; i++) expect(await cycle()).toEqual([200, 200]);
+    const sentBefore = env.sent.filter((m) => m.chatId === 501).length;
+    expect(sentBefore).toBe(DRAW_CANCEL_PER_HOUR * 2);
+    expect(await cycle()).toEqual([200, 429]); // шестая отмена за час — отказ, пары остаются
+    for (let i = 0; i < 10; i++) expect((await clients[0].post(`/groups/${group.id}/draw/cancel`)).status).toBe(429);
+    expect(env.sent.filter((m) => m.chatId === 501).length).toBe(sentBefore + 1); // только «жеребьёвка прошла»
+    expect((await clients[1].get(`/groups/${group.id}/recipient`)).status).toBe(200);
+
+    const other = await makeGroup(env.app, ['Г', 'Д', 'Е']);
+    expect((await other.clients[0].post(`/groups/${other.group.id}/draw`)).status).toBe(200);
+    expect((await other.clients[0].post(`/groups/${other.group.id}/draw/cancel`)).status).toBe(200);
+
+    const later = Date.now() + 3601_000;
+    env.setNow(() => new Date(later));
+    expect((await clients[0].post(`/groups/${group.id}/draw/cancel`)).status).toBe(200);
+  });
+});
+
 describe('доставка в Telegram', () => {
   it('сообщение в чате уходит в Telegram сразу после запроса, параллельные досылки не дублируют', async () => {
     const { users: usersTable } = await import('../src/server/db/schema');
