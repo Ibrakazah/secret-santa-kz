@@ -231,14 +231,25 @@ React SPA (Vite, Tailwind)  ──cookie──▶  Hono API (одна функц
 
 ## Запуск локально
 
+**Проверить без ключей** (то же запускает CI, `.github/workflows/ci.yml`, Node 22; `.env` не нужен, тесты идут на PGlite):
+
 ```bash
-npm install
-cp .env.example .env    # по умолчанию база — встроенный Postgres (PGlite), ничего ставить не нужно
-npm run dev             # API на :8787, сайт на http://localhost:5173
-npm run seed:demo       # демо-группы (при запущенном dev)
-npm test                # 564 тестов
-npm run i18n:ideas     # обновить снимок базы идей tests/i18n-ideas-source.json и показать новые строки без перевода
+npm ci
+npm run typecheck   # tsc --noEmit: без вывода и с кодом 0
+npm test            # vitest run: 564 теста, около 2 минут
+npm run build       # vite build: собирает сайт
 ```
+
+**Запустить приложение** (без ключей работает в mock-режиме):
+
+```bash
+cp .env.example .env    # DATABASE_URL=pglite:.data/db (встроенный Postgres в .data/), AUTH_MODE=mock; ключи пустые
+npm run dev             # API на :8787, сайт на http://localhost:5173
+npm run seed:demo       # в другом терминале, пока работает dev: через HTTP на http://localhost:8787 (другой адрес: аргумент или SEED_URL), к базе напрямую не ходит; повторный запуск ничего не меняет
+npm run i18n:ideas      # ходит во внешнюю базу идей https://santa-ideas.vercel.app/api/data: обновляет снимок tests/i18n-ideas-source.json и показывает новые строки без перевода
+```
+
+Без `OPENROUTER_API_KEY` вместо ИИ-идей показывается подборка из каталога, без `TELEGRAM_BOT_TOKEN` клиент Telegram не создаётся (бот отключён). Полный пересев демо: `AUTH_MODE=mock npm run seed:demo -- --reset` при остановленном dev (напрямую в базу `DATABASE_URL`, по умолчанию `pglite:.data/db`; файл PGlite один).
 
 Несколько аккаунтов в одном браузере: откройте `http://alia.localhost:5173`, `http://timur.localhost:5173` и т. д. У каждого поддомена свои cookie, а значит и своя сессия.
 
