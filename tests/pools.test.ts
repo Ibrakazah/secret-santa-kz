@@ -51,6 +51,12 @@ describe('складчина', () => {
       const has = ((await c[i].get('/notifications')).json.items as any[]).some((n) => n.kind === 'pool');
       expect(has).toBe(i !== R);
     }
+    // ведущему — не «можно скинуться» про его же сбор, а своя формулировка (уведомление при этом есть: иначе по его отсутствию вычислили бы Санту)
+    const mine = ((await c[S].get('/notifications')).json.items as any[]).find((n) => n.kind === 'pool');
+    expect(mine.body).toContain('Вы открыли сбор');
+    expect(mine.body).not.toContain('Можно скинуться');
+    const other = ((await c[X].get('/notifications')).json.items as any[]).find((n) => n.kind === 'pool');
+    expect(other.body).toContain('Можно скинуться');
   });
 
   it('обещания, отметка «деньги получены», «куплено»; имена скинувшихся видит только ведущий', async () => {

@@ -250,6 +250,23 @@ describe('«Раскрыть сейчас»', () => {
     expect((await clients[0].post(`/groups/${group.id}/draw/cancel`)).status).toBe(409);
   });
 
+  it('организатор удаляет группу после раскрытия; до раскрытия (drawn) — 409; не организатор — 403; всё вычищается каскадом', async () => {
+    const { clients, group, db } = await drawn();
+    expect((await clients[0].del(`/groups/${group.id}`)).status).toBe(409);
+    await clients[0].post(`/groups/${group.id}/reveal/open`, { confirmEarly: true });
+    expect((await clients[1].del(`/groups/${group.id}`)).status).toBe(403);
+    expect((await clients[0].del(`/groups/${group.id}`)).status).toBe(204);
+    expect((await clients[1].get(`/groups/${group.id}`)).status).toBe(404);
+    expect(await db.select().from(assignments).where(eq(assignments.groupId, group.id))).toHaveLength(0);
+  });
+
+  it('все люди удалили аккаунты после раскрытия: группа не остаётся сиротой', async () => {
+    const { clients, group, db } = await drawn();
+    await clients[0].post(`/groups/${group.id}/reveal/open`, { confirmEarly: true });
+    for (const c of clients) expect((await c.del('/me')).status).toBe(204);
+    expect(await db.select().from(groups).where(eq(groups.id, group.id))).toHaveLength(0);
+  });
+
   it('благодарность видна в общей цепочке', async () => {
     const { clients, group } = await drawn();
     expect((await clients[2].post(`/groups/${group.id}/thanks`, { text: 'Спасибо' })).status).toBe(409); // до раскрытия нельзя

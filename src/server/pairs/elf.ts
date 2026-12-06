@@ -16,6 +16,7 @@ import { onElfAsked, onElfReport } from '../notify/events.js';
 import { redactForGroup } from './redact.js';
 import { revealIfDue } from './reveal.js';
 import { asGiver, asReceiver } from './store.js';
+import { clipText } from '../../shared/text.js';
 
 export const elfRoutes = new Hono<AppEnv>();
 
@@ -65,7 +66,7 @@ const toDTO = (m: Mission): ElfMission => ({
   answeredAt: m.answeredAt?.toISOString() ?? null,
 });
 
-const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const clip = (s: unknown, n: number) => clipText(String(s ?? '').replace(/\s+/g, ' ').trim(), n);
 const jsonOf = (raw: string) => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 
 /** Ответ модели → анкета; брак (не 3 вопроса, мало вариантов, target вне диапазона) — null. */

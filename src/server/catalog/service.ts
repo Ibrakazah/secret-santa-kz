@@ -14,6 +14,7 @@ import { rateLimit, type Deps } from '../http.js';
 import { agentAlive, enqueue, getCache, normalizeUrl, relayableUrl, urlHash, type RelayResult } from '../market/relay.js';
 import { safeFetchHtml, titleFromUrl, unfurlProduct } from '../routes/unfurl.js';
 import { suggestTags, type TagSource } from './tags.js';
+import { clipText } from '../../shared/text.js';
 
 export type CatalogRow = typeof catalogItems.$inferSelect;
 
@@ -99,7 +100,7 @@ export function cleanPrice(price: unknown, currency: unknown, fallbackCurrency: 
 
 export function fromRelay(r: RelayResult, fallbackCurrency: string | null): Parsed {
   const pc = cleanPrice(r.price, r.currency, fallbackCurrency);
-  return { title: r.title.slice(0, 120), imageUrl: httpsOrNull(r.imageUrl), ...pc, real: true };
+  return { title: clipText(r.title, 120), imageUrl: httpsOrNull(r.imageUrl), ...pc, real: true };
 }
 
 /**
@@ -120,7 +121,7 @@ export async function fetchCard(deps: Deps, url: string, userId: string | null):
       notQueued = !id;
     }
     const title = titleFromUrl(url);
-    return title ? { title: title.slice(0, 120), imageUrl: null, price: null, currency: null, real: false, ...(notQueued ? { notQueued } : {}) } : null;
+    return title ? { title: clipText(title, 120), imageUrl: null, price: null, currency: null, real: false, ...(notQueued ? { notQueued } : {}) } : null;
   }
   try {
     const u = await unfurlProduct(url, fetchPage ?? safeFetchHtml);
@@ -129,7 +130,7 @@ export async function fetchCard(deps: Deps, url: string, userId: string | null):
     // у неизвестного магазина «название из адреса» — не разбор: мы ничего не прочитали
     if (!real && !store) return null;
     const pc = cleanPrice(u.price, u.currency, store?.currency ?? null);
-    return { title: u.title.slice(0, 120), imageUrl: httpsOrNull(u.imageUrl), ...pc, real };
+    return { title: clipText(u.title, 120), imageUrl: httpsOrNull(u.imageUrl), ...pc, real };
   } catch {
     return null;
   }

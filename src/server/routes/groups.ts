@@ -222,7 +222,8 @@ groupsRoutes.delete('/groups/:id', requireAuth, async (c) => {
   const { db } = c.get('deps');
   const { group } = await loadOrganizer(db, c.req.param('id'), c.get('user').id);
   await forbidDemoGroupDeletion(db, group.id);
-  if (group.status !== 'open') throw conflict('Нельзя удалить группу после жеребьёвки', 'already_drawn');
+  // после жеребьёвки, но до раскрытия группу не трогаем (идёт игра); раскрытие — событие окончено, организатор может прибраться
+  if (group.status === 'drawn') throw conflict('Пока пары не раскрыты, группу удалить нельзя: сначала отмените жеребьёвку или дождитесь раскрытия', 'conflict');
   await db.transaction(async (tx) => {
     await tx.delete(groups).where(eq(groups.id, group.id));
     await purgeBots(tx, [group.id]);

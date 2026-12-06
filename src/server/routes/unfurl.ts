@@ -11,6 +11,7 @@ import { convert, storeOf } from '../../shared/stores.js';
 import { wbArticle, wildberries } from '../market/wildberries.js';
 import { humanizeSlug } from '../market/slug.js';
 import { viaRelay, toUnfurl, relayTuning } from '../market/relay.js';
+import { clipText } from '../../shared/text.js';
 
 export const unfurlRoutes = new Hono<AppEnv>();
 
@@ -184,7 +185,7 @@ function parseJsonLoose(raw: string): unknown {
 
 /** Убирает SEO-хвосты: «Купить …», «… в Алматы – Магазин», «… - цены, купить…», «… | Alser.kz». */
 export function cleanTitle(t: string): string {
-  return t
+  const out = t
     .replace(/^\s*купить\s+/i, '')
     // город режем, только если за ним тире с хвостом магазина или конец строки
     .replace(/\s+в\s+(Алматы|Астане|Нур-Султане|Шымкенте|Караганде|Казахстане|Москве|России)(?![а-яё])(\s*[–—-].*)?$/i, '')
@@ -192,8 +193,8 @@ export function cleanTitle(t: string): string {
     // хвост после «|» — только если он похож на имя магазина: «Alser.kz», «Магазин …», «… shop»
     .replace(/\s+\|\s+(?=[^|]{2,40}$)(?=[^|]*(\.[a-z]{2,4}\b|магазин|shop|market|store))[^|]*$/i, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120);
+    .trim();
+  return clipText(out, 120);
 }
 
 type Tags = { meta: Map<string, string>; ldjson: string[]; title: string | null };
@@ -379,7 +380,7 @@ export function titleFromUrl(raw: string): string | null {
     if (words.length >= 2 && /[a-zа-яё]/i.test(s) && s.length > best.length) best = words.join(' ');
   }
   if (!best) return null;
-  return humanizeSlug(best.split(' ')).slice(0, 120);
+  return clipText(humanizeSlug(best.split(" ")), 120);
 }
 
 /** Тип растровой картинки по первым байтам (png, jpeg, gif, webp, avif); null — не картинка или не поддерживается. */

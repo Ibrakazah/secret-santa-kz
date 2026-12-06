@@ -2,6 +2,8 @@
 // Нужен потому, что часть магазинов не отдаёт карточку товара серверу (геоблокировка, защита от ботов) —
 // а в тексте «Поделиться» название и цена уже есть, и это данные, которые человек сам вставил.
 
+import { clipText } from './text.js';
+
 export type SharedProduct = { url: string; title: string | null; price: number | null; currency: string | null };
 
 const CURRENCY: Record<string, string> = { '₸': 'KZT', 'тг': 'KZT', 'тенге': 'KZT', '₽': 'RUB', 'руб': 'RUB', '$': 'USD', '€': 'EUR' };
@@ -27,5 +29,5 @@ export function parseShareText(text: string): SharedProduct | null {
     .replace(/\s*(на|в)\s+(kaspi\.kz|ozon|wildberries|amazon)\.?\s*$/i, '')
     .replace(/^[\s\-–—:|,.]+|[\s\-–—:|,.]+$/g, '')
     .trim();
-  return { url, title: title.length >= 3 ? title.slice(0, 120) : null, price, currency };
+  return { url, title: title.length >= 3 ? clipText(title, 120) : null, price, currency };
 }

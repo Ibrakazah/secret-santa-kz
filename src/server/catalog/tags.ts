@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { ALL_TAGS, keywordTags, parseTags, tagsReadyToPublish, tagKind } from '../../shared/catalog.js';
 import { aiCache } from '../db/schema.js';
 import { HttpError, rateLimit, type Deps } from '../http.js';
+import { clipText } from '../../shared/text.js';
 
 export type TagSource = 'ai' | 'cache' | 'keywords';
 export type TagSuggestion = { tags: string[]; source: TagSource };
@@ -73,7 +74,7 @@ export async function suggestTags(deps: Deps, userId: string, titles: string[], 
       if (e instanceof HttpError) return out;
       throw e;
     }
-    const user = ask.map((idx, n) => `${n}. ${titles[idx].replace(/\s+/g, ' ').slice(0, 100)}`).join('\n');
+    const user = ask.map((idx, n) => `${n}. ${clipText(titles[idx].replace(/\s+/g, " "), 100)}`).join('\n');
     const raw = await Promise.race([
       ai.complete({ system: TAGS_PROMPT, user, models: env.AI_MODELS, maxTokens: 80 + 45 * ask.length, timeoutMs: left }),
       sleepReject(left),

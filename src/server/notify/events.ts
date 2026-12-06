@@ -210,7 +210,7 @@ export async function onDrawCancelled(tx: DBorTx, g: { id: string; name: string 
 }
 
 /** Открыт сбор-складчина. Кто ведёт — не пишем: это Санта получателя. */
-export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, receiverName: string, memberIds: string[]) {
+export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, receiverName: string, memberIds: string[], leaderId?: string) {
   const stamp = Date.now();
   await push(
     tx,
@@ -219,7 +219,10 @@ export async function onPoolOpened(tx: DBorTx, g: { id: string; name: string }, 
       groupId: g.id,
       kind: 'pool',
       title: 'Складчина на подарок 🎁',
-      body: 'В группе «{group}» собирают на подарок для {name}. Можно скинуться — получатель не узнает до раскрытия.',
+      // ведущему — своя формулировка: «можно скинуться» про его же сбор нелепо, а отсутствие уведомления выдало бы Санту
+      body: userId === leaderId
+        ? 'Вы открыли сбор на подарок для {name} в группе «{group}». Остальные участники смогут скинуться.'
+        : 'В группе «{group}» собирают на подарок для {name}. Можно скинуться — получатель не узнает до раскрытия.',
       vars: { group: g.name, name: receiverName },
       link: `/g/${g.id}/give`,
       dedupeKey: `pool:${g.id}:${userId}:${stamp}`,

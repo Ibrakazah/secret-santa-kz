@@ -7,6 +7,7 @@ import type { DBorTx } from '../db/index.js';
 import { groups, users, groupInvites, memberships } from '../db/schema.js';
 import { body, requireAuth, loadOrganizer, notFound, conflict, HttpError, isUuid, rateLimit, countMembers, type AppEnv } from '../http.js';
 import { randomCode } from './groups.js';
+import { clipText } from '../../shared/text.js';
 
 export const inviteListRoutes = new Hono<AppEnv>();
 
@@ -41,8 +42,8 @@ export function parseInviteList(text: string): { rows: InviteRow[]; skipped: num
       name = name.split('@')[0].replace(/[._-]+/g, ' ');
     }
     if (/^(имя|фио|name|аты-жөні|аты)$/i.test(name)) { skipped++; continue; }
-    name = name.slice(0, 40).trim();
-    contact = contact.slice(0, 100).trim();
+    name = clipText(name, 40).trim();
+    contact = clipText(contact, 100).trim();
     if (!name) { skipped++; continue; }
     const row = { name, contact: contact || null };
     const key = inviteKey(row);

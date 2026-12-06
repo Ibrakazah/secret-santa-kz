@@ -1,3 +1,4 @@
+import { clipText } from '../../shared/text.js';
 // Wildberries: страница товара закрыта от серверных запросов, но карточки лежат на открытом CDN
 // basket-NN.wbbasket.ru — так их грузит и сам сайт. Отсюда название, бренд, фото и история цен.
 // Номер «корзины» зависит от номера товара; таблица у WB меняется, поэтому ищем перебором и кешируем.
@@ -95,7 +96,7 @@ export async function wildberries(nm: number, get: Fetch): Promise<WbProduct> {
     /* у части товаров истории нет — цену человек впишет сам */
   }
   return {
-    title: name.slice(0, 120),
+    title: clipText(name, 120),
     imageUrl: Number(card.media?.photo_count ?? 1) > 0 ? `${base}/images/c516x688/1.webp` : null,
     price,
     currency: price != null ? 'RUB' : null,

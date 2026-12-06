@@ -7,19 +7,20 @@ import { aiCache } from '../db/schema.js';
 import { rateLimit, aiBudget, HttpError, type Deps } from '../http.js';
 import { fallbackIdeas } from './fallback.js';
 import { sx } from '../i18n.js';
+import { clipText } from '../../shared/text.js';
 
 // Терпимый разбор: модели иногда пропускают searchQuery/why или присылают цены строкой.
 const num = z.union([z.number(), z.string()]).transform((v) => Number(String(v).replace(/[^\d.]/g, '')) || 0);
 const LooseIdea = z
   .object({
     // длина ответа модели не доверяем: идея кешируется для всех, 5000 символов в заголовке ломали карточку
-    title: z.string().trim().min(1).transform((v) => v.slice(0, 80)),
-    why: z.string().optional().default('').transform((v) => v.slice(0, 160)),
+    title: z.string().trim().min(1).transform((v) => clipText(v, 80)),
+    why: z.string().optional().default('').transform((v) => clipText(v, 160)),
     priceMin: num.optional().default(0),
     priceMax: num.optional().default(0),
     searchQuery: z.string().optional(),
   })
-  .transform((i) => GiftIdea.parse({ ...i, searchQuery: (i.searchQuery?.trim() || i.title).slice(0, 120), priceMax: i.priceMax || i.priceMin }));
+  .transform((i) => GiftIdea.parse({ ...i, searchQuery: clipText(i.searchQuery?.trim() || i.title, 120), priceMax: i.priceMax || i.priceMin }));
 // лишние идеи отрезаем, а не выбрасываем весь ответ в запасной список
 const AiAnswer = z.object({ ideas: z.array(LooseIdea).min(1).transform((a) => a.slice(0, 8)) });
 
@@ -154,7 +155,7 @@ export async function translateIdeas(deps: Deps, userId: string, input: IdeasInp
   const out = (await best) ?? (await spare);
   if (!out) return null;
   // цены и поисковый запрос — из русской подборки: модель перевода их не трогает
-  const ideas = src.map((i, n) => ({ ...i, title: out[n].title.slice(0, 80), why: (out[n].why || i.why).slice(0, 160) }));
+  const ideas = src.map((i, n) => ({ ...i, title: clipText(out[n].title, 80), why: clipText(out[n].why || i.why, 160) }));
   await db.insert(aiCache).values({ hash: keyL, ideas }).onConflictDoNothing();
   return { ideas, source: 'ai' };
 }

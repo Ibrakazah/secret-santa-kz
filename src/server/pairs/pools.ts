@@ -118,7 +118,7 @@ poolsRoutes.post('/groups/:id/pools', requireAuth, async (c) => {
     // Уведомляем ВСЕХ, кроме получателя, — и самого ведущего тоже: иначе по тому, кому уведомление не пришло, вычислили бы Санту.
     const members = await tx.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.ghost, false)));
     const [rec] = await tx.select({ name: users.name }).from(users).where(eq(users.id, a.receiverId));
-    await onPoolOpened(tx, group, rec?.name ?? 'участника', members.map((m) => m.id).filter((id) => id !== a.receiverId));
+    await onPoolOpened(tx, group, rec?.name ?? 'участника', members.map((m) => m.id).filter((id) => id !== a.receiverId), me);
   });
   return c.json(await listPools(db, group, me), 201);
 });

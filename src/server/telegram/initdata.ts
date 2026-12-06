@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { clipText } from '../../shared/text.js';
 
 /** Окно свежести initData: не старше часа и не из будущего более чем на минуту. */
 export const INITDATA_MAX_AGE_SEC = 3600;
@@ -48,6 +49,7 @@ export function verifyInitData(initData: string, botToken: string, nowMs: number
 
 /** Имя для аккаунта из first_name: без @, без управляющих символов, до 40 знаков. */
 export function displayName(firstName: string) {
-  const s = firstName.replace(/[\p{C}@]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
-  return s || 'Участник';
+  const s = firstName.replace(/[\p{C}@]/gu, '').replace(/\s+/g, ' ').trim();
+  const t = clipText(s, 40).trim();
+  return t || 'Участник';
 }
