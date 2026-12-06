@@ -192,3 +192,23 @@ describe('тестовая защита: экран входа', () => {
     expect(src).toContain('Демо-вход: выберите героя');
   });
 });
+
+describe('тестовая защита, раунд 2: гость по приглашению', () => {
+  it('после входа по «Войти и вступить» возвращаемся на приглашение с автовступлением; другие адреса не трогаем', async () => {
+    const { afterAuth, AUTO_JOIN_PARAM } = await import('../src/web/lib/queryClient');
+    expect(afterAuth('/j/ABC123')).toBe(`/j/ABC123?${AUTO_JOIN_PARAM}=1`);
+    expect(afterAuth('/')).toBe('/');
+    expect(afterAuth('/g/123')).toBe('/g/123');
+    expect(afterAuth('/j/ABC?x=1')).toBe('/j/ABC?x=1');
+  });
+
+  it('на экране входа по приглашению демо-герои свёрнуты, а вступление идёт само один раз', async () => {
+    const { readFileSync } = await import('node:fs');
+    const auth = readFileSync(new URL('../src/web/pages/Auth.tsx', import.meta.url), 'utf8');
+    expect(auth).toContain('users.data && !invite');
+    expect(auth).toContain("t('Войти демо-героем')");
+    expect(auth).not.toMatch(/resetSession\(next\)/);
+    const join = readFileSync(new URL('../src/web/pages/Join.tsx', import.meta.url), 'utf8');
+    expect(join).toMatch(/autoJoin && canJoin && !tried\.current/);
+  });
+});

@@ -317,7 +317,7 @@ function Slides({ data }: { data: RevealResult }) {
                   : t('{name} думал(а) на: {who}', { name: p.receiver.name, who: p.guess.name })}
               </p>
             ) : p.guess === null ? (
-              <p className="pt-guess none">{t('{name} не стал(а) гадать', { name: p.receiver.name })}</p>
+              <p className="pt-guess none">{t('{name}: без догадки', { name: p.receiver.name })}</p>
             ) : null}
             {p.thanks && <blockquote className="pt-thanks">«{p.thanks}»</blockquote>}
           </>

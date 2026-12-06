@@ -30,6 +30,12 @@ export function resetSession(to = '/') {
 }
 
 /** Только относительные пути внутри приложения. */
+/** После входа по приглашению сразу вступаем: человек уже нажал «Войти и вступить», второе «Вступить» — лишнее касание. */
+export const AUTO_JOIN_PARAM = 'join';
+export function afterAuth(next: string): string {
+  return /^\/j\/[^/?#]+$/.test(next) ? `${next}?${AUTO_JOIN_PARAM}=1` : next;
+}
+
 export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
   return next;

@@ -5,7 +5,7 @@ import type { AuthConfig, Avatar as AvatarId, Me, MockUser } from '../../shared/
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { useTitle } from '../lib/title';
-import { resetSession, safeNext } from '../lib/queryClient';
+import { resetSession, safeNext, afterAuth } from '../lib/queryClient';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ErrorBox, Spinner } from '../components/Ui';
@@ -42,7 +42,7 @@ export function AuthPage() {
         ? api<Me>('/auth/login', { body: { email: email.trim(), password } })
         : api<Me>('/auth/register', { body: { email: email.trim(), password, name: regName.trim(), avatar: regAvatar } }),
     {
-      onSuccess: () => resetSession(next),
+      onSuccess: () => resetSession(afterAuth(next)),
       errors: { unauthorized: t('Неверная почта или пароль'), conflict: t('Эта почта уже занята — попробуйте войти') },
     },
   );
@@ -51,11 +51,11 @@ export function AuthPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const login = useAct((userId: string) => api<Me>('/auth/mock-login', { body: { userId } }), {
-    onSuccess: () => resetSession(next),
+    onSuccess: () => resetSession(afterAuth(next)),
     onError: () => setBusyId(null),
   });
   const register = useAct(() => api<Me>('/auth/mock-register', { body: { name: name.trim(), avatar } }), {
-    onSuccess: () => resetSession(next),
+    onSuccess: () => resetSession(afterAuth(next)),
   });
 
   // Уже вошли — сразу дальше.
@@ -164,7 +164,7 @@ export function AuthPage() {
             </details>
             {users.isPending && <Spinner />}
             {users.isError && <ErrorBox error={users.error} onRetry={() => users.refetch()} />}
-            {users.data && (
+            {users.data && !invite && (
               <div className="user-grid">
                 {users.data.map((u) => (
                   <button
@@ -181,6 +181,27 @@ export function AuthPage() {
                   </button>
                 ))}
               </div>
+            )}
+            {users.data && invite && (
+              <details className="auth-own auth-heroes">
+                <summary>{t('Войти демо-героем')}</summary>
+                <div className="user-grid">
+                  {users.data.map((u) => (
+                    <button
+                      key={u.id}
+                      className="user-tile"
+                      disabled={login.isPending}
+                      onClick={() => {
+                        setBusyId(u.id);
+                        login.mutate(u.id);
+                      }}
+                    >
+                      <Avatar id={u.avatar} size={64} />
+                      <span>{busyId === u.id ? t('Входим…') : u.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </details>
             )}
           </section>
         )}
@@ -253,7 +274,7 @@ function ResetPassword({ initialEmail, next, onBack }: { initialEmail: string; n
   const [password, setPassword] = useState('');
   const request = useAct(() => api('/auth/reset/request', { body: { email: email.trim() } }), { onSuccess: () => setSent(true) });
   const confirm = useAct(() => api<Me>('/auth/reset/confirm', { body: { email: email.trim(), code: code.trim(), password } }), {
-    onSuccess: () => resetSession(next),
+    onSuccess: () => resetSession(afterAuth(next)),
   });
   return (
     <form

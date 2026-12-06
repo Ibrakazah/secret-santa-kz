@@ -1,4 +1,5 @@
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { ErrorBox, Spinner } from '../components/Ui';
@@ -7,7 +8,7 @@ import { useTitle } from '../lib/title';
 import { Illu } from '../components/Illustrations';
 import { InviteEnvelope } from '../components/home/InviteEnvelope';
 import { useMainButton } from '../components/TgBridge';
-import { resetSession } from '../lib/queryClient';
+import { AUTO_JOIN_PARAM, resetSession } from '../lib/queryClient';
 
 import { t } from '../i18n';
 export function JoinPage() {
@@ -31,6 +32,17 @@ export function JoinPage() {
   const canJoin = !!me && !!invite.data && invite.data.status === 'open' && !invite.data.isMember;
   // В Mini App «Вступить» — главная кнопка Telegram; обычную на экране тогда не рисуем.
   const tgMain = useMainButton({ text: t('Вступить в группу'), onClick: () => join.mutate(), busy: join.isPending, show: canJoin });
+
+  // Пришли со входа по «Войти и вступить» — вступаем сами, один раз (демо-герою сервер откажет, покажем объяснение).
+  const [sp] = useSearchParams();
+  const autoJoin = sp.get(AUTO_JOIN_PARAM) === '1';
+  const tried = useRef(false);
+  useEffect(() => {
+    if (autoJoin && canJoin && !tried.current) {
+      tried.current = true;
+      join.mutate();
+    }
+  }, [autoJoin, canJoin, join]);
 
   useTitle(invite.data ? t('Приглашение в «{name}»', { name: invite.data.name }) : t('Приглашение'));
 
