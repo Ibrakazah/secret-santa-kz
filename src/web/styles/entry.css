@@ -257,3 +257,7 @@ body, #root { min-height: 100vh; min-height: 100dvh; }
   .auth-steps { gap: 8px; }
   .auth-step-ico { width: 34px; height: 34px; }
 }
+/* вход на телефоне боком: ёлка сцены встаёт ровно за переключателем, и её звезда просвечивала сквозь «По почте» */
+@media (orientation: landscape) and (max-height: 500px) {
+  .auth-panel .seg-wide { background: rgba(14, 28, 58, .9); box-shadow: inset 0 0 0 1px rgba(200, 225, 255, .18); }
+}

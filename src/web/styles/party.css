@@ -48,12 +48,13 @@
 .pt-pair figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pt-pair .avatar { width: clamp(96px, 16vw, 220px) !important; height: clamp(96px, 16vw, 220px) !important; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px var(--gold), 0 0 40px rgba(242, 193, 78, .45); }
 .pt-pair figcaption { font: 800 clamp(1.2rem, 3.2vw, 2.6rem)/1.1 var(--font-display); max-width: 14ch; overflow-wrap: anywhere; }
-.pt-pair small { font: 800 clamp(.7rem, 1.1vw, .95rem)/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--snow-3); }
+.pt-pair small { font: 800 clamp(.7rem, 1.1vw, .95rem)/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--snow); }
 .pt-arrow { color: var(--gold); filter: drop-shadow(0 0 12px rgba(242, 193, 78, .7)); animation: pt-pulse 1.6s ease-in-out infinite; }
 .pt-guess { margin: 0; padding: 10px 20px; border-radius: var(--r-pill); font: 800 clamp(1rem, 2.2vw, 1.8rem)/1.2 var(--font-body); }
 .pt-guess.right { background: var(--gold); color: var(--ink); box-shadow: 0 0 30px rgba(242, 193, 78, .6); }
 .pt-guess.miss { background: rgba(255, 255, 255, .12); color: var(--snow); }
-.pt-guess.none { background: transparent; color: var(--snow-3); font-weight: 700; }
+/* поверх приглушённых холмов светлый текст без подложки давал 2.4:1 — тёмная подложка держит ≥4.5:1 (AA) на любом участке фона */
+.pt-guess.none { background: rgba(10, 22, 48, .72); color: var(--snow-2); font-weight: 700; }
 .pt-thanks { margin: 0; max-width: 44ch; font: italic 700 clamp(1rem, 2vw, 1.6rem)/1.35 var(--font-body); color: var(--snow); }
 .pt-final { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.4vh, 24px); }
 .pt-sleuth-h { margin: 0; font: 800 clamp(1.1rem, 2.4vw, 2rem)/1 var(--font-display); color: var(--gold); }
@@ -70,6 +71,41 @@
 @keyframes pt-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .pt-slide, .pt-arrow { animation: none; } }
 @media (max-width: 520px) { .pt-pair { flex-direction: column; } .pt-arrow { transform: rotate(90deg); } .pt-stat { min-width: 130px; } }
+/* телефон боком (844×390 и подобные): всё главное — отсчёт, счётчики, кнопка, навигация слайдов — без прокрутки */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* нижний отступ #root под таб-бар (snow.css) на вечеринке не нужен: из-за него экран прокручивался на 76 px */
+  #root:has(.party-main) { padding-bottom: 0; }
+  .party { padding: 10px 16px; gap: 8px; }
+  .pt-top { align-items: center; flex-wrap: nowrap; }
+  .pt-eyebrow { font-size: .62rem; }
+  .pt-title { margin-top: 2px; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pt-top > div:first-child { min-width: 0; }
+  .pt-actions { flex: none; }
+  .pt-wait { gap: 8px; }
+  .pt-sub { font-size: .9rem; }
+  .pt-big { font-size: 1.5rem; }
+  .pt-count { gap: 10px; }
+  .pt-cell { min-width: 76px; padding: 6px 10px; }
+  .pt-cell strong { font-size: 2.4rem; }
+  .pt-cell span { margin-top: 2px; font-size: .62rem; }
+  .pt-stats { flex-wrap: nowrap; gap: 8px; }
+  .pt-stat { min-width: 0; padding: 6px 12px; gap: 2px; }
+  .pt-stat strong { font-size: 1.25rem; }
+  .pt-stat span { font-size: .72rem; }
+  .pt-hint { padding: 5px 12px; font-size: .74rem; }
+  .pt-open { min-width: 200px; min-height: 44px; padding-block: 8px; font-size: 1rem; }
+  .pt-show { gap: 6px; }
+  .pt-slide { gap: 8px; }
+  .pt-pair { flex-wrap: nowrap; gap: 28px; }
+  .pt-pair figure { gap: 4px; }
+  .pt-pair .avatar { width: 84px !important; height: 84px !important; box-shadow: 0 0 0 4px var(--gold), 0 0 24px rgba(242, 193, 78, .45); }
+  .pt-pair figcaption { font-size: 1.15rem; }
+  .pt-guess { padding: 6px 14px; font-size: .95rem; }
+  .pt-thanks { font-size: .95rem; }
+  .pt-sleuths { gap: 10px; }
+  .pt-sleuths .avatar { width: 48px !important; height: 48px !important; }
+  .pt-nav { padding-bottom: 0; }
+}
 /* отметка «Угадай Санту» на карточке пары во вкладке «Раскрытие» */
 .rv-guess { display: block; margin: 8px auto 0; padding: 4px 10px; width: fit-content; max-width: 100%; border-radius: var(--r-pill); background: var(--paper-3); color: var(--ink-2); font: 700 .78rem/1.2 var(--font-body); }
 .rv-guess.right { background: var(--gold); color: var(--ink); }

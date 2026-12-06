@@ -73,6 +73,42 @@ function ProductPreview(p: {
   );
 }
 
+/*
+ * Черновик нового желания живёт в sessionStorage по группе: шторку легко закрыть случайно («Назад», тап мимо, Esc),
+ * и набранное не должно пропадать. Чистим после сохранения и по явной «Отмене». Правка готового желания черновик
+ * не трогает и им не перетирается.
+ */
+type WishDraft = {
+  title: string;
+  comment: string;
+  url: string;
+  imageUrl: string | null;
+  price: string;
+  currency: string | null;
+  found: UnfurlResult | null;
+  lastFetched: string;
+  titleTouched: boolean;
+  imageTouched: boolean;
+  priceTouched: boolean;
+};
+const draftKey = (groupId: string) => `wish-draft:${groupId}`;
+function readDraft(groupId: string): WishDraft | null {
+  try {
+    const raw = sessionStorage.getItem(draftKey(groupId));
+    return raw ? (JSON.parse(raw) as WishDraft) : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(groupId: string, d: WishDraft | null) {
+  try {
+    if (d && (d.title.trim() || d.comment.trim() || d.url.trim() || d.price || d.imageUrl)) sessionStorage.setItem(draftKey(groupId), JSON.stringify(d));
+    else sessionStorage.removeItem(draftKey(groupId));
+  } catch {
+    /* приватный режим без хранилища — черновик просто не переживёт закрытие */
+  }
+}
+
 function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId: string; item: WishItem | 'new' | null; onClose: () => void; groupCurrency: string; budget: number }) {
   const editing = item && item !== 'new' ? item : null;
   const [title, setTitle] = useState('');
@@ -91,19 +127,21 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
 
   useEffect(() => {
     if (!item) return;
-    setTitle(editing?.title ?? '');
-    setComment(editing?.comment ?? '');
-    setUrl(editing?.url ?? '');
-    setImageUrl(editing?.imageUrl ?? null);
-    setPrice(editing?.price != null ? String(editing.price) : '');
-    setCurrency(editing?.currency ?? null);
-    lastFetched.current = editing?.url ?? '';
-    titleTouched.current = !!editing;
-    imageTouched.current = false;
-    priceTouched.current = false;
+    const draft = editing ? null : readDraft(groupId);
+    setTitle(editing?.title ?? draft?.title ?? '');
+    setComment(editing?.comment ?? draft?.comment ?? '');
+    setUrl(editing?.url ?? draft?.url ?? '');
+    setImageUrl(editing ? editing.imageUrl ?? null : draft?.imageUrl ?? null);
+    setPrice(editing ? (editing.price != null ? String(editing.price) : '') : draft?.price ?? '');
+    setCurrency(editing ? editing.currency ?? null : draft?.currency ?? null);
+    // в черновике нет найденного товара (закрыли, пока искали) — пусть ссылка разберётся заново
+    lastFetched.current = editing?.url ?? (draft?.found ? draft.lastFetched : '');
+    titleTouched.current = !!editing || !!draft?.titleTouched;
+    imageTouched.current = !!draft?.imageTouched;
+    priceTouched.current = !!draft?.priceTouched;
     fromShare.current = false;
     setTitleOpen(!editing);
-    setFound(null);
+    setFound(draft?.found ?? null);
     reqSeq.current++; // ответ запроса из прошлого открытия окна больше не нужен
     setFetching(false);
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps -- заполняем форму один раз на открытие карточки
@@ -158,6 +196,24 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
     return () => clearTimeout(t);
   }, [url, item]); // eslint-disable-line react-hooks/exhaustive-deps -- unfurl замыкает свежие ref, дебаунс держим по url
 
+  // черновик пишем только для нового желания; на открытии шторки поля ещё старые, но и не меняются — эффект не сработает
+  useEffect(() => {
+    if (item !== 'new') return;
+    writeDraft(groupId, {
+      title,
+      comment,
+      url,
+      imageUrl,
+      price,
+      currency,
+      found,
+      lastFetched: lastFetched.current,
+      titleTouched: titleTouched.current,
+      imageTouched: imageTouched.current,
+      priceTouched: priceTouched.current,
+    });
+  }, [title, comment, url, imageUrl, price, currency, found]); // eslint-disable-line react-hooks/exhaustive-deps -- пишем по правке полей
+
   const hasPreview = !fetching && !!(found || imageUrl);
 
   const save = useAct(
@@ -175,7 +231,18 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
         ? api<WishItem>(`/groups/${groupId}/wishlist/items/${editing.id}`, { method: 'PATCH', body })
         : api<WishItem>(`/groups/${groupId}/wishlist/items`, { body });
     },
-    { invalidate: [['wishlist', groupId]], onSuccess: onClose },
+    {
+      invalidate: [['wishlist', groupId]],
+      onSuccess: () => {
+        if (!editing) writeDraft(groupId, null);
+        onClose();
+      },
+    },
+  );
+  const saveBtn = (
+    <button type="submit" form="wish-form" className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending || fetching}>
+      {save.isPending ? t('Сохраняем…') : fetching ? t('Ищем товар…') : t('Сохранить')}
+    </button>
   );
 
   return (
@@ -184,9 +251,26 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
       onClose={onClose}
       title={editing ? t('Изменить желание') : t('Новое желание')}
       footer={
-        <button type="submit" form="wish-form" className="btn btn-primary btn-block" disabled={!title.trim() || save.isPending || fetching}>
-          {save.isPending ? t('Сохраняем…') : fetching ? t('Ищем товар…') : t('Сохранить')}
-        </button>
+        editing ? (
+          saveBtn
+        ) : (
+          <div className="row-btns">
+            <button
+              type="button"
+              className="btn btn-ghost-paper"
+              disabled={save.isPending}
+              onClick={() => {
+                // явная отмена — черновик больше не нужен (случайное закрытие его сохраняет)
+                reqSeq.current++;
+                writeDraft(groupId, null);
+                onClose();
+              }}
+            >
+              {t('Отмена')}
+            </button>
+            {saveBtn}
+          </div>
+        )
       }
     >
       <form
