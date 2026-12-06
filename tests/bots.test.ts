@@ -479,3 +479,27 @@ describe('только тенге', () => {
     expect(r.json.priceNote).toContain('≈ из 200 $');
   });
 });
+
+describe('раунд атак №40: бот-получатель живого гостя', () => {
+  it('гость отметил «куплено», а его получатель — бот: у организатора не растёт «получили» (иначе видно, кто дарит боту)', async () => {
+    const env = await setup();
+    const { clients, group, users: us } = await makeGroup(env.app, ['Орг', 'Гость']);
+    const [org, guest] = clients;
+    await addBots(org, group.id, 3);
+    // жеребьёвка случайна: отменяем и проводим заново, пока получателем гостя не станет бот
+    let toBot = false;
+    for (let i = 0; i < 40 && !toBot; i++) {
+      if (i) expect((await org.post(`/groups/${group.id}/draw/cancel`, {})).status).toBeLessThan(300);
+      expect((await org.post(`/groups/${group.id}/draw`)).status).toBe(200);
+      const [a] = await env.db.select().from(assignments).where(and(eq(assignments.groupId, group.id), eq(assignments.giverId, us[1].id)));
+      const [rec] = await env.db.select().from(users).where(eq(users.id, a.receiverId));
+      toBot = rec.isBot;
+    }
+    expect(toBot).toBe(true);
+    const before = (await org.get(`/groups/${group.id}/progress`)).json;
+    expect((await guest.post(`/groups/${group.id}/bought`, { value: true })).status).toBeLessThan(300);
+    const after = (await org.get(`/groups/${group.id}/progress`)).json;
+    expect(after.bought).toBe(before.bought + 1);
+    expect(after.received).toBe(before.received); // бот «получает» подарок только от организатора-игрока
+  });
+});
