@@ -366,7 +366,7 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
   const [ceremony, setCeremony] = useState(play ? 1 : 0); // >0 — идёт церемония (число — номер повтора)
   // салют за карточками — когда пары уже на экране: сразу, если церемонии нет, или как только развязали бант
   const [unwrapped, setUnwrapped] = useState(!play);
-  useSkyMode(unwrapped ? 'fireworks' : null);
+  useSkyMode(unwrapped || ceremony === 0 ? 'fireworks' : null);
   const total = q.data?.pairs.length ?? 0;
 
   // первый показ данных: карточки открыты (церемония показывает пары сама)
@@ -413,8 +413,9 @@ function Revealed({ groupId, groupName, year, play }: { groupId: string; groupNa
           canThank={mine}
           onStart={() => {
             markSeen(groupId);
-            setUnwrapped(true);
+            setUnwrapped(false); // «показать ещё раз» — снова ночь над закрытой коробкой
           }}
+          onUnwrap={() => setUnwrapped(true)}
           onThankClick={() => document.getElementById('rv-thanks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         />
         {storyBtn}

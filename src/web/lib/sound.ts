@@ -56,6 +56,21 @@ export function setSoundOn(v: boolean, s: Store | null = store()) {
   write(SOUND_KEY, v ? '1' : '0', s);
   notify();
   if (v) unlockAudio();
+  else silenceNow();
+}
+
+/**
+ * Выключили звук — заглушить и то, что уже поставлено в очередь: фанфара раскрытия и пролёт саней длятся
+ * по 3 секунды и иначе доигрывали после нажатия «выкл». Старую шину отключаем, новые эффекты пойдут в свежую.
+ */
+function silenceNow() {
+  if (!ctx || !graph) return;
+  try {
+    graph.sfx.disconnect();
+    graph = buildGraph(ctx);
+  } catch {
+    /* звук — украшение */
+  }
 }
 
 /** Человек сам включил звук в приложении — тогда можно играть и при беззвучном режиме iPhone. */
@@ -308,10 +323,24 @@ export function installAudioUnlock() {
   for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, on, { capture: true, passive: true });
 }
 
-/** Эффект можно играть: звуки включены и вкладка видна. */
+/**
+ * Человек уже касался страницы. До первого жеста контекст создаётся «suspended»: ноты, поставленные в него
+ * (например, фанфара раскрытия при reduced-motion — она играет сразу при загрузке), копились и звучали
+ * на первом случайном касании, а Chrome сыпал сотни предупреждений в консоль. Нет API — считаем, что касался.
+ */
+export function hadUserGesture(): boolean {
+  try {
+    const ua = (navigator as unknown as { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    return !ua || ua.hasBeenActive;
+  } catch {
+    return true;
+  }
+}
+
+/** Эффект можно играть: звуки включены, вкладка видна и человек уже касался страницы. */
 export function canPlaySfx(): boolean {
   try {
-    return isSoundOn() && !document.hidden;
+    return isSoundOn() && !document.hidden && hadUserGesture();
   } catch {
     return false;
   }

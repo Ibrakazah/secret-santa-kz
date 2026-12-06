@@ -81,6 +81,7 @@ export function RevealCeremony({
   thanks,
   canThank,
   onStart,
+  onUnwrap,
   onThankClick,
 }: {
   pairs: Pair[];
@@ -88,6 +89,8 @@ export function RevealCeremony({
   thanks: ReactNode;
   canThank: boolean;
   onStart?: () => void;
+  /** Подарок открыт (бант развязан, «Пропустить» или reduced-motion) — пары вот-вот на экране. */
+  onUnwrap?: () => void;
   onThankClick: () => void;
 }) {
   const reduced = useRef(prefersReducedMotion()).current;
@@ -101,6 +104,12 @@ export function RevealCeremony({
   useEffect(() => {
     onStart?.();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- onStart зовём один раз при монтировании
+
+  // салют за карточками включаем, когда подарок открыт, а не сразу при монтировании — иначе он гремел над закрытой коробкой
+  const isOpen = stage !== 'wrapped';
+  useEffect(() => {
+    if (isOpen) onUnwrap?.();
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- реагируем только на смену стадии
 
   // вступление: wrapped (ждём касания) → opening → cascade
   useEffect(() => {

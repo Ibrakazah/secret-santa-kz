@@ -156,6 +156,29 @@ describe('эффекты', () => {
     expect(counts.osc + counts.noise).toBe(0);
   });
 
+  it('до первого жеста эффекты молчат и не создают контекст (иначе ноты копились и звучали на первом касании)', async () => {
+    const nav = { userActivation: { hasBeenActive: false } };
+    vi.stubGlobal('navigator', nav);
+    const fx = await import('../src/web/lib/sfx');
+    fx.revealFanfare();
+    expect(counts.ctx).toBe(0);
+    expect(counts.osc + counts.noise).toBe(0);
+    nav.userActivation.hasBeenActive = true;
+    fx.giftBought();
+    expect(counts.osc + counts.noise).toBeGreaterThan(0);
+  });
+
+  it('выключение звука глушит уже поставленные ноты: старая шина отключается', async () => {
+    const s = await import('../src/web/lib/sound');
+    const a = s.liveAudio()!;
+    const old = a.g.sfx;
+    const spy = vi.spyOn(old, 'disconnect');
+    s.setSoundOn(false);
+    expect(spy).toHaveBeenCalled();
+    s.setSoundOn(true);
+    expect(s.liveAudio()!.g.sfx).not.toBe(old);
+  });
+
   it('троттлинг: двойной тап не сливается в кашу', async () => {
     const { throttled } = await import('../src/web/lib/sfx');
     expect(throttled('k', 100, 1000)).toBe(false);

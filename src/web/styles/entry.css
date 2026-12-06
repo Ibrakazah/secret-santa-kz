@@ -184,6 +184,8 @@
 /* подвала больше нет: нижние отступы — только под «домашнюю полоску» iPhone */
 body, #root { min-height: 100vh; min-height: 100dvh; }
 #root { padding-bottom: 0; }
+/* snow.css подключается позже и возвращал #root нижние 76 px — вход и главная прокручивались в пустоту */
+#root:has(.entry-wide, .home-wide) { padding-bottom: 0; }
 .page { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 @media (max-width: 1023px) {
   .page:has(.entry-wide), .page:has(.hm-empty) { padding-top: 12px; }
@@ -198,6 +200,8 @@ body, #root { min-height: 100vh; min-height: 100dvh; }
   .auth-steps li { flex-direction: row; gap: 6px; font-size: .8rem; }
   .auth-step-ico { width: 26px; height: 26px; }
   .auth-step-ico svg { width: 15px; height: 15px; }
+  /* 320–359 px: «Жеребьёвка · Тайный чат · Раскрытие» не помещались и обрезались по краям экрана */
+  @media (max-width: 359px) { .auth-steps { gap: 6px; } .auth-steps li { gap: 4px; } }
   .auth-note { font-size: .78rem; }
   .auth-try { margin-top: 4px; min-height: 48px; }
   .auth-panel.stack { gap: 10px; }
