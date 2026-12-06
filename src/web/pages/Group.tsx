@@ -16,6 +16,7 @@ import { isUnwrapped } from '../lib/unwrap';
 import { RevealTab } from '../group/RevealTab';
 import { ApiError } from '../lib/api';
 import { useTitle } from '../lib/title';
+import { onTablistKeyDown } from '../lib/tabs';
 
 import { t } from '../i18n';
 type TabId = 'people' | 'wishlist' | 'manage' | 'give' | 'santa' | 'reveal';
@@ -225,15 +226,7 @@ export function GroupPage() {
         role="tablist"
         aria-label={t('Разделы группы')}
         ref={barRef}
-        onKeyDown={(e) => {
-          const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-          if (!step && e.key !== 'Home' && e.key !== 'End') return;
-          e.preventDefault();
-          const i = tabs.findIndex((t) => t.id === active);
-          const n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + step + tabs.length) % tabs.length;
-          nav(`/g/${id}/${tabs[n].id}`, { replace: true });
-          requestAnimationFrame(() => barRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[n]?.focus());
-        }}
+        onKeyDown={onTablistKeyDown}
       >
         {tabs.map((tb) => (
           <button

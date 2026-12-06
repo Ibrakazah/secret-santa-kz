@@ -369,7 +369,10 @@ textarea.input { resize: vertical; min-height: 48px; }
 .card-alert { box-shadow: 0 0 0 3px #d99a00, 0 10px 24px -10px rgba(0,0,0,.55); }
 .rings { display: flex; justify-content: space-around; gap: 12px; flex-wrap: wrap; }
 .prog-ring { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 800; }
-.ring-num { font-family: var(--font-display); font-size: 17px; font-weight: 700; fill: var(--ink); }
+.ring-track { stroke: var(--ring-track, #d9c8a2); }
+/* цифры — шрифтом текста с моноширинными цифрами: в Unbounded «0» неотличим от «О» */
+.ring-num { font-family: var(--font-body); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums lining-nums; fill: var(--ring-ink, var(--ink)); }
+.ring-of { font-size: 15px; font-weight: 700; fill: var(--ring-ink-2, var(--ink-2)); }
 .pairs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pairs li { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 8px; border-radius: 12px; background: var(--paper-2); box-shadow: 0 0 0 1px var(--paper-edge); flex-wrap: wrap; }
 .pair-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }

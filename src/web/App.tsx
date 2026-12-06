@@ -13,6 +13,7 @@ import { HomePage } from './pages/Home';
 import { JoinPage } from './pages/Join';
 import { t } from './i18n';
 import { useLangSync } from './i18n/LangSwitch';
+import { screenKey } from './lib/tabs';
 const CuratePage = lazy(() => import('./pages/Curate').then((m) => ({ default: m.CuratePage })));
 const IdeasPage = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.IdeasPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
@@ -65,7 +66,7 @@ function Shell() {
       <OfflineBar />
       <main className="page" id="main" tabIndex={-1}>
         {/* key: ошибка рендера на одном экране не должна «залипать» на всех остальных */}
-        <Boundary key={pathname}>
+        <Boundary key={screenKey(pathname)}>
           <Suspense fallback={<Spinner label={t('Загружаем…')} />}>
             <Outlet />
           </Suspense>
@@ -87,7 +88,7 @@ function PartyShell() {
       <ScrollToTop />
       <Snow />
       <main className="party-main" id="main" tabIndex={-1}>
-        <Boundary key={pathname}>
+        <Boundary key={screenKey(pathname)}>
           <Suspense fallback={<Spinner label={t('Загружаем…')} />}>
             <Outlet />
           </Suspense>

@@ -296,3 +296,66 @@ describe('тестовая защита: анонимность видна ор�
     }
   });
 });
+
+describe('вкладки группы: клавиатура и блок прогресса', () => {
+  it('смена вкладки не меняет ключ экрана — страница группы не перемонтируется, фокус остаётся на вкладке', async () => {
+    const { screenKey } = await import('../src/web/lib/tabs');
+    expect(screenKey('/g/abc/people')).toBe('/g/abc');
+    expect(screenKey('/g/abc/manage')).toBe('/g/abc');
+    expect(screenKey('/g/abc/manage/')).toBe('/g/abc');
+    expect(screenKey('/g/abc')).toBe('/g/abc');
+    expect(screenKey('/g/abc')).not.toBe(screenKey('/g/xyz/people'));
+    expect(screenKey('/profile')).toBe('/profile');
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    expect(rd('../src/web/App.tsx')).not.toContain('<Boundary key={pathname}>');
+    expect(rd('../src/web/pages/Group.tsx')).toContain('onKeyDown={onTablistKeyDown}');
+  });
+
+  it('стрелки шагают от сфокусированной вкладки, а не от выбранной; горизонтальный список не перехватывает ↑/↓', async () => {
+    const { onTablistKeyDown } = await import('../src/web/lib/tabs');
+    const log = { focus: [] as number[], click: [] as number[] };
+    const mk = (i: number, sel: boolean) => ({
+      getAttribute: (n: string) => (n === 'aria-selected' ? String(sel) : null),
+      focus: () => log.focus.push(i),
+      click: () => log.click.push(i),
+    });
+    const tabs = [mk(0, false), mk(1, true), mk(2, false)];
+    const g = globalThis as unknown as { document?: { activeElement: unknown } };
+    const prev = g.document;
+    g.document = { activeElement: tabs[0] };
+    const press = (key: string) => {
+      let prevented = false;
+      onTablistKeyDown({
+        key,
+        preventDefault: () => (prevented = true),
+        currentTarget: { getAttribute: () => null, querySelectorAll: () => tabs },
+      } as never);
+      return prevented;
+    };
+    try {
+      expect(press('ArrowRight')).toBe(true);
+      expect(log.focus.at(-1)).toBe(1); // с вкладки 0 на 1, хотя выбрана 1
+      g.document = { activeElement: tabs[2] };
+      press('ArrowRight');
+      expect(log.focus.at(-1)).toBe(0); // по кругу
+      press('End');
+      expect(log.click.at(-1)).toBe(2);
+      press('Home');
+      expect(log.click.at(-1)).toBe(0);
+      expect(press('ArrowDown')).toBe(false);
+    } finally {
+      g.document = prev;
+    }
+  });
+
+  it('прогресс: без легенды-дубля, кольца видны на любой ширине, цифры не шрифтом Unbounded', async () => {
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    expect(rd('../src/web/group/ProgressBlock.tsx')).not.toContain('progress-legend');
+    const css = rd('../src/web/styles/group.css');
+    expect(css).not.toMatch(/\.progress-rings\s*\{\s*display:\s*none/);
+    expect(css).toMatch(/\.progress-sum b \{[^}]*var\(--font-body\)[^}]*tabular-nums/);
+    expect(rd('../src/web/styles.css')).toMatch(/\.ring-num \{[^}]*var\(--font-body\)/);
+  });
+});

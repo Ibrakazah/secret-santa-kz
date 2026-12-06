@@ -43,7 +43,7 @@ function ProgressGarland({ total, bought, received }: { total: number; bought: n
           <path
             key={r}
             d={`M0 ${r * rowH + 6} ` + Array.from({ length: cols }, (_, c) => `Q${c * step + step / 2} ${r * rowH + 16} ${(c + 1) * step} ${r * rowH + 6}`).join(' ')}
-            stroke="#305a4f"
+            className="garland-cord"
             strokeWidth="2"
             fill="none"
           />
@@ -112,18 +112,12 @@ export function ProgressBlock({ id, remind, bots = 0 }: { id: string; remind?: R
             {tr('{received} получили', { received: <b>{p.received}</b> })}
           </p>
           {bots > 0 && <p className="on-dark small progress-note">{t('Боты не покупают подарков — в прогрессе считаются только люди.')}</p>}
-          <ProgressGarland total={p.total} bought={p.bought} received={p.received} />
-          <ul className="progress-legend">
-            <li>
-              <i className="dot dot-bought" /> {t('купили')}
-            </li>
-            <li>
-              <i className="dot dot-received" /> {t('получили')}
-            </li>
-          </ul>
+          {/* Гирлянда — пока никто не купил, это ряд погасших лампочек без информации: кольца ниже и так показывают 0.
+              С первой покупкой появляется и загорается по лампочке на подарок; цвета те же, что у колец, так что отдельная легенда не нужна. */}
+          {p.bought + p.received > 0 && <ProgressGarland total={p.total} bought={p.bought} received={p.received} />}
           <div className="progress-rings">
-            <Ring value={p.bought} total={p.total} label={t('купили')} color="#b3263f" />
-            <Ring value={p.received} total={p.total} label={t('получили')} color="#2f8f5b" />
+            <Ring value={p.bought} total={p.total} label={t('купили')} color="#f2c14e" />
+            <Ring value={p.received} total={p.total} label={t('получили')} color="#e04a66" />
           </div>
           {remind}
         </div>

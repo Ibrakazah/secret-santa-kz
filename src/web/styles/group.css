@@ -73,27 +73,23 @@
 .progress-panel { background: var(--bg-pine); color: var(--snow); border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .progress-note { margin: 0; opacity: .85; }
 .progress-sum { margin: 0; font: 700 var(--fs-small)/1.4 var(--font-body); }
-.progress-sum b { font: 700 1.25rem var(--font-display); color: var(--gold); }
+/* цифры — шрифтом текста с моноширинными цифрами: в Unbounded «0» читается как буква «О» */
+.progress-sum b { font: 800 1.35rem/1 var(--font-body); font-variant-numeric: tabular-nums lining-nums; color: var(--gold); }
 .garland-prog { overflow-x: auto; }
 .garland-prog svg { display: block; max-width: none; height: auto; }
+.garland-cord { stroke: rgba(196, 212, 236, .45); }
 .bulb { transition: fill .3s; }
-.bulb-none { fill: #3a4f49; }
+/* погасшая лампочка — видимый «стеклянный» контур, а не тёмное пятно на тёмной панели */
+.bulb-none { fill: rgba(196, 212, 236, .12); stroke: rgba(196, 212, 236, .6); stroke-width: 1.5; }
 .bulb-bought { fill: #f2c14e; filter: drop-shadow(0 0 6px #f2c14e); }
 .bulb-received { fill: #e04a66; filter: drop-shadow(0 0 6px #e04a66); }
 .garland-prog:not(.seen) .bulb { opacity: .3; }
 .garland-prog.seen .bulb { animation: on 300ms var(--ease-spring) both; animation-delay: calc(var(--i) * 80ms); transform-box: fill-box; transform-origin: center; }
-.progress-legend { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0; font-size: var(--fs-caption); font-weight: 700; color: var(--snow-2); }
-.progress-legend li { display: inline-flex; align-items: center; gap: 6px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.dot-bought { background: #f2c14e; }
-.dot-received { background: #e04a66; }
-.progress-rings { display: none; }
+/* кольца — на любой ширине: это главные числа блока; трек и цифры светлые, под тёмную панель */
+.progress-rings { display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: flex-start; --ring-track: rgba(196, 212, 236, .22); --ring-ink: var(--snow); --ring-ink-2: var(--snow-2); }
 .progress-rings .prog-ring { color: var(--snow); }
 .progress-remind { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .12); }
 .progress-remind small { color: var(--snow-2); font-size: var(--fs-caption); flex: 1 1 200px; }
-@media (min-width: 1024px) {
-  .progress-rings { display: flex; gap: 12px; justify-content: flex-start; }
-}
 .card-alert { box-shadow: var(--sh-paper); border-left: 4px solid var(--warn-edge); }
 .danger-zone { margin-top: 32px; padding-top: 16px; border-top: 1px dashed rgba(255, 255, 255, .15); }
 .danger-zone .btn-link-danger { color: var(--cran-light); text-decoration: none; }
