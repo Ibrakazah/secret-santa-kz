@@ -1,10 +1,11 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { NotificationDTO, NotificationsPage } from '../../shared/api.js';
 import { notifications, users, tgLinkTokens } from '../db/schema.js';
 import { sx, tgLang } from '../i18n.js';
-import { body, requireAuth, safeEqual, type AppEnv } from '../http.js';
+import { body, requireAuth, safeEqual, rateLimit, type AppEnv } from '../http.js';
+import { escapeHtml } from './events.js';
 
 export const notifyRoutes = new Hono<AppEnv>();
 
@@ -45,10 +46,21 @@ notifyRoutes.post('/notifications/read', requireAuth, async (c) => {
 
 // Telegram: /start <token> привязывает чат к аккаунту.
 notifyRoutes.post('/telegram/webhook', async (c) => {
-  const { db, env, telegram, now } = c.get('deps');
+  const { env } = c.get('deps');
   if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(c.req.header('x-telegram-bot-api-secret-token'), env.TELEGRAM_WEBHOOK_SECRET)) {
     return c.body(null, 401);
   }
+  // Любой сбой разбора — всё равно 200: на 5xx Telegram повторяет обновление и копит очередь на этом же сбое.
+  try {
+    return await handleUpdate(c);
+  } catch (e) {
+    console.error('tg webhook failed', (e as Error)?.message);
+    return c.json({ ok: true });
+  }
+});
+
+async function handleUpdate(c: Context<AppEnv>) {
+  const { db, env, telegram, now } = c.get('deps');
   // Обновление от Telegram — чужой JSON: каждое поле ниже проверяется typeof/isSafeInteger, поэтому any
   const update: any = await c.req.json().catch(() => ({}));
   const msg = update?.message;
@@ -62,12 +74,18 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   const [owner] = chatId ? await db.select({ lang: users.lang }).from(users).where(and(eq(users.tgChatId, chatId), isNull(users.deletedAt))).limit(1) : [];
   const L = owner ? (owner.lang as 'ru' | 'kk' | 'en') : tgLang(msg?.from?.language_code);
   if (!chatId) return c.json({ ok: true });
+  // Один чат не должен гонять нас по базе и отправкам бесконечно (спам /start, подбор кода): сверх лимита молчим, но отвечаем 200.
+  try {
+    await rateLimit(db, `tgwh:${chatId}`, 20, 60, now());
+  } catch {
+    return c.json({ ok: true });
+  }
   // Код приходит через deep link (/start КОД) или обычным сообщением: если чат с ботом уже открыт,
   // Telegram-клиенты не всегда передают параметр start — тогда код из профиля просто вставляют в чат.
   const t = text.trim();
   const base = env.PUBLIC_URL;
   // Mini App: /start join_КОД открывает группу прямо в Telegram, обычный /start — главную. Это не привязка: вход идёт по initData.
-  const join = t.match(/^\/start(?:@\w+)?\s+join_([A-Za-z0-9]{6})$/);
+  const join = t.match(/^\/start(?:@\w+)?\s+join_([A-Za-z0-9]{6}|[A-Za-z0-9]{8})$/);
   if (join) {
     await telegram?.send(chatId, sx(L, '🎁 Вас позвали в игру «Тайный Санта». Откройте группу, чтобы вступить.'), `${base}/j/${join[1].toUpperCase()}`, sx(L, 'Открыть группу')).catch(() => {});
     return c.json({ ok: true });
@@ -97,7 +115,7 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
     if (!mine) {
       const [acc] = await db.select({ name: users.name }).from(users).where(eq(users.id, tok.userId));
       await telegram
-        ?.send(chatId, sx(L, 'Подключить уведомления к аккаунту «{name}»? Если это ваш аккаунт, отправьте сюда код ещё раз обычным сообщением: {code}', { name: acc?.name ?? '', code: tok.token }))
+        ?.send(chatId, sx(L, 'Подключить уведомления к аккаунту «{name}»? Если это ваш аккаунт, отправьте сюда код ещё раз обычным сообщением: {code}', { name: escapeHtml(acc?.name ?? ''), code: tok.token }))
         .catch(() => {});
       return c.json({ ok: true });
     }
@@ -119,24 +137,28 @@ notifyRoutes.post('/telegram/webhook', async (c) => {
   }
   await telegram?.send(chatId, sx(L, '🎄 Готово! Уведомления о жеребьёвке, сообщениях и дне вручения будут приходить сюда.')).catch(() => {});
   return c.json({ ok: true });
-});
+}
+
+const TG_MAX = 4096;
+const unHtml = (s: string) => s.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 export function telegramClient(token: string) {
   return {
     async send(chatId: number, text: string, link?: string | null, buttonText = 'Открыть') {
-      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(4000), // досылка укладывается в 6 с бюджета функции
-        body: JSON.stringify({
-          chat_id: chatId,
-          text,
-          parse_mode: 'HTML',
-          // web_app: ссылка открывается как Mini App внутри Telegram (только https), а не во внешнем браузере.
-          ...(link && link.startsWith('https://') ? { reply_markup: { inline_keyboard: [[{ text: buttonText, web_app: { url: link } }]] } } : {}),
-        }),
-      });
-      if (!res.ok) throw new Error(`telegram ${res.status}`);
+      // web_app: ссылка открывается как Mini App внутри Telegram (только https), а не во внешнем браузере.
+      const markup = link && link.startsWith('https://') ? { reply_markup: { inline_keyboard: [[{ text: buttonText.slice(0, 64), web_app: { url: link } }]] } } : {};
+      const post = (payload: Record<string, unknown>) =>
+        fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(4000), // досылка укладывается в 6 с бюджета функции
+          body: JSON.stringify({ chat_id: chatId, ...payload, ...markup }),
+        });
+      // Лимит Telegram — 4096 знаков: обрезка посреди тега ломает разметку, поэтому длинное сразу шлём простым текстом.
+      let res = text.length <= TG_MAX ? await post({ text, parse_mode: 'HTML' }) : null;
+      // 400 «can't parse entities» (разметка не прошла): повторяем тем же текстом без разметки, чем терять уведомление.
+      if (!res || res.status === 400) res = await post({ text: unHtml(text).slice(0, TG_MAX) });
+      if (!res.ok) throw Object.assign(new Error(`telegram ${res.status}`), { status: res.status });
     },
   };
 }

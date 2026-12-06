@@ -5,7 +5,7 @@ import { clipText } from '../../shared/text.js';
 export const INITDATA_MAX_AGE_SEC = 3600;
 export const INITDATA_MAX_FUTURE_SEC = 60;
 
-export type TgInitUser = { id: number; firstName: string; isBot: boolean };
+export type TgInitUser = { id: number; firstName: string; isBot: boolean; languageCode: string };
 export type InitDataResult = { ok: true; user: TgInitUser; authDate: number } | { ok: false; reason: string };
 
 /**
@@ -36,7 +36,7 @@ export function verifyInitData(initData: string, botToken: string, nowMs: number
   const nowSec = Math.floor(nowMs / 1000);
   if (nowSec - authDate > INITDATA_MAX_AGE_SEC || authDate - nowSec > INITDATA_MAX_FUTURE_SEC) return bad('expired');
 
-  let u: { id?: unknown; first_name?: unknown; is_bot?: unknown } | null;
+  let u: { id?: unknown; first_name?: unknown; is_bot?: unknown; language_code?: unknown } | null;
   try {
     u = JSON.parse(params.get('user') ?? '');
   } catch {
@@ -44,7 +44,7 @@ export function verifyInitData(initData: string, botToken: string, nowMs: number
   }
   const id = u?.id;
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return bad('user.id');
-  return { ok: true, authDate, user: { id, firstName: typeof u?.first_name === 'string' ? u.first_name : '', isBot: u?.is_bot === true } };
+  return { ok: true, authDate, user: { id, firstName: typeof u?.first_name === 'string' ? u.first_name : '', isBot: u?.is_bot === true, languageCode: typeof u?.language_code === 'string' ? u.language_code.slice(0, 10) : '' } };
 }
 
 /** Имя для аккаунта из first_name: без @, без управляющих символов, до 40 знаков. */

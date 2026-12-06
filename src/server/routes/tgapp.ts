@@ -4,6 +4,7 @@ import { AVATARS, TelegramAuthInput } from '../../shared/api.js';
 import { users } from '../db/schema.js';
 import { body, createSession, requireAuth, rateLimit, clientIp, HttpError, notFound, type AppEnv } from '../http.js';
 import { verifyInitData, displayName } from '../telegram/initdata.js';
+import { tgLang } from '../i18n.js';
 import { toMe } from './auth.js';
 
 export const tgapp = new Hono<AppEnv>();
@@ -30,7 +31,7 @@ tgapp.post('/auth/telegram', async (c) => {
   if (!u) {
     const avatar = AVATARS[Math.floor(rng() * AVATARS.length)];
     // Фото и username Telegram не сохраняем. Гонку двух входов гасит уникальный индекс users_tg_uq.
-    await db.insert(users).values({ name: displayName(v.user.firstName), avatar, tgChatId: v.user.id }).onConflictDoNothing();
+    await db.insert(users).values({ name: displayName(v.user.firstName), avatar, tgChatId: v.user.id, lang: tgLang(v.user.languageCode) }).onConflictDoNothing();
     [u] = await find();
   }
   if (!u || u.isDemo || u.isBot || u.deletedAt) throw new HttpError(409, 'conflict', 'Этот Telegram нельзя использовать для входа');
