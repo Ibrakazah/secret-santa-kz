@@ -236,7 +236,32 @@ describe('проба в одно касание и шар после жереб�
     expect(auth).toContain('resetSession(TRY_PATH)');
     expect(auth).toContain('mockOn && !invite && ('); // по приглашению и без демо-режима кнопки нет
     const sb = rd('../src/web/components/home/SandboxButton.tsx');
-    expect(sb).toMatch(/if \(!auto \|\| !me \|\| me\.isDemo\) return;\s+setSp\(\{\}, \{ replace: true \}\);\s+void run\(\);/);
+    expect(sb).toMatch(/if \(!auto \|\| !me \|\| me\.isDemo\) return;\s+setSp\(\{\}, \{ replace: true \}\);\s+if \(takeIntent\(TRY_PATH\)\) void run\(\);/);
     expect(rd('../src/web/group/ManageTab.tsx')).toContain('nav(`/g/${id}/give`)');
+  });
+});
+
+describe('раунд атак №39: параметры автодействий из чужой ссылки', () => {
+  it('?join=1 и ?try=1 срабатывают только по одноразовой метке нашего экрана входа, в той же вкладке', async () => {
+    const { afterAuth, markIntent, takeIntent, TRY_PATH } = await import('../src/web/lib/queryClient');
+    const s = memStorage();
+    expect(takeIntent('/j/ABC123', s)).toBe(false); // чужая ссылка /j/ABC123?join=1 — метки нет
+    expect(afterAuth('/j/ABC123', s)).toBe('/j/ABC123?join=1');
+    expect(takeIntent('/j/OTHER1', s)).toBe(false); // метка привязана к своему коду
+    expect(takeIntent('/j/ABC123', s)).toBe(true);
+    expect(takeIntent('/j/ABC123', s)).toBe(false); // одноразовая: «назад» и повтор ссылки не вступают снова
+    expect(afterAuth('/g/1', s)).toBe('/g/1');
+    expect(takeIntent('/g/1', s)).toBe(false);
+    expect(takeIntent(TRY_PATH, s)).toBe(false); // чужая /?try=1 группу не создаёт
+    markIntent(TRY_PATH, s);
+    expect(takeIntent(TRY_PATH, s)).toBe(true);
+    expect(takeIntent(TRY_PATH, null)).toBe(false); // без хранилища — просто кнопка
+  });
+
+  it('вступление и проба вызывают действие только после takeIntent', async () => {
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    expect(rd('../src/web/pages/Join.tsx')).toContain('if (takeIntent(`/j/${code}`)) join.mutate();');
+    expect(rd('../src/web/pages/Auth.tsx')).toContain('markIntent(TRY_PATH), resetSession(TRY_PATH)');
   });
 });

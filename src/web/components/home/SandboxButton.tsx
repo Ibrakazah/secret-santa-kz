@@ -7,7 +7,7 @@ import { useToast } from '../Toast';
 import { Icon } from '../Icon';
 import type { GroupDetail, Member } from '../../../shared/api';
 import { ASBOT_PARAM } from '../../../shared/limits';
-import { TRY_PARAM } from '../../lib/queryClient';
+import { TRY_PARAM, TRY_PATH, takeIntent } from '../../lib/queryClient';
 
 import { t } from '../../i18n';
 // Личная пробная группа: вы + 5 ботов с готовыми вишлистами. Общие демо-группы делят все проверяющие,
@@ -76,7 +76,7 @@ export function SandboxButton() {
   useEffect(() => {
     if (!auto || !me || me.isDemo) return;
     setSp({}, { replace: true });
-    void run();
+    if (takeIntent(TRY_PATH)) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, me?.id]);
 

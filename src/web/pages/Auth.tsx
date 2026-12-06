@@ -5,7 +5,7 @@ import type { AuthConfig, Avatar as AvatarId, Me, MockUser } from '../../shared/
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { useTitle } from '../lib/title';
-import { resetSession, safeNext, afterAuth, TRY_PATH } from '../lib/queryClient';
+import { resetSession, safeNext, afterAuth, TRY_PATH, markIntent } from '../lib/queryClient';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ErrorBox, Spinner } from '../components/Ui';
@@ -60,7 +60,7 @@ export function AuthPage() {
 
   // Проба в одно касание: гостевой аккаунт и сразу пробная группа с ботами (её собирает главная).
   const tryNow = useAct(() => api<Me>('/auth/mock-register', { body: { name: t('Гость'), avatar } }), {
-    onSuccess: () => resetSession(TRY_PATH),
+    onSuccess: () => (markIntent(TRY_PATH), resetSession(TRY_PATH)),
   });
 
   // Уже вошли — сразу дальше.

@@ -8,7 +8,7 @@ import { useTitle } from '../lib/title';
 import { Illu } from '../components/Illustrations';
 import { InviteEnvelope } from '../components/home/InviteEnvelope';
 import { useMainButton } from '../components/TgBridge';
-import { AUTO_JOIN_PARAM, resetSession } from '../lib/queryClient';
+import { AUTO_JOIN_PARAM, resetSession, takeIntent } from '../lib/queryClient';
 
 import { t } from '../i18n';
 export function JoinPage() {
@@ -40,7 +40,8 @@ export function JoinPage() {
   useEffect(() => {
     if (autoJoin && canJoin && !tried.current) {
       tried.current = true;
-      join.mutate();
+      // параметр из чужой ссылки без метки нашего экрана входа не вступает сам: остаётся обычная кнопка
+      if (takeIntent(`/j/${code}`)) join.mutate();
     }
   }, [autoJoin, canJoin, join]);
 

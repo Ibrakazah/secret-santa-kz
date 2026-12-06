@@ -35,8 +35,40 @@ export const AUTO_JOIN_PARAM = 'join';
 /** Главная с этим параметром сама собирает пробную группу: «Попробовать за минуту» прямо с экрана входа. */
 export const TRY_PARAM = 'try';
 export const TRY_PATH = `/?${TRY_PARAM}=1`;
-export function afterAuth(next: string): string {
-  return /^\/j\/[^/?#]+$/.test(next) ? `${next}?${AUTO_JOIN_PARAM}=1` : next;
+export function afterAuth(next: string, store: Storage | null = tabStore()): string {
+  if (!/^\/j\/[^/?#]+$/.test(next)) return next;
+  markIntent(next, store);
+  return `${next}?${AUTO_JOIN_PARAM}=1`;
+}
+
+/**
+ * Раунд атак №39: `?join=1` и `?try=1` в чужой ссылке не должны действовать сами.
+ * Иначе ссылка `/j/КОД?join=1` молча вступала бы в чужую группу от имени вошедшего (имя и аватар видны организатору),
+ * а `/?try=1` создавала бы пробную группу без нажатия. Метку ставит только наш экран входа, в этой вкладке и на один раз.
+ */
+const INTENT_KEY = 'santa:intent';
+function tabStore(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+export function markIntent(path: string, store: Storage | null = tabStore()) {
+  try {
+    store?.setItem(INTENT_KEY, path);
+  } catch {
+    /* приватный режим без хранилища: автодействие просто не сработает, кнопка останется */
+  }
+}
+export function takeIntent(path: string, store: Storage | null = tabStore()): boolean {
+  try {
+    if (store?.getItem(INTENT_KEY) !== path) return false;
+    store.removeItem(INTENT_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function safeNext(next: string | null | undefined): string {
