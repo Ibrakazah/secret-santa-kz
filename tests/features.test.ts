@@ -108,6 +108,29 @@ describe('карточка товара по ссылке', () => {
     }
   });
 
+  it('раунд атак №43: прокси картинок держит суточный бюджет трафика на IP и на весь сайт — сверх него 429 до похода в сеть', async () => {
+    const { IMG_KB_PER_IP_DAY, IMG_KB_GLOBAL_DAY } = await import('../src/server/routes/unfurl');
+    const { rateLimits } = await import('../src/server/db/schema');
+    const env = await setup();
+    const { clients } = await makeGroup(env.app, ['А', 'Б', 'В']);
+    const img = (c: Client) => c.get(`/img?u=${encodeURIComponent('https://example.com/a.png')}`);
+    // IP выбрал бюджет: новый гостевой аккаунт с того же IP его не обходит
+    await env.db.insert(rateLimits).values({ key: 'img-kb:local', windowStart: new Date(), count: IMG_KB_PER_IP_DAY + 1 });
+    expect((await img(clients[0])).status).toBe(429);
+    const fresh = new Client(env.app);
+    await fresh.register('Новый гость');
+    expect((await img(fresh)).status).toBe(429);
+    // общий бюджет сайта
+    const env2 = await setup();
+    const g2 = await makeGroup(env2.app, ['Г', 'Д', 'Е']);
+    await env2.db.insert(rateLimits).values({ key: 'img-kb:global', windowStart: new Date(), count: IMG_KB_GLOBAL_DAY + 1 });
+    expect((await img(g2.clients[0])).status).toBe(429);
+    // бюджет не тронут — запрос идёт дальше (приватный адрес: обычный 404 от защиты SSRF)
+    const env3 = await setup();
+    const g3 = await makeGroup(env3.app, ['Ж', 'З', 'И']);
+    expect((await g3.clients[0].get(`/img?u=${encodeURIComponent('http://127.0.0.1/a.png')}`)).status).toBe(404);
+  });
+
   it('магазин заблокировал запрос: название берём из адреса, без слага — 422', async () => {
     const env = await setup({ fetchPage: async () => { throw new Error('blocked'); } });
     const { clients } = await makeGroup(env.app, ['А', 'Б', 'В']);

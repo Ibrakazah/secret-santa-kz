@@ -6,7 +6,7 @@ import { isIP, BlockList } from 'node:net';
 import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { UnfurlInput, type UnfurlResult } from '../../shared/api.js';
-import { body, requireAuth, rateLimit, HttpError, type AppEnv } from '../http.js';
+import { body, requireAuth, rateLimit, clientIp, HttpError, type AppEnv } from '../http.js';
 import { convert, storeOf } from '../../shared/stores.js';
 import { wbArticle, wildberries } from '../market/wildberries.js';
 import { humanizeSlug } from '../market/slug.js';
@@ -390,14 +390,27 @@ export function sniffImage(b: Uint8Array): string | null {
 
 // Прокси картинок вишлиста: браузер Санты не ходит на чужой сервер напрямую,
 // иначе владелец картинки (например, сам получатель) увидел бы IP и время просмотра — то есть Санту.
+/** Суточный бюджет прокси картинок, КБ: на IP и на весь сайт. */
+export const IMG_KB_PER_IP_DAY = 300_000;
+export const IMG_KB_GLOBAL_DAY = 2_000_000;
+
 unfurlRoutes.get('/img', requireAuth, async (c) => {
   const { db, now } = c.get('deps');
   const raw = c.req.query('u') ?? '';
   const parsed = UnfurlInput.safeParse({ url: raw });
   if (!parsed.success) throw new HttpError(400, 'validation', 'Плохая ссылка');
   await rateLimit(db, `img:${c.get('user').id}`, 300, 3600, now());
+  // Раунд атак №43: гостевые аккаунты бесплатны, поэтому лимит «на пользователя» не держит трафик — с одного IP
+  // можно было прокачать через функцию 100+ ГБ в час и выбить месячный лимит бесплатного хостинга. Бюджет в КБ:
+  // сначала проверка (cost 0), после загрузки — списание по фактическому размеру. Сверх бюджета фронт показывает заглушку.
+  const ipKey = `img-kb:${clientIp(c)}`;
+  await rateLimit(db, ipKey, IMG_KB_PER_IP_DAY, 86400, now(), 0);
+  await rateLimit(db, 'img-kb:global', IMG_KB_GLOBAL_DAY, 86400, now(), 0);
   try {
     const { body, contentType } = await safeFetch(parsed.data.url, { accept: 'image/*', maxBytes: 4_000_000 });
+    const kb = Math.max(1, Math.ceil(body.length / 1024));
+    await rateLimit(db, ipKey, IMG_KB_PER_IP_DAY, 86400, now(), kb);
+    await rateLimit(db, 'img-kb:global', IMG_KB_GLOBAL_DAY, 86400, now(), kb);
     // Тип определяем по сигнатуре файла, а не по заголовку магазина: часть магазинов (Alser) отдаёт фото как binary/octet-stream.
     // svg и всё, что не растровая картинка, не отдаём: в svg может быть скрипт.
     const type = sniffImage(body);
