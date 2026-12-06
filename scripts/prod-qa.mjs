@@ -24,11 +24,13 @@ try {
   const g = await cs[0].post('/groups', { name: 'QA ночная проверка', budget: 5000, currency: 'KZT', drawAt: new Date(Date.now() + 864e5).toISOString(), exchangeDate: d, tz: 'Asia/Almaty', autoDraw: false });
   ok(g.s === 201, `create group ${g.s} ${g.s !== 201 ? g.t : ''}`); gid = g.j.group.id;
   for (const c of cs.slice(1)) ok((await c.post(`/invites/${g.j.group.inviteCode}/join`)).s === 200, 'join');
+  // До раскрытия Санта не видит имени получателя (ADR-44) — узнаём пару по метке в вишлисте
+  for (let i = 1; i < 3; i++) await cs[i].post(`/groups/${gid}/wishlist/items`, { title: `маркер пары ${i}` });
   const dr = await cs[0].post(`/groups/${gid}/draw`); ok(dr.s === 200, `draw ${dr.s} ${dr.s !== 200 ? dr.t : ''}`);
   const rec = []; for (const c of cs) rec.push((await c.get(`/groups/${gid}/recipient`)).j);
-  const nameOf = rec.map((r) => r?.receiver?.name ?? r?.name ?? r?.recipient?.name);
-  const S = 0, R = names.indexOf(nameOf[0]), X = [0, 1, 2].find((i) => i !== S && i !== R);
-  ok(R > 0, `S=0 gives to ${nameOf[0]}`);
+  const mark = rec[0]?.wishlist?.items?.map((i) => i.title).find((t) => t.startsWith('маркер пары '));
+  const S = 0, R = mark ? Number(mark.slice(-1)) : -1, X = [0, 1, 2].find((i) => i !== S && i !== R);
+  ok(R > 0 && rec[0]?.hidden === true && !JSON.stringify(rec[0]).includes(names[R]) && !JSON.stringify(rec[0]).includes(ids[R]), `S=0 has a hidden recipient (by wishlist mark: ${R})`);
   ok((await cs[R].put(`/groups/${gid}/delivery/me`, { city: 'Астана', point: 'Постамат Kaspi, тест', note: null })).s === 200, 'R saves pickup point');
   const sv = await cs[S].get(`/groups/${gid}/delivery`); ok(sv.j.recipient?.point === 'Постамат Kaspi, тест', 'S sees recipient point');
   const xv = await cs[X].get(`/groups/${gid}/delivery`); ok(!xv.t.includes('Постамат Kaspi, тест'), 'X does not see R point');
@@ -45,9 +47,9 @@ try {
   const gX = await cs[X].get(`/groups/${gid}/guess`); ok(gX.j.guessed === 1 && gX.j.mine === null && !gX.t.includes(`"mine":"${ids[S]}"`), 'X sees only guess count');
   const nS = (await cs[S].get('/notifications')).j.items.map((n) => n.kind); ok(nS.includes('parcel_got') && nS.includes('pool'), `S notifications ${nS}`);
   // Вишлист (п. 3 ТЗ): позицию R видит только его Санта
-  const wi = await cs[R].post(`/groups/${gid}/wishlist/items`, { title: 'Тёплые носки QA', price: 3000 }); ok(wi.s === 201, `R adds wishlist item ${wi.s}`);
-  const wS = (await cs[S].get(`/groups/${gid}/recipient`)).j; ok(wS?.wishlist?.items?.some((i) => i.title === 'Тёплые носки QA'), 'S sees R wishlist item');
-  ok(!(await cs[X].get(`/groups/${gid}/recipient`)).t.includes('Тёплые носки QA'), 'X does not see R wishlist');
+  const wi = await cs[R].post(`/groups/${gid}/wishlist/items`, { title: 'Тёплые носки в полоску', price: 3000 }); ok(wi.s === 201, `R adds wishlist item ${wi.s}`);
+  const wS = (await cs[S].get(`/groups/${gid}/recipient`)).j; ok(wS?.wishlist?.items?.some((i) => i.title === 'Тёплые носки в полоску'), 'S sees R wishlist item');
+  ok(!(await cs[X].get(`/groups/${gid}/recipient`)).t.includes('Тёплые носки в полоску'), 'X does not see R wishlist');
   // Анонимный чат (п. 6): без автора, имя Санты в тексте скрыто
   const m1 = await cs[S].post(`/groups/${gid}/chat/recipient`, { text: `Привет! Это ${names[S]}, какой размер?` }); ok(m1.s === 201, `S writes to recipient ${m1.s}`);
   const chR = await cs[R].get(`/groups/${gid}/chat/santa?read=1`);
