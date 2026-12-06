@@ -225,3 +225,18 @@ describe('ревью экранов 6.12', () => {
     expect(rd('../src/web/group/GiveTab.tsx')).toContain("group.status === 'revealed' ? t('Пары раскрыты");
   });
 });
+
+describe('проба в одно касание и шар после жеребьёвки', () => {
+  it('экран входа ведёт на главную с параметром пробы, главная собирает группу один раз; после тасовки открывается «Кому я дарю»', async () => {
+    const { TRY_PATH, TRY_PARAM } = await import('../src/web/lib/queryClient');
+    expect(TRY_PATH).toBe(`/?${TRY_PARAM}=1`);
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    const auth = rd('../src/web/pages/Auth.tsx');
+    expect(auth).toContain('resetSession(TRY_PATH)');
+    expect(auth).toContain('mockOn && !invite && ('); // по приглашению и без демо-режима кнопки нет
+    const sb = rd('../src/web/components/home/SandboxButton.tsx');
+    expect(sb).toMatch(/if \(!auto \|\| !me \|\| me\.isDemo\) return;\s+setSp\(\{\}, \{ replace: true \}\);\s+void run\(\);/);
+    expect(rd('../src/web/group/ManageTab.tsx')).toContain('nav(`/g/${id}/give`)');
+  });
+});

@@ -177,3 +177,4 @@
 .hm-sandbox { width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer; }
 .hm-sandbox[disabled] { opacity: .6; cursor: progress; }
 @media (min-width: 1024px) { .hm-sandbox { grid-column: 1 / -1; } }
+.auth-try { margin-top: var(--sp-3); max-width: 340px; }

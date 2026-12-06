@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
@@ -7,6 +7,7 @@ import { useToast } from '../Toast';
 import { Icon } from '../Icon';
 import type { GroupDetail, Member } from '../../../shared/api';
 import { ASBOT_PARAM } from '../../../shared/limits';
+import { TRY_PARAM } from '../../lib/queryClient';
 
 import { t } from '../../i18n';
 // Личная пробная группа: вы + 5 ботов с готовыми вишлистами. Общие демо-группы делят все проверяющие,
@@ -68,6 +69,16 @@ export function SandboxButton() {
       setBusy(false);
     }
   };
+
+  // Пришли с экрана входа по «Попробовать за минуту» — собираем группу сами, один раз (параметр снимаем, чтобы «назад» не собрал вторую).
+  const [sp, setSp] = useSearchParams();
+  const auto = sp.get(TRY_PARAM) === '1';
+  useEffect(() => {
+    if (!auto || !me || me.isDemo) return;
+    setSp({}, { replace: true });
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, me?.id]);
 
   // демо-аккаунты общие: «личная» группа под ними была бы видна всем, кто вошёл тем же героем
   if (!me || me.isDemo) return null;

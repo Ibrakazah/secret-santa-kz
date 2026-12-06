@@ -123,6 +123,8 @@ export const en: Record<string, string> = {
   'Демо-вход: выберите героя, пароль не нужен. Для своей группы — войдите под своим именем.': 'Demo sign-in: pick a character, no password needed. For your own group, sign in with your own name.',
   'Входим…': 'Signing in…',
   'Пары раскрыты — тайны больше нет.': 'Pairs are revealed — no more secrets.',
+  'Гость': 'Guest',
+  'Пары готовы — встряхните шар': 'Pairs are ready — shake the globe',
   'По имени': 'By name',
   'Войти демо-героем': 'Sign in as a demo character',
   'Войти под своим именем': 'Sign in with your own name',

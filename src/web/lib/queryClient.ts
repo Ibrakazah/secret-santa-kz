@@ -32,6 +32,9 @@ export function resetSession(to = '/') {
 /** Только относительные пути внутри приложения. */
 /** После входа по приглашению сразу вступаем: человек уже нажал «Войти и вступить», второе «Вступить» — лишнее касание. */
 export const AUTO_JOIN_PARAM = 'join';
+/** Главная с этим параметром сама собирает пробную группу: «Попробовать за минуту» прямо с экрана входа. */
+export const TRY_PARAM = 'try';
+export const TRY_PATH = `/?${TRY_PARAM}=1`;
 export function afterAuth(next: string): string {
   return /^\/j\/[^/?#]+$/.test(next) ? `${next}?${AUTO_JOIN_PARAM}=1` : next;
 }

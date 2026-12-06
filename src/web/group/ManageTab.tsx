@@ -282,6 +282,7 @@ function Exclusions({ detail }: { detail: GroupDetail }) {
 export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void) {
   const id = detail.group.id;
   const toast = useToast();
+  const nav = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const n = detail.members.filter((m) => !m.gone).length;
   // при открытии подтверждения — сухой прогон: предупреждение organizer_hint должно дойти до того, кто жмёт кнопку
@@ -305,7 +306,11 @@ export function useDrawAction(detail: GroupDetail, onFail: (e: unknown) => void)
       // тасовка конвертов поверх экрана, тост — после неё (слой живёт в оболочке и переживает перерисовку вкладки)
       startDrawShuffle(
         detail.members.filter((m) => !m.gone).map((m) => m.avatar),
-        () => toast(t('Пары готовы — откройте «Кому я дарю»')),
+        () => {
+          // после тасовки сразу к снежному шару: следующий шаг всегда «узнать, кому дарю»
+          toast(t('Пары готовы — встряхните шар'));
+          nav(`/g/${id}/give`);
+        },
       );
     },
     onError: (e) => {

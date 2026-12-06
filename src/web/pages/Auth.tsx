@@ -5,7 +5,7 @@ import type { AuthConfig, Avatar as AvatarId, Me, MockUser } from '../../shared/
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { useTitle } from '../lib/title';
-import { resetSession, safeNext, afterAuth } from '../lib/queryClient';
+import { resetSession, safeNext, afterAuth, TRY_PATH } from '../lib/queryClient';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ErrorBox, Spinner } from '../components/Ui';
@@ -58,6 +58,11 @@ export function AuthPage() {
     onSuccess: () => resetSession(afterAuth(next)),
   });
 
+  // Проба в одно касание: гостевой аккаунт и сразу пробная группа с ботами (её собирает главная).
+  const tryNow = useAct(() => api<Me>('/auth/mock-register', { body: { name: t('Гость'), avatar } }), {
+    onSuccess: () => resetSession(TRY_PATH),
+  });
+
   // Уже вошли — сразу дальше.
   if (!isPending && me) return <Navigate to={next} replace />;
 
@@ -104,6 +109,11 @@ export function AuthPage() {
           </ol>
         )}
         <p className="auth-note">{t('Бюджет в ₸, товары из Kaspi, Flip и Sulpak')}</p>
+        {mockOn && !invite && (
+          <button type="button" className="btn btn-gold btn-block auth-try" onClick={() => tryNow.mutate()} disabled={tryNow.isPending}>
+            <Icon name="dice" size={20} /> {tryNow.isPending ? t('Собираем группу…') : t('Попробовать за минуту')}
+          </button>
+        )}
       </section>
 
       <div className="auth-panel stack">
