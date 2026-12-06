@@ -29,6 +29,13 @@ const TAB_ICON: Record<TabId, string> = {
   manage: 'settings',
 };
 
+/** Вкладка по умолчанию, если в адресе её нет или она сейчас недоступна. */
+function defaultTab(status: string | undefined): TabId {
+  if (status === 'revealed') return 'reveal';
+  if (status === 'drawn') return 'give';
+  return 'people';
+}
+
 /** Тонкая гирлянда-разделитель под шапкой группы (18px, на всю ширину, без анимации). */
 function GarlandRule() {
   const colors = ['#e04a66', '#f2c14e', '#4fb286', '#7fb4ff'];
@@ -77,8 +84,9 @@ export function GroupPage() {
   const isOrg = q.data?.me.isOrganizer ?? false;
   const allowed = (t?: string): t is TabId =>
     !!t && (['wishlist', 'people'].includes(t) || (drawn && ['give', 'santa', 'reveal'].includes(t)) || (isOrg && t === 'manage'));
-  const shown: TabId = allowed(tab) ? tab : status === 'revealed' ? 'reveal' : status === 'drawn' ? 'give' : 'people';
-  const unread = useChatUnread(id, drawn, shown === 'santa' ? 'santa' : shown === 'give' && isUnwrapped(id) ? 'recipient' : null);
+  const shown: TabId = allowed(tab) ? tab : defaultTab(status);
+  const unreadThread = shown === 'santa' ? 'santa' : shown === 'give' && isUnwrapped(id) ? 'recipient' : null;
+  const unread = useChatUnread(id, drawn, unreadThread);
   const barRef = useRef<HTMLDivElement>(null);
 
   // Порядок вкладок фиксирован: недоступные скрываются, остальные не переставляются.

@@ -233,8 +233,8 @@ export function priceIn(kzt: number, currency: string) {
 
 export function giftById(id: string) {
   for (const c of CATEGORIES) {
-    const x = c.gifts.find((g) => g.id === id);
-    if (x) return { gift: x, category: c };
+    const gift = c.gifts.find((g) => g.id === id);
+    if (gift) return { gift, category: c };
   }
   return null;
 }

@@ -130,12 +130,15 @@ const BOT_NAME = /^Бот (Айгерим|Нурлан|Сауле|Арман|Д�
 // в английском интерфейсе имя бота латиницей: «Бот Данияр» → «Bot Daniyar» (на kk кириллица уместна)
 const BOT_LATIN: Record<string, string> = { Айгерим: 'Aigerim', Нурлан: 'Nurlan', Сауле: 'Saule', Арман: 'Arman', Динара: 'Dinara', Ермек: 'Yermek', Мадина: 'Madina', Тимур: 'Timur', Асель: 'Assel', Данияр: 'Daniyar' };
 const botName = (first: string) => `${t('Бот')} ${lang() === 'en' ? (BOT_LATIN[first] ?? first) : first}`;
-const localName = (x: string) => (SERVER_NAMES.has(x) ? t(x) : BOT_NAME.test(x) ? botName(x.slice(4)) : x);
+function localName(name: string): string {
+  if (SERVER_NAMES.has(name)) return t(name);
+  return BOT_NAME.test(name) ? botName(name.slice(4)) : name;
+}
 function localizeNames(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(localizeNames);
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'string' && /name$/i.test(k) ? localName(x) : localizeNames(x);
+    for (const [key, val] of Object.entries(v)) out[key] = typeof val === 'string' && /name$/i.test(key) ? localName(val) : localizeNames(val);
     return out;
   }
   return v;

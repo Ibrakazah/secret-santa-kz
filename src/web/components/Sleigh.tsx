@@ -20,7 +20,7 @@ export function Sleigh() {
       jingle();
       if (!prefersReducedMotion()) setRun((n) => n + 1);
     };
-    // жюри за ноутбуком: набрать «santa», «санта» или «хохохо» вне полей ввода — тоже сани
+    // пасхалка для ноутбука: набрать «santa», «санта» или «хохохо» вне полей ввода — тоже сани
     let typed = '';
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;

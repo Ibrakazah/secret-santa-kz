@@ -335,9 +335,9 @@ function Meta({ groupId, data }: { groupId: string; data: Wishlist }) {
     const sv = saver.current!;
     if (!sv.dirty()) return;
     if (alive.current) setState('saving');
-    const res = await sv.flush().catch(() => 'error' as const);
-    if (!alive.current || res === 'busy') return;
-    if (res === 'error') {
+    const outcome = await sv.flush().catch(() => 'error' as const);
+    if (!alive.current || outcome === 'busy') return;
+    if (outcome === 'error') {
       setState('error');
       toast(errMsg(sv.lastError), 'error');
     } else if (!sv.dirty()) setState('saved');

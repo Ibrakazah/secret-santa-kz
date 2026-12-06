@@ -496,7 +496,7 @@ a.store-badge:focus-visible { outline: 3px solid var(--cran-2); outline-offset: 
 @keyframes preview-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .shimmer, .shimmer-line, .product-preview { animation: none; } }
 
-/* ---------- правки по UX-аудиту ---------- */
+/* ---------- общие мелочи вёрстки ---------- */
 /* списки внутри карточки не прилипают к заголовку и кнопке «Добавить» */
 .card > :is(.items, .people, .ideas, .pairs, .check-list, .notif-list, .quiz-ideas):not(:first-child) { margin-top: 12px; }
 /* опасные действия на тёмном фоне — светлые; на бумаге (карточка, шторка) — тёмно-красные */
