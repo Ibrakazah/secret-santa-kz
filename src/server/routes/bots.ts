@@ -64,5 +64,11 @@ export async function wishlistOwner(c: C, db: Parameters<typeof loadMember>[0]) 
   if (asBot === undefined || asBot === '') return { group, userId: me, isBot: false };
   if (!isOrganizer) throw notFound('Группа не найдена');
   const bot = await loadGroupBot(db, group.id, asBot);
+  // ADR-44: после жеребьёвки организатор (он же Санта) мог бы сверить вишлисты ботов со своим /recipient
+  // и узнать получателя. Поэтому вишлисты ботов доступны только до жеребьёвки (и снова после её отмены; после раскрытия — нет, править там уже нечего).
+  // 409 already_drawn: клиент покажет «Жеребьёвка уже прошла — обновите страницу» на языке интерфейса.
+  if (group.status !== 'open') {
+    throw conflict('После жеребьёвки вишлисты ботов закрыты: по ним можно было бы узнать своего получателя', 'already_drawn');
+  }
   return { group, userId: bot.id, isBot: true };
 }

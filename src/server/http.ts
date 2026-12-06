@@ -172,7 +172,7 @@ export async function countMembers(db: DBorTx, groupId: string) {
 
 // ---------- лимиты (в БД: серверлесс не держит память) ----------
 /** cost — сколько единиц лимита занимает одно обращение (пакетная загрузка ссылок: по одной на ссылку). */
-export async function rateLimit(db: DB, key: string, limit: number, windowSec: number, now: Date, cost = 1) {
+export async function rateLimit(db: DBorTx, key: string, limit: number, windowSec: number, now: Date, cost = 1) {
   const cutoff = new Date(now.getTime() - windowSec * 1000);
   const res = await db
     .insert(rateLimits)
@@ -184,8 +184,13 @@ export async function rateLimit(db: DB, key: string, limit: number, windowSec: n
         windowStart: sql`case when ${rateLimits.windowStart} < ${cutoff.toISOString()}::timestamptz then ${now.toISOString()}::timestamptz else ${rateLimits.windowStart} end`,
       },
     })
-    .returning({ count: rateLimits.count });
-  if ((res[0]?.count ?? 0) > limit) throw new HttpError(429, 'rate_limited', 'Слишком часто, попробуйте чуть позже');
+    .returning({ count: rateLimits.count, windowStart: rateLimits.windowStart });
+  if ((res[0]?.count ?? 0) > limit) {
+    // когда окно освободится: отдаётся заголовком Retry-After (app.ts) и в details для текста на клиенте
+    const start = res[0]?.windowStart ? new Date(res[0].windowStart).getTime() : now.getTime();
+    const retryAfterSec = Math.max(1, Math.ceil((start + windowSec * 1000 - now.getTime()) / 1000));
+    throw new HttpError(429, 'rate_limited', 'Слишком часто, попробуйте чуть позже', { retryAfterSec });
+  }
 }
 
 /** Сегодняшняя дата (YYYY-MM-DD) в часовом поясе группы. */

@@ -73,7 +73,7 @@ export async function onDrawn(tx: DBorTx, g: { id: string; name: string }, membe
       groupId: g.id,
       kind: 'drawn',
       title: 'Жеребьёвка прошла',
-      body: 'В группе «{group}» определились пары — посмотрите, кому вы дарите подарок.',
+      body: 'В группе «{group}» определились пары — откройте вишлист своего получателя. Кто он — тайна до раскрытия.',
       vars: { group: g.name },
       link: `/g/${g.id}/give`,
       // жеребьёвку можно отменить и провести заново — тогда снова нужно уведомить

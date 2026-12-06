@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { setup, Client } from './helpers';
-import { groups, users } from '../src/server/db/schema';
+import { groups, rateLimits, users } from '../src/server/db/schema';
 import { SANDBOX_BOTS, SANDBOX_REUSE_MS, SANDBOX_TEXT } from '../src/server/routes/sandbox';
 
 describe('пробная группа (POST /groups/sandbox)', () => {
@@ -53,6 +53,37 @@ describe('пробная группа (POST /groups/sandbox)', () => {
     }
   });
 
+  it('ADR-44: после жеребьёвки вишлисты ботов закрыты (чтение и правка) — нельзя сверить их со своим /recipient; после отмены снова открыты, после раскрытия закрыты', async () => {
+    const { app } = await setup();
+    const me = new Client(app);
+    await me.register('Гость');
+    const d = (await me.post('/groups/sandbox', {})).json;
+    const g = d.group.id;
+    const bots = d.members.filter((m: any) => m.isBot);
+    const first = (await me.get(`/groups/${g}/wishlist?asBot=${bots[0].userId}`)).json.items[0];
+    expect((await me.post(`/groups/${g}/draw`)).status).toBe(200);
+    // свой вишлист получателя Санта по-прежнему видит
+    expect((await me.get(`/groups/${g}/recipient`)).status).toBe(200);
+    for (const b of bots) {
+      const r = await me.get(`/groups/${g}/wishlist?asBot=${b.userId}`);
+      expect(r.status, r.text).toBe(409);
+      expect(r.json.error.code).toBe('already_drawn');
+      expect(r.text).not.toContain(first.title);
+    }
+    const q = `asBot=${bots[0].userId}`;
+    expect((await me.post(`/groups/${g}/wishlist/items?${q}`, { title: 'x' })).status).toBe(409);
+    expect((await me.put(`/groups/${g}/wishlist/meta?${q}`, { dontGift: '', sizes: '' })).status).toBe(409);
+    expect((await me.put(`/groups/${g}/wishlist/interests?${q}`, { interestDetails: {} })).status).toBe(409);
+    expect((await me.req('DELETE', `/groups/${g}/wishlist/items/${first.id}?${q}`)).status).toBe(409);
+    // отмена жеребьёвки: пар больше нет — вишлисты ботов снова можно править
+    expect((await me.post(`/groups/${g}/draw/cancel`)).status).toBeLessThan(300);
+    expect((await me.get(`/groups/${g}/wishlist?${q}`)).status).toBe(200);
+    // раскрытие: доступ остаётся закрытым (править уже нечего)
+    expect((await me.post(`/groups/${g}/draw`)).status).toBe(200);
+    expect((await me.post(`/groups/${g}/reveal/open`, { confirmEarly: true })).status).toBe(204);
+    expect((await me.get(`/groups/${g}/wishlist?${q}`)).status).toBe(409);
+  });
+
   it('у трёх языков одинаковые наборы вишлистов и цен', () => {
     const shape = (l: 'ru' | 'kk' | 'en') => SANDBOX_TEXT[l].wishes.map((ws) => ws.map((w) => w.price));
     expect(shape('kk')).toEqual(shape('ru'));
@@ -89,6 +120,30 @@ describe('пробная группа (POST /groups/sandbox)', () => {
     const third = await me.post('/groups/sandbox', {});
     expect(third.status).toBe(201);
     expect(third.json.group.id).not.toBe(second.json.group.id);
+  });
+
+  it('лимит 30/ч: возврат уже собранной группы его не тратит; 429 — с Retry-After', async () => {
+    const env = await setup();
+    const me = new Client(env.app);
+    const u = await me.register('Гость');
+    const first = await me.post('/groups/sandbox', {});
+    expect(first.status).toBe(201);
+    // лимит почти исчерпан: осталась одна единица
+    await env.db.update(rateLimits).set({ count: 29 }).where(eq(rateLimits.key, `group-create:${u.id}`));
+    for (let i = 0; i < 3; i++) expect((await me.post('/groups/sandbox', {})).status).toBe(200);
+    const [row] = await env.db.select().from(rateLimits).where(eq(rateLimits.key, `group-create:${u.id}`));
+    expect(row.count).toBe(29);
+    // новая группа (старая уже разыграна) — последняя единица, следующая — 429 с Retry-After
+    expect((await me.post(`/groups/${first.json.group.id}/draw`)).status).toBe(200);
+    const second = await me.post('/groups/sandbox', {});
+    expect(second.status).toBe(201);
+    expect((await me.post(`/groups/${second.json.group.id}/draw`)).status).toBe(200);
+    const over = await me.post('/groups/sandbox', {});
+    expect(over.status).toBe(429);
+    const ra = Number(over.headers.get('retry-after'));
+    expect(ra).toBeGreaterThan(0);
+    expect(ra).toBeLessThanOrEqual(3600);
+    expect(over.json.error.details.retryAfterSec).toBe(ra);
   });
 
   it('демо-аккаунту и без входа — нельзя', async () => {

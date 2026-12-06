@@ -52,3 +52,11 @@ export function clearUnwrapped(s: Store | null = store()): number {
     return 0;
   }
 }
+
+/**
+ * Отметка «бант на экране раскрытия развязан» (пары увидены). Тот же префикс — снимается вместе с остальными при смене аккаунта.
+ * По ней шпаргалка пробной группы засчитывает последний шаг: «Раскрыть сейчас» без просмотра церемонии ещё не конец цикла.
+ */
+const revealId = (groupId: string) => `reveal:${groupId}`;
+export const isRevealUnwrapped = (groupId: string, s: Store | null = store()) => isUnwrapped(revealId(groupId), s);
+export const markRevealUnwrapped = (groupId: string, s: Store | null = store()) => markUnwrapped(revealId(groupId), s);

@@ -90,6 +90,10 @@ function Conversation({
     writeDraft(dKey, v);
   };
   const sending = useRef(false);
+  // бот пробной группы отвечает получателю примерно через секунду, а опрос — раз в 3 с:
+  // после своего сообщения дважды перезапрашиваем чат вне очереди, чтобы ответ не «задерживался»
+  const followUps = useRef<number[]>([]);
+  useEffect(() => () => followUps.current.forEach((h) => window.clearTimeout(h)), []);
   const [hit, setHit] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -146,6 +150,10 @@ function Conversation({
       onSuccess: (sent) => {
         chatSend();
         setText('');
+        if (side === 'recipient') {
+          followUps.current.forEach((h) => window.clearTimeout(h));
+          followUps.current = [1200, 2500].map((ms) => window.setTimeout(() => void q.refetch(), ms));
+        }
         // кнопка «Отправить» на время запроса выключается и теряет фокус — возвращаем его в поле,
         // чтобы можно было сразу писать дальше (на телефоне не закрывается клавиатура)
         const a = document.activeElement;

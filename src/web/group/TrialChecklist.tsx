@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { GroupDetail } from '../../shared/api';
 import { useChat } from '../lib/hooks';
-import { isUnwrapped } from '../lib/unwrap';
+import { isRevealUnwrapped, isUnwrapped } from '../lib/unwrap';
 import { Icon } from '../components/Icon';
 import { t } from '../i18n';
 import '../styles/trial.css';
@@ -44,16 +44,22 @@ export function TrialChecklist({ detail }: { detail: GroupDetail }) {
   const chat = useChat(id, 'recipient', false, drawn && status !== 'revealed');
   // распаковку коробки GiveTab отмечает в localStorage — перечитываем при возврате на вкладку и раз в пару секунд
   const [unwrapped, setUnwrapped] = useState(() => isUnwrapped(id));
+  // и бант на экране раскрытия: «Раскрыть сейчас» без просмотра пар — ещё не конец цикла
+  const [pairsSeen, setPairsSeen] = useState(() => isRevealUnwrapped(id));
+  const revealed = status === 'revealed';
   useEffect(() => {
-    if (!drawn || unwrapped) return;
-    const tick = () => setUnwrapped(isUnwrapped(id));
+    if (!drawn || (unwrapped && (!revealed || pairsSeen))) return;
+    const tick = () => {
+      setUnwrapped(isUnwrapped(id));
+      setPairsSeen(isRevealUnwrapped(id));
+    };
     const h = window.setInterval(tick, 1500);
     window.addEventListener('storage', tick);
     return () => {
       window.clearInterval(h);
       window.removeEventListener('storage', tick);
     };
-  }, [id, drawn, unwrapped]);
+  }, [id, drawn, unwrapped, revealed, pairsSeen]);
   const [hidden, setHidden] = useState(() => {
     try {
       return sessionStorage.getItem(HIDE_KEY(id)) === '1';
@@ -62,14 +68,13 @@ export function TrialChecklist({ detail }: { detail: GroupDetail }) {
     }
   });
 
-  const revealed = status === 'revealed';
   const wrote = revealed || (chat.data?.messages.some((m) => m.mine) ?? false);
   const steps = [
     { done: drawn, label: t('Провести жеребьёвку'), to: `/g/${id}/people` },
     { done: drawn && (unwrapped || revealed), label: t('Открыть шар — получатель останется тайной до раскрытия'), to: `/g/${id}/give` },
     { done: drawn && wrote, label: t('Написать получателю в тайный чат — бот ответит'), to: `/g/${id}/give#chat` },
     { done: detail.me.bought || revealed, label: t('Отметить «Подарок куплен»'), to: `/g/${id}/give` },
-    { done: revealed, label: t('Раскрыть пары'), to: `/g/${id}/reveal` },
+    { done: revealed && pairsSeen, label: t('Раскрыть пары'), to: `/g/${id}/reveal` },
   ];
   // шаги по порядку: галочка у позднего шага без раннего (например, раскрыли сразу) — тоже засчитываем
   const current = steps.findIndex((s) => !s.done);

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { chime } from '../lib/sound';
+import { markRevealUnwrapped } from '../lib/unwrap';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { GroupDetail, RevealResult } from '../../shared/api';
@@ -194,7 +195,7 @@ function Waiting({ detail, seconds, shaking }: { detail: GroupDetail; seconds: n
         {shaking ? <p className="lead">{t('Секунду, открываем конверт для всех.')}</p> : <RevealCountdown seconds={seconds} />}
         <p className="rv-when">{t('Все пары откроются одновременно {when}', { when: dateTimeRu(group.revealAt, group.tz) })}</p>
       </section>
-      <p className="hint-dark">{t('До этого момента никто, даже организатор, не знает, кто кому дарит. Свою пару вы видите во вкладке «Кому я дарю».')}</p>
+      <p className="hint-dark">{t('До этого момента никто не знает, кто кому дарит: ни организатор, ни сами Санты. Вишлист своего получателя вы видите во вкладке «Кому я дарю», а кто он — узнаете здесь.')}</p>
       <Link className="btn btn-ghost party-link" to={`/party/${group.id}`}>
         <Icon name="star" size={16} /> {t('Режим вечеринки — показать на проекторе')}
       </Link>
@@ -370,6 +371,11 @@ function Revealed({ groupId, groupName, year, play, past }: { groupId: string; g
   // салют за карточками — когда пары уже на экране: сразу, если церемонии нет, или как только развязали бант
   const [unwrapped, setUnwrapped] = useState(!play);
   useSkyMode(unwrapped || ceremony === 0 ? 'fireworks' : null);
+  // пары на экране (бант развязан или сразу карточки) — шпаргалка пробной группы засчитает последний шаг
+  const pairsShown = !!q.data && (unwrapped || ceremony === 0);
+  useEffect(() => {
+    if (pairsShown) markRevealUnwrapped(groupId);
+  }, [pairsShown, groupId]);
   const total = q.data?.pairs.length ?? 0;
 
   // первый показ данных: карточки открыты (церемония показывает пары сама)

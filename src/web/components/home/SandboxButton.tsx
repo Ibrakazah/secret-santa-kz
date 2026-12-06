@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
 import { useToast } from '../Toast';
 import { Icon } from '../Icon';
@@ -40,7 +40,12 @@ export function SandboxButton() {
       toast(t('Пробная группа готова: нажмите «Провести жеребьёвку» — пары составятся сразу'));
       nav(`/g/${g.id}`);
     } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : t('Не получилось создать пробную группу'), 'error');
+      // лимит 30 групп в час: сервер говорит, когда окно освободится (details.retryAfterSec, он же Retry-After)
+      const retry = e instanceof ApiError && e.code === 'rate_limited' ? (e.details as { retryAfterSec?: number } | undefined)?.retryAfterSec : undefined;
+      const msg = e instanceof ApiError && e.code === 'rate_limited'
+        ? t('Слишком много пробных групп за час — попробуйте через {n} мин', { n: Math.max(1, Math.ceil((retry ?? 3600) / 60)) })
+        : null;
+      toast(msg ?? (e instanceof Error && e.message ? e.message : t('Не получилось создать пробную группу')), 'error');
     } finally {
       building = false;
       setBusy(false);

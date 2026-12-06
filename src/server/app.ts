@@ -96,6 +96,8 @@ export function createApp(deps: Deps) {
 
   app.onError((err, c) => {
     if (err instanceof HttpError) {
+      const retry = (err.details as { retryAfterSec?: unknown } | undefined)?.retryAfterSec;
+      if (err.status === 429 && typeof retry === 'number') c.header('Retry-After', String(retry));
       return c.json({ error: { code: err.code, message: err.message, details: err.details } }, err.status);
     }
     console.error(err);

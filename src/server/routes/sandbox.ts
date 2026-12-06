@@ -111,14 +111,15 @@ sandboxRoutes.post('/groups/sandbox', requireAuth, async (c) => {
   };
   const already = await recentTrial(db);
   if (already) return c.json(await groupDetail(db, already, user.id), 200);
-  // лимит общий с обычным созданием групп (POST /groups); повтор уже собранной группы его не тратит
-  await rateLimit(db, `group-create:${user.id}`, 30, 3600, t0);
 
   const result = await db.transaction(async (tx) => {
     // блокировка своей строки users: два одновременных нажатия выполняются по очереди, второе увидит группу первого
     await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
     const recent = await recentTrial(tx);
     if (recent) return { id: recent, reused: true };
+    // лимит общий с обычным созданием групп (POST /groups). Списываем только здесь, под блокировкой и после проверки
+    // повтора: возврат уже собранной группы (и параллельное двойное нажатие) лимит не тратит. 429 — с Retry-After.
+    await rateLimit(tx, `group-create:${user.id}`, 30, 3600, t0);
 
     const code = await freshInviteCode(tx, rng);
     const [g] = await tx
