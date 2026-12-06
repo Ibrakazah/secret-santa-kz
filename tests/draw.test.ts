@@ -14,6 +14,15 @@ function seeded(seed: number) {
   };
 }
 
+function shuffleIdx(n: number, rng: () => number): number[] {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 /** Полный перебор: существует ли допустимая перестановка. */
 function bruteForcePossible(people: string[], exclusions: [string, string][]): boolean {
   const banned = new Set(exclusions.map(([a, b]) => exclusionKey(a, b)));
@@ -238,7 +247,7 @@ describe('жеребьёвка: подсказка организатору и �
           return (r.warning === 'organizer_hint') === bruteHint(p, ex);
         },
       ),
-      { numRuns: 60 },
+      { numRuns: 30 }, // быстрый путь на больших n сверяется с эталоном через паросочетания ниже
     );
   });
 
@@ -260,6 +269,133 @@ describe('жеребьёвка: подсказка организатору и �
       if (r.ok) expect(validatePairs(p, ex, r.pairs)).toBeNull();
       expect(ms).toBeLessThan(budget);
     }
+  });
+
+  /**
+   * Независимый эталон без SCC, Холла и классов получателей: только «есть ли совершенное паросочетание»
+   * (Кун с тёплым стартом). Ребро i → j допустимо, если паросочетание с i → j существует; пара i однозначна
+   * при варианте организатора o → r, если без текущего ребра i в графе с o → r паросочетания нет.
+   */
+  function exactVerdict(n: number, ex: [number, number][], o: number): 'impossible' | 'too_constrained' | 'organizer_all' | 'hint' | 'ok' {
+    const bad = Array.from({ length: n }, () => new Set<number>());
+    for (const [a, b] of ex) { bad[a].add(b); bad[b].add(a); }
+    const adj = Array.from({ length: n }, (_, g) => Array.from({ length: n }, (_, r) => r).filter((r) => r !== g && !bad[g].has(r)));
+    // дополняет частичное паросочетание matchR (получатель → даритель) до совершенного; null, если нельзя
+    const complete = (a: number[][], start: number[]): number[] | null => {
+      const matchR = start.slice();
+      const matched = new Array<boolean>(n).fill(false);
+      matchR.forEach((g) => g >= 0 && (matched[g] = true));
+      for (let g = 0; g < n; g++) {
+        if (matched[g]) continue;
+        const seen = new Array<boolean>(n).fill(false);
+        const kuhn = (u: number): boolean => {
+          for (const r of a[u]) {
+            if (seen[r]) continue;
+            seen[r] = true;
+            if (matchR[r] === -1 || kuhn(matchR[r])) { matchR[r] = u; return true; }
+          }
+          return false;
+        };
+        if (!kuhn(g)) return null;
+      }
+      return matchR;
+    };
+    const without = (m: number[], givers: number[]) => m.map((g) => (givers.includes(g) ? -1 : g));
+    const pinned = (m: number[], a: number[][], i: number, j: number) => {
+      const b = a.map((rs, g) => (g === i ? [j] : rs));
+      return { b, m: complete(b, without(m, [i, m[j]])) };
+    };
+    const M = complete(adj, new Array(n).fill(-1));
+    if (!M) return 'impossible';
+    for (let i = 0; i < n; i++) {
+      const feasible = adj[i].filter((j) => pinned(M, adj, i, j).m !== null).length;
+      if (feasible < minChoices(n)) return 'too_constrained';
+    }
+    let hint = false;
+    for (const r of adj[o]) {
+      const { b, m: Mr } = pinned(M, adj, o, r);
+      if (!Mr) continue;
+      let unique = 0;
+      for (let i = 0; i < n; i++) {
+        if (i === o) continue;
+        const cur = Mr.indexOf(i);
+        const c = b.map((rs, g) => (g === i ? rs.filter((x) => x !== cur) : rs));
+        if (complete(c, without(Mr, [i])) === null) unique++;
+      }
+      if (unique === n - 1) return 'organizer_all';
+      if (unique) hint = true;
+    }
+    return hint ? 'hint' : 'ok';
+  }
+
+  it('n = 30–60, до 500 исключений: вердикт и organizer_hint совпадают с независимым эталоном (быстрый путь и классы получателей)', () => {
+    const t0 = performance.now();
+    const rng = seeded(20261206);
+    const int = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
+    const counts = { impossible: 0, too_constrained: 0, organizer_all: 0, hint: 0, ok: 0 };
+    let cases = 0;
+    while (cases < 360 && performance.now() - t0 < 3000) {
+      const kind = cases % 6;
+      const n = kind === 5 ? 31 + 2 * int(0, 1) : int(30, 60);
+      const cap = Math.min(500, (n * (n - 1)) / 2);
+      const set = new Set<string>();
+      const ex: [number, number][] = [];
+      const add = (a: number, b: number) => {
+        if (a === b || ex.length >= cap) return;
+        const k = a < b ? `${a},${b}` : `${b},${a}`;
+        if (!set.has(k)) { set.add(k); ex.push([a, b]); }
+      };
+      // 0 — случайные; 1 — один-два человека почти без вариантов (на границе быстрого пути);
+      // 2 — блок S × T без рёбер, почти нарушающий Холла; 3 — семьи-клики; 4 — смесь;
+      // 5 — у каждого двое соседей по нечётному циклу (ровно две жеребьёвки: получатель организатора выдаёт всех) и пара хорд
+      if (kind === 0 || kind === 4) for (let k = int(0, cap); k > 0; k--) add(int(0, n - 1), int(0, n - 1));
+      if (kind === 1 || kind === 4) {
+        for (let t = int(1, 2); t > 0; t--) {
+          const v = int(0, n - 1);
+          const keep = int(1, 6);
+          const others = shuffleIdx(n, rng).filter((x) => x !== v);
+          for (const x of others.slice(keep)) add(v, x);
+        }
+      }
+      if (kind === 2) {
+        const a = int(2, 6);
+        const perm = shuffleIdx(n, rng);
+        const S = perm.slice(0, a);
+        const T = perm.slice(a, a + int(Math.max(1, n - 2 * a - 1), n - a - int(0, 3)));
+        for (const s of S) for (const x of T) add(s, x);
+        for (const s of S) for (const x of S) add(s, x);
+      }
+      if (kind === 3) {
+        let i = 0;
+        const perm = shuffleIdx(n, rng);
+        while (i < n) {
+          const size = int(1, 6);
+          for (let x = i; x < Math.min(n, i + size); x++) for (let y = x + 1; y < Math.min(n, i + size); y++) add(perm[x], perm[y]);
+          i += size;
+        }
+      }
+      if (kind === 5) {
+        const perm = shuffleIdx(n, rng);
+        const near = new Set<string>();
+        for (let i = 0; i < n; i++) near.add(`${perm[i]},${perm[(i + 1) % n]}`), near.add(`${perm[(i + 1) % n]},${perm[i]}`);
+        for (let k = int(0, 2); k > 0; k--) { const a = int(0, n - 1), b = int(0, n - 1); near.add(`${a},${b}`); near.add(`${b},${a}`); }
+        for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (!near.has(`${a},${b}`)) add(a, b);
+      }
+      const o = int(0, n - 1);
+      const p = Array.from({ length: n }, (_, i) => `x${i}`);
+      const r = draw({ participants: p, exclusions: ex.map(([a, b]) => [p[a], p[b]]), rng: seeded(cases + 1), organizer: p[o] });
+      const got = r.ok ? (r.warning === 'organizer_hint' ? 'hint' : 'ok') : r.reason;
+      const want = exactVerdict(n, ex, o);
+      if (got !== (want === 'organizer_all' ? 'too_constrained' : want)) throw new Error(`n=${n} o=${o} kind=${kind}: draw=${got}, эталон=${want}, исключения=${JSON.stringify(ex)}`);
+      counts[want]++;
+      cases++;
+    }
+    expect(cases).toBeGreaterThanOrEqual(150);
+    // сверка не вырождена: встречаются и тихие группы (быстрый путь), и подсказки, и отказы
+    expect(counts.ok).toBeGreaterThan(10);
+    expect(counts.hint).toBeGreaterThan(10);
+    expect(counts.too_constrained + counts.impossible).toBeGreaterThan(5);
+    expect(counts.organizer_all).toBeGreaterThan(5);
   });
 
   it('в большой группе человек с двумя вариантами по-прежнему даёт organizer_hint', () => {
