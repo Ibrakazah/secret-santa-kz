@@ -235,6 +235,7 @@ cp .env.example .env    # по умолчанию база — встроенн�
 npm run dev             # API на :8787, сайт на http://localhost:5173
 npm run seed:demo       # демо-группы (при запущенном dev)
 npm test                # 500 тестов
+npm run i18n:ideas     # обновить снимок базы идей tests/i18n-ideas-source.json и показать новые строки без перевода
 ```
 
 Несколько аккаунтов в одном браузере: откройте `http://alia.localhost:5173`, `http://timur.localhost:5173` и т. д. У каждого поддомена свои cookie, а значит и своя сессия.

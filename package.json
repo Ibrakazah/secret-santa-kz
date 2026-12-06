@@ -16,7 +16,8 @@
     "seed:demo": "tsx scripts/seed-demo.ts",
     "seed:catalog": "tsx scripts/seed-catalog.ts",
     "sync:ideas": "tsx scripts/sync-ideas.ts",
-    "eval:ideas": "tsx scripts/eval-ideas.ts"
+    "eval:ideas": "tsx scripts/eval-ideas.ts",
+    "i18n:ideas": "node scripts/refresh-ideas-fixture.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
