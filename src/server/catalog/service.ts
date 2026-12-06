@@ -212,7 +212,7 @@ export async function importUrls(deps: Deps, userId: string, rawUrls: string[]):
   const lines = rawUrls.map((u) => String(u)).filter((u) => u.trim() !== '');
   const rows: CatalogImportRow[] = lines.map((url) => ({ url, result: 'invalid' as const }));
 
-  // 1) проверка и дедуп внутри пачки
+  // проверка и дедуп внутри пачки
   const seen = new Map<string, number>();
   const fresh: Candidate[] = [];
   lines.forEach((raw, idx) => {
@@ -227,7 +227,7 @@ export async function importUrls(deps: Deps, userId: string, rawUrls: string[]):
     }
   });
 
-  // 2) дедуп по базе
+  // дедуп по базе
   const existing = fresh.length ? await db.select().from(catalogItems).where(inArray(catalogItems.urlHash, fresh.map((f) => f.hash))) : [];
   const byHash = new Map(existing.map((e) => [e.urlHash, e]));
   const todo = fresh.filter((f) => {
@@ -236,21 +236,21 @@ export async function importUrls(deps: Deps, userId: string, rawUrls: string[]):
     return !e;
   });
 
-  // 3) лимит: единица на каждую ссылку, которую реально будем разбирать
+  // лимит: единица на каждую ссылку, которую реально будем разбирать
   if (todo.length) await rateLimit(db, `catalog-import:${userId}`, IMPORT_PER_HOUR, 3600, now(), todo.length);
 
-  // 4) разбор. Если ИИ включён — оставляем ему кусок бюджета на автотеги.
+  // разбор. Если ИИ включён — оставляем ему кусок бюджета на автотеги.
   const aiOn = !!deps.ai && deps.env.AI_MODELS.length > 0;
   const budgetEnd = started + catalogTuning.budgetMs;
   const parseEnd = aiOn ? budgetEnd - catalogTuning.aiShareMs : budgetEnd - 300;
   const parsed = await pool(todo, catalogTuning.concurrency, parseEnd, (c) => fetchCard(deps, c.url, userId));
 
-  // 5) автотеги по тем, у кого есть название
+  // автотеги по тем, у кого есть название
   const withTitle = todo.map((_, i) => i).filter((i) => parsed[i] !== TIMEOUT && parsed[i] !== null);
   const suggestions = await suggestTags(deps, userId, withTitle.map((i) => (parsed[i] as Parsed).title), budgetEnd);
   const tagOf = new Map(withTitle.map((i, n) => [i, suggestions[n]]));
 
-  // 6) вставка одним запросом; параллельный куратор мог добавить ту же ссылку — тогда строка не вернётся (duplicate)
+  // вставка одним запросом; параллельный куратор мог добавить ту же ссылку — тогда строка не вернётся (duplicate)
   const at = now();
   type Draft = { cand: Candidate; row: typeof catalogItems.$inferInsert; reason?: string; later: boolean; src?: TagSource };
   const drafts: Draft[] = [];

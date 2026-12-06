@@ -63,8 +63,7 @@ export function AuthPage() {
     onSuccess: () => (markIntent(TRY_PATH), resetSession(TRY_PATH)),
   });
 
-  // Уже вошли — сразу дальше.
-  // (если только что вошли здесь же — ждём перезагрузки из resetSession, а не уводим сами)
+  // Уже вошли — сразу дальше. Если вошли только что на этом экране, ждём перезагрузки из resetSession.
   if (!isPending && me && !isResettingSession()) return <Navigate to={next} replace />;
 
   const invite = next.startsWith('/j/');

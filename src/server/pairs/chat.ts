@@ -101,7 +101,7 @@ chatRoutes.post('/groups/:id/chat/:side', requireAuth, async (c) => {
   const { group, pair, iAmGiver, db, me } = await thread(c);
   const { now } = c.get('deps');
   await rateLimit(db, `chat:${me}`, 20, 60, now());
-  // Имена, телефоны, @ники и ссылки скрываются ДО записи: оригинал нигде не хранится, а уведомления текст сообщения не содержат вовсе.
+  // Имена, телефоны, @ники и ссылки скрываются до записи: оригинал нигде не хранится, а уведомления текст сообщения не содержат вовсе.
   const names = await groupNames(db, group.id);
   const clean = redactIdentity(text, names);
   const saved = await db.transaction(async (tx) => {

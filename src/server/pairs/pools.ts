@@ -1,4 +1,4 @@
-// Складчина (бонус ТЗ, ADR-37): несколько человек скидываются на крупный подарок. Без платежей — учёт и статусы.
+// Складчина (ADR-37): несколько человек скидываются на крупный подарок. Без платежей — учёт и статусы.
 // Анонимность: сбор открывает только Санта своего получателя, но наружу он не виден — у сбора нет поля «кто ведёт»,
 // ведущий узнаёт себя по mine=true. Получатель не видит сбор до раскрытия. Имена скинувшихся видит только ведущий.
 import { Hono } from 'hono';
@@ -117,7 +117,7 @@ poolsRoutes.post('/groups/:id/pools', requireAuth, async (c) => {
       .onConflictDoNothing({ target: pools.assignmentId })
       .returning({ id: pools.id });
     if (!made) throw conflict('Сбор для вашего получателя уже открыт', 'conflict');
-    // Уведомляем ВСЕХ, кроме получателя, — и самого ведущего тоже: иначе по тому, кому уведомление не пришло, вычислили бы Санту.
+    // Уведомляем всех, кроме получателя, — и самого ведущего тоже: иначе по тому, кому уведомление не пришло, вычислили бы Санту.
     const members = await tx.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.groupId, group.id), eq(memberships.ghost, false)));
     const [rec] = await tx.select({ name: users.name }).from(users).where(eq(users.id, a.receiverId));
     // имя уходит только остальным участникам; ведущему (Санте) — формулировка без имени (ADR-44)

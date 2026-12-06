@@ -173,7 +173,7 @@ async function aiReport(deps: Deps, userId: string, m: Pick<Mission, 'topic' | '
 
 /**
  * Ответ на анкету: сначала атомарно занимаем миссию (сразу с честным пересказом — Санта не останется без вывода, если ИИ упадёт),
- * и только победитель гонки зовёт модель. Раньше модель звали до UPDATE: 15 параллельных ответов = 11 вызовов на квоте Санты.
+ * и только победитель гонки зовёт модель: иначе параллельные ответы тратили бы квоту Санты на лишние вызовы.
  */
 async function claimAndReport(deps: Deps, g: { id: string; name: string }, a: { giverId: string; receiverId: string }, m: Mission, answers: Answer[]) {
   const lang = await langOf(deps.db, a.giverId, m.topic);

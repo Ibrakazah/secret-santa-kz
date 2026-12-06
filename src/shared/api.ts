@@ -108,7 +108,7 @@ export const GroupInput = z
     exchangeDate: isoDate,
     tz: z.string().min(1).max(64).default('Asia/Almaty'),
     autoDraw: z.boolean().default(false),
-    /** Когда раскрыть ВСЕ пары сразу (ISO с поясом). Не передали или null — по умолчанию 12:00 в день вручения по поясу группы. */
+    /** Когда раскрыть все пары сразу (ISO с поясом). Не передали или null — по умолчанию 12:00 в день вручения по поясу группы. */
     revealAt: z.string().datetime({ offset: true }).nullable().optional(),
   });
 export type GroupInput = z.infer<typeof GroupInput>;
@@ -160,7 +160,7 @@ export type Member = z.infer<typeof Member>;
  * Вишлист бота — те же маршруты вишлиста с параметром ?asBot=<botId>:
  *   GET    /api/groups/:id/wishlist?asBot=…            PUT /api/groups/:id/wishlist/meta?asBot=… («что не дарить» и размеры)
  *   POST   /api/groups/:id/wishlist/items?asBot=…      PATCH|DELETE /api/groups/:id/wishlist/items/:itemId?asBot=…
- * Работает только если вызывает организатор этой группы и бот создан в ЭТОЙ группе, иначе 404 (как у чужой группы).
+ * Работает только если вызывает организатор этой группы и бот создан в этой группе, иначе 404 (как у чужой группы).
  * Больше ничего от имени бота организатору недоступно: ни его пара, ни его получатель, ни чаты.
  */
 export const BotInput = z.object({ name: name.optional() });
@@ -395,14 +395,14 @@ export const ChatPage = z.object({ messages: z.array(Message), unread: z.number(
 export type ChatPage = z.infer<typeof ChatPage>;
 
 export const SendMessageInput = z.object({ text: z.string().transform((t) => t.replace(/\u0000/g, '')).pipe(z.string().trim().min(1).max(1000)) });
-/** POST /groups/:id/chat/preview {text} → ChatPreview: что будет скрыто ДО отправки (ничего не сохраняется). Любой участник группы. */
+/** POST /groups/:id/chat/preview {text} → ChatPreview: что будет скрыто до отправки (ничего не сохраняется). Любой участник группы. */
 export const ChatPreview = z.object({ text: z.string(), masked: z.boolean(), hidden: z.number() });
 export type ChatPreview = z.infer<typeof ChatPreview>;
 
 export const RevealOpenInput = z.object({ confirmEarly: z.boolean().optional() });
 
 /**
- * ЕДИНОЕ раскрытие: все пары раскрываются в одно время (group.revealAt) или когда организатор жмёт «Раскрыть сейчас». До этого НИКТО
+ * Единое раскрытие: все пары раскрываются в одно время (group.revealAt) или когда организатор жмёт «Раскрыть сейчас». До этого никто
  * (в том числе организатор) не получает ни одной пары, кроме собственной (кому он дарит). Старое согласие по парам (POST /reveal/consent)
  * осталось для совместимости и ни на что не влияет.
  * GET /groups/:id/reveal/status — всегда 200: { revealed, revealAt, secondsLeft, serverNow, revealedAt }; для таймера и анимации.

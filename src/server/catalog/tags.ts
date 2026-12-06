@@ -91,7 +91,7 @@ export async function suggestTags(deps: Deps, userId: string, titles: string[], 
       out[idx] = { tags, source: 'ai' };
       fresh.set(keys[idx], tags);
     }
-    // кеш одним INSERT уже после ответа ИИ (раньше — до 50 последовательных запросов сверх бюджета времени)
+    // кеш пишем одним INSERT: по запросу на ссылку не уложились бы в бюджет времени
     if (fresh.size) {
       await db.insert(aiCache).values([...fresh].map(([hash, tags]) => ({ hash, ideas: { tags } }))).onConflictDoNothing();
     }

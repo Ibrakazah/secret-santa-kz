@@ -40,7 +40,7 @@ export async function checkDraw(db: DB, groupId: string, rng: () => number) {
 }
 
 /**
- * Жеребьёвка в транзакции. Строка группы блокируется FOR UPDATE; участники читаются ПОСЛЕ блокировки,
+ * Жеребьёвка в транзакции. Строка группы блокируется FOR UPDATE; участники читаются после блокировки,
  * а join/leave берут FOR SHARE — поэтому никто не останется без пары, и двойной запуск невозможен.
  */
 export async function runDraw(db: DB, groupId: string, rng: () => number, now: Date) {

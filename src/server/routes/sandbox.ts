@@ -1,7 +1,6 @@
-// «Попробовать за минуту»: личная пробная группа одним запросом — вы (организатор) + 5 ботов с вишлистами.
-// Раньше клиент собирал её ~16 последовательными запросами; на медленной сети это 5–10 с и риск «полугруппы».
-// Здесь всё в одной транзакции. Повторное нажатие в течение минуты возвращает ту же группу, а не вторую.
-// Пар (assignments) модуль не касается: жеребьёвку организатор проводит сам обычной кнопкой.
+// «Попробовать за минуту»: личная пробная группа одним запросом — организатор + 5 ботов с вишлистами.
+// Всё в одной транзакции, чтобы не осталось «полугруппы». Повторное нажатие в течение минуты возвращает ту же группу.
+// Пары не создаём: жеребьёвку организатор проводит сам обычной кнопкой.
 import { Hono } from 'hono';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
@@ -28,7 +27,7 @@ const Wish = z.object({
   comment: z.string().trim().max(200).optional(),
   price: z.number().int().min(0).max(SANDBOX_BUDGET).optional(),
 });
-/** Тексты собирает сервер на языке пользователя (users.lang). Старый клиент присылал свои — их принимаем, но не используем. */
+/** Тексты берём на языке пользователя (users.lang); name и wishes от старых клиентов принимаем, но не используем. */
 export const SandboxInput = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   tz: z.string().max(64).optional(),
@@ -86,7 +85,7 @@ const ymdIn = (tz: string, d: Date) => new Intl.DateTimeFormat('en-CA', { timeZo
 /**
  * POST /groups/sandbox {name?, tz?, wishes?} → GroupDetail.
  * 201 — собрана новая группа, 200 — возвращена собранная этим же пользователем за последнюю минуту.
- * Демо-аккаунтам — 403: их видят все проверяющие, «личная» группа была бы общей.
+ * Демо-аккаунтам — 403: аккаунт общий, и «личная» группа стала бы общей.
  */
 sandboxRoutes.post('/groups/sandbox', requireAuth, async (c) => {
   const input = await body(c, SandboxInput);
@@ -98,7 +97,6 @@ sandboxRoutes.post('/groups/sandbox', requireAuth, async (c) => {
   const text = SANDBOX_TEXT[asLang(user.lang)];
   const wishes = text.wishes;
   const t0 = now();
-  // своя пробная группа, собранная за последнюю минуту (открытая, с ботами)
   const recentTrial = async (q: DBorTx) => {
     const [row] = await q
       .select({ id: groups.id })
@@ -109,16 +107,15 @@ sandboxRoutes.post('/groups/sandbox', requireAuth, async (c) => {
       .limit(1);
     return row?.id ?? null;
   };
-  const already = await recentTrial(db);
-  if (already) return c.json(await groupDetail(db, already, user.id), 200);
+  const existingId = await recentTrial(db);
+  if (existingId) return c.json(await groupDetail(db, existingId, user.id), 200);
 
   const result = await db.transaction(async (tx) => {
     // блокировка своей строки users: два одновременных нажатия выполняются по очереди, второе увидит группу первого
     await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
     const recent = await recentTrial(tx);
     if (recent) return { id: recent, reused: true };
-    // лимит общий с обычным созданием групп (POST /groups). Списываем только здесь, под блокировкой и после проверки
-    // повтора: возврат уже собранной группы (и параллельное двойное нажатие) лимит не тратит. 429 — с Retry-After.
+    // лимит общий с POST /groups; списываем после проверки повтора, чтобы возврат готовой группы его не тратил
     await rateLimit(tx, `group-create:${user.id}`, 30, 3600, t0);
 
     const code = await freshInviteCode(tx, rng);

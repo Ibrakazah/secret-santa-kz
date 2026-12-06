@@ -158,8 +158,7 @@ auth.patch('/me', requireAuth, async (c) => {
       .limit(1);
     if (busy) throw conflict('Имя нельзя менять, пока идёт игра: после жеребьёвки и до раскрытия оно скрывается в чатах. Аватар поменять можно.');
   }
-  // Язык общего демо-героя не сохраняем — иначе один проверяющий переключил KZ, и следующий
-  // на чистом браузере получал казахский интерфейс. Язык демо-входа живёт только на устройстве.
+  // Язык общего демо-героя не сохраняем: иначе выбор одного гостя достался бы следующему. Он живёт только на устройстве.
   const set = c.get('user').isDemo ? { ...input, lang: undefined } : input;
   if (!Object.values(set).some((v) => v !== undefined)) return c.json(toMe(c.get('user'), c.get('deps').env));
   const [u] = await db.update(users).set(set).where(eq(users.id, c.get('user').id)).returning();

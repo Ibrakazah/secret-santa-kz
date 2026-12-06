@@ -309,7 +309,7 @@ export function unlockAudio() {
       b.start(0);
     }
   } catch {
-    /* не страшно */
+    /* разогрев не обязателен */
   }
   iosPlaybackSession();
 }

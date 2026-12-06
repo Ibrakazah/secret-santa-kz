@@ -1,5 +1,5 @@
 // События → строки notifications (outbox) в переданной транзакции.
-// Получателю НИКОГДА не пишем имя Санты (инвариант №7).
+// Получателю никогда не пишем имя Санты (инвариант №7).
 import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DBorTx, DB } from '../db/index.js';
 import { notifications, users } from '../db/schema.js';
