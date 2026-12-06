@@ -328,7 +328,7 @@ export function Header() {
           <span className="brand-name">{t('Тайный Санта')}</span>
         </Link>
         <div className="topbar-right">
-          <LangSwitch signedIn={!!me} serverLang={me?.lang} />
+          <LangSwitch signedIn={!!me} serverLang={me?.isDemo ? undefined : me?.lang} />
           {me && (
             <>
               {me.isCurator && (

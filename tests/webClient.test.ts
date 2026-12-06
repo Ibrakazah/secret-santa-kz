@@ -265,3 +265,12 @@ describe('раунд атак №39: параметры автодействий
     expect(rd('../src/web/pages/Auth.tsx')).toContain('markIntent(TRY_PATH), resetSession(TRY_PATH)');
   });
 });
+
+describe('раунд атак №46: язык демо-героя', () => {
+  it('фронт не подхватывает язык общего демо-героя из профиля', async () => {
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    expect(rd('../src/web/App.tsx')).toContain('useLangSync(!!me, me?.isDemo ? undefined : me?.lang)');
+    expect(rd('../src/web/components/Header.tsx')).toContain('serverLang={me?.isDemo ? undefined : me?.lang}');
+  });
+});

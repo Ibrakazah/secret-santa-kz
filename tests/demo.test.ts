@@ -155,6 +155,27 @@ describe('демо-данные', () => {
     expect((await real.del('/me')).status).toBe(204);
   }, 180_000);
 
+  it('раунд атак №46: язык общего демо-героя не сохраняется на сервере, а старый сбрасывается ночью', async () => {
+    const { app, db } = await setup();
+    const f = fetcher(app);
+    await seedDemo(f, db);
+    const alia = await login(app, 'Алия');
+    const r = await alia.patch('/me', { lang: 'kk' });
+    expect(r.status).toBe(200);
+    expect(r.json.lang).toBe('ru');
+    expect((await (await login(app, 'Алия')).get('/me')).json.lang).toBe('ru');
+    // аватар демо-герой менять может, язык — нет
+    expect((await alia.patch('/me', { avatar: 'elf', lang: 'en' })).json).toMatchObject({ avatar: 'elf', lang: 'ru' });
+    // язык, записанный раньше (до починки), ночной сброс возвращает
+    await db.update(users).set({ lang: 'kk' }).where(eq(users.name, 'Алия'));
+    await resetDemo(db, f);
+    expect((await (await login(app, 'Алия')).get('/me')).json.lang).toBe('ru');
+    // обычный аккаунт язык сохраняет
+    const real = new Client(app);
+    await real.register('Свой человек');
+    expect((await real.patch('/me', { lang: 'kk' })).json.lang).toBe('kk');
+  }, 180_000);
+
   it('раунд атак №45: общую демо-группу нельзя переименовать (и потом удалить), отменить в ней жеребьёвку или раскрыть раньше срока', async () => {
     const { app, db } = await setup();
     await seedDemo(fetcher(app), db);
