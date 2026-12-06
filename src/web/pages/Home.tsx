@@ -104,10 +104,11 @@ export function HomePage() {
               <Icon name="plus" size={20} /> {t('Создать группу')}
             </Link>
           </section>
+          {/* пустая главная: проба за минуту — на первом экране телефона, это самый короткий путь увидеть продукт */}
           <div className="hm-extras">
+            <SandboxButton />
             <CodeForm />
             <IdeasBanner />
-            <SandboxButton />
           </div>
         </>
       )}

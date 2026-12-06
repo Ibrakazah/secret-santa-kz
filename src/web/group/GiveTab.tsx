@@ -206,7 +206,7 @@ export function GiveTab({ detail, jumpToChat = false }: { detail: GroupDetail; j
           <Avatar id={r.avatar} size={72} label />
           <div>
             <h2>{r.gone ? t('Участник вышел из группы') : r.name}</h2>
-            <p className="muted">{t('Никому не говорите — это тайна!')}</p>
+            <p className="muted">{group.status === 'revealed' ? t('Пары раскрыты — тайны больше нет.') : t('Никому не говорите — это тайна!')}</p>
           </div>
         </div>
         {r.gone ? (

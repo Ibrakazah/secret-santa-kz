@@ -109,7 +109,7 @@ function ProgressBlock({ id, remind, bots = 0 }: { id: string; remind?: ReactNod
             {tr('{bought} из {total} уже купили', { bought: <b>{p.bought}</b>, total: p.total })} <span aria-hidden="true">·</span>{' '}
             {tr('{received} получили', { received: <b>{p.received}</b> })}
           </p>
-          {bots > 0 && <p className="muted small">{t('Боты не покупают подарков — в прогрессе считаются только люди.')}</p>}
+          {bots > 0 && <p className="on-dark small progress-note">{t('Боты не покупают подарков — в прогрессе считаются только люди.')}</p>}
           <ProgressGarland total={p.total} bought={p.bought} received={p.received} />
           <ul className="progress-legend">
             <li>

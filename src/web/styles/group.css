@@ -71,6 +71,7 @@
 
 /* ---------- управление ---------- */
 .progress-panel { background: var(--bg-pine); color: var(--snow); border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.progress-note { margin: 0; opacity: .85; }
 .progress-sum { margin: 0; font: 700 var(--fs-small)/1.4 var(--font-body); }
 .progress-sum b { font: 700 1.25rem var(--font-display); color: var(--gold); }
 .garland-prog { overflow-x: auto; }

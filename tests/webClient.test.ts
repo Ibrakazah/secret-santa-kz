@@ -213,3 +213,15 @@ describe('тестовая защита, раунд 2: гость по приг�
     expect(join).toMatch(/autoJoin && canJoin && !tried\.current/);
   });
 });
+
+describe('ревью экранов 6.12', () => {
+  it('на пустой главной «Попробовать за минуту» идёт первой; подпись про ботов читается на тёмной панели; после раскрытия нет «это тайна»', async () => {
+    const { readFileSync } = await import('node:fs');
+    const rd = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    const home = rd('../src/web/pages/Home.tsx');
+    const empty = home.slice(home.indexOf('list.length === 0'));
+    expect(empty.indexOf('<SandboxButton />')).toBeLessThan(empty.indexOf('<CodeForm />'));
+    expect(rd('../src/web/group/ManageTab.tsx')).toContain('on-dark small progress-note');
+    expect(rd('../src/web/group/GiveTab.tsx')).toContain("group.status === 'revealed' ? t('Пары раскрыты");
+  });
+});
