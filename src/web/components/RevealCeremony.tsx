@@ -37,7 +37,9 @@ function PairCard({ p, role, shown, instant }: { p: Pair; role: 'recv' | 'give' 
           <strong>{p.giver.name}</strong>
           <small>{t('Санта')}</small>
         </div>
-        <div className="rv-link" aria-label={t('дарит')}>
+        <div className="rv-link">
+          {/* aria-label на div/span без роли скринридеры игнорируют — связка «А дарит Б» терялась */}
+          <span className="sr-only">{t('дарит')}</span>
           <span className="rv-ribbon" />
           <span className="rv-gift">
             <Icon name="gift" size={22} />

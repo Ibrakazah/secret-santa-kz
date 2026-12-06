@@ -50,7 +50,7 @@ export function HomePage() {
       {groups.isError && !list && (
         <div className="card hm-state" role="alert">
           <Illu name="garland-broken" size={140} />
-          <h3>{t('Не достучались до Северного полюса')}</h3>
+          <h2>{t('Не достучались до Северного полюса')}</h2>
           <p>{t('Проверьте интернет и попробуйте ещё раз.')}</p>
           <button className="btn btn-primary btn-sm" onClick={() => groups.refetch()}>
             {t('Повторить')}
@@ -79,7 +79,7 @@ export function HomePage() {
         <>
           <section className="card hm-state hm-empty">
             <Illu name="empty-groups" size={160} />
-            <h3>{t('Пока вы ни в одной группе')}</h3>
+            <h2>{t('Пока вы ни в одной группе')}</h2>
             <ol className="hm-steps">
               <li>
                 <span className="hm-step-ico">

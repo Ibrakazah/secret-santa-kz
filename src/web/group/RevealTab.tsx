@@ -246,7 +246,9 @@ function FlipCard({ p, role, flipped, onFlip, index }: { p: Pair; role: 'recv' |
               <strong>{p.giver.name}</strong>
               <small>{t('Санта')}</small>
             </span>
-            <span className="rv-link" aria-label={t('дарит')}>
+            <span className="rv-link">
+              {/* aria-label на div/span без роли скринридеры игнорируют — связка «А дарит Б» терялась */}
+              <span className="sr-only">{t('дарит')}</span>
               <span className="rv-ribbon" />
               <span className="rv-gift">
                 <Icon name="gift" size={20} />

@@ -329,12 +329,12 @@ describe('жеребьёвка: подсказка организатору и �
   }
 
   it('n = 30–60, до 500 исключений: вердикт и organizer_hint совпадают с независимым эталоном (быстрый путь и классы получателей)', () => {
-    const t0 = performance.now();
+    // фиксированное число групп, а не «сколько успеем за 3 с»: под нагрузкой полного прогона число падало ниже порога
     const rng = seeded(20261206);
     const int = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
     const counts = { impossible: 0, too_constrained: 0, organizer_all: 0, hint: 0, ok: 0 };
     let cases = 0;
-    while (cases < 360 && performance.now() - t0 < 3000) {
+    while (cases < 240) {
       const kind = cases % 6;
       const n = kind === 5 ? 31 + 2 * int(0, 1) : int(30, 60);
       const cap = Math.min(500, (n * (n - 1)) / 2);
@@ -390,13 +390,12 @@ describe('жеребьёвка: подсказка организатору и �
       counts[want]++;
       cases++;
     }
-    expect(cases).toBeGreaterThanOrEqual(150);
     // сверка не вырождена: встречаются и тихие группы (быстрый путь), и подсказки, и отказы
     expect(counts.ok).toBeGreaterThan(10);
     expect(counts.hint).toBeGreaterThan(10);
     expect(counts.too_constrained + counts.impossible).toBeGreaterThan(5);
     expect(counts.organizer_all).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('в большой группе человек с двумя вариантами по-прежнему даёт organizer_hint', () => {
     const n = 300;

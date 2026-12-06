@@ -14,6 +14,7 @@ import { JoinPage } from './pages/Join';
 import { t } from './i18n';
 import { useLangSync } from './i18n/LangSwitch';
 import { screenKey } from './lib/tabs';
+import { useFocusKeeper } from './lib/focusKeeper';
 const CuratePage = lazy(() => import('./pages/Curate').then((m) => ({ default: m.CuratePage })));
 const IdeasPage = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.IdeasPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
@@ -44,9 +45,10 @@ export class Boundary extends Component<{ children: ReactNode }, { err: boolean 
   }
 }
 
-/** При переходе на другой экран — наверх: иначе страница остаётся на прокрутке предыдущей. */
+/** При переходе на другой экран — наверх: иначе страница остаётся на прокрутке предыдущей. Заодно следит, чтобы фокус не терялся на body. */
 function ScrollToTop() {
   const { pathname } = useLocation();
+  useFocusKeeper();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);

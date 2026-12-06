@@ -102,7 +102,8 @@
 .hm-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-4); }
 .hm-state > * + * { margin-top: 0; }
 .hm-state p { color: var(--ink-2); max-width: 28ch; text-wrap: pretty; margin: 0; }
-.hm-state h3 { font-size: var(--fs-h3); text-wrap: balance; }
+/* заголовок состояния — h2 (после h1 приветствия), а выглядит как прежний h3 */
+.hm-state :is(h2, h3) { font-size: var(--fs-h3); text-wrap: balance; }
 .hm-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); width: 100%; max-width: 320px; text-align: left; }
 .hm-steps li { display: flex; align-items: center; gap: var(--sp-3); font-weight: 700; color: var(--ink); }
 .hm-step-ico { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--paper-3); color: var(--gold-ink); }

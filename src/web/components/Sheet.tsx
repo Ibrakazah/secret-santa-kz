@@ -33,16 +33,20 @@ export function Sheet({
       // Tab не уходит из диалога на страницу под ним
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(
-        (el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null,
+        // tabIndex<0 — элементы с «роуминговым» фокусом (радиогруппы): Tab их пропускает, значит и края ловушки не они
+        (el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null && el.tabIndex >= 0,
       );
       if (!f.length) return;
       const first = f[0];
       const last = f[f.length - 1];
       const cur = document.activeElement;
-      if (e.shiftKey && (cur === first || cur === ref.current)) {
+      // фокус может стоять на элементе вне порядка Tab (аватар, выбранный стрелками): край — «нет ничего дальше/раньше»
+      const nothingAfter = !!cur && f.every((el) => el === cur || !!(cur.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING));
+      const nothingBefore = !!cur && f.every((el) => el === cur || !!(cur.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (e.shiftKey && (cur === first || cur === ref.current || (ref.current.contains(cur) && nothingBefore))) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && cur === last) {
+      } else if (!e.shiftKey && (cur === last || (ref.current.contains(cur) && cur !== ref.current && nothingAfter))) {
         e.preventDefault();
         first.focus();
       } else if (!ref.current.contains(cur)) {

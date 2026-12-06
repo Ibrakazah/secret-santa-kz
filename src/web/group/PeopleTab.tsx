@@ -26,7 +26,9 @@ const QR_GIFT =
 function QrStamp({ link, size }: { link: string; size: number }) {
   return (
     <div className="qr" aria-label={t('QR-код приглашения')} role="img">
+      {/* имя у обёртки role="img"; у самого svg библиотека ставит свой role="img" без имени — прячем его */}
       <QRCodeSVG
+        aria-hidden="true"
         value={link}
         size={size}
         level="H"
@@ -86,7 +88,8 @@ function InviteBlock({ code, name, groupId, canReset }: { code: string; name: st
           <span className="eyebrow">{t('Код группы')}</span>
           <button
             className="big-code"
-            aria-label={t('Код {code}. Нажмите, чтобы скопировать', { code: code.split('').join(' ') })}
+            // имя начинается с видимого кода целиком (WCAG 2.5.3: голосовое «нажми J5S3YX» должно сработать)
+            aria-label={t('Код {code}. Нажмите, чтобы скопировать', { code })}
             onClick={async () => {
               const ok = await copyText(code);
               toast(ok ? t('Код скопирован') : t('Не удалось скопировать'));

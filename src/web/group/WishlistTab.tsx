@@ -233,7 +233,7 @@ function ItemEditor({ groupId, item, onClose, groupCurrency, budget }: { groupId
           />
         </label>
         {!url.trim() && !imageUrl && (
-          <div className="store-strip mono" aria-label={t('Магазины, которые понимаем')}>
+          <div className="store-strip mono" role="group" aria-label={t('Магазины, которые понимаем')}>
             {FEATURED_STORES.map((id) => (
               <StoreBadge key={id} store={storeById(id)} />
             ))}
