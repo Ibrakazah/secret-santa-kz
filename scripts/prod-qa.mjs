@@ -44,6 +44,26 @@ try {
   const gR = await cs[R].put(`/groups/${gid}/guess`, { userId: ids[S] }); ok(gR.s === 200 && gR.j.mine === ids[S], 'R guesses Santa');
   const gX = await cs[X].get(`/groups/${gid}/guess`); ok(gX.j.guessed === 1 && gX.j.mine === null && !gX.t.includes(`"mine":"${ids[S]}"`), 'X sees only guess count');
   const nS = (await cs[S].get('/notifications')).j.items.map((n) => n.kind); ok(nS.includes('parcel_got') && nS.includes('pool'), `S notifications ${nS}`);
+  // Вишлист (п. 3 ТЗ): позицию R видит только его Санта
+  const wi = await cs[R].post(`/groups/${gid}/wishlist/items`, { title: 'Тёплые носки QA', price: 3000 }); ok(wi.s === 201, `R adds wishlist item ${wi.s}`);
+  const wS = (await cs[S].get(`/groups/${gid}/recipient`)).j; ok(wS?.wishlist?.items?.some((i) => i.title === 'Тёплые носки QA'), 'S sees R wishlist item');
+  ok(!(await cs[X].get(`/groups/${gid}/recipient`)).t.includes('Тёплые носки QA'), 'X does not see R wishlist');
+  // Анонимный чат (п. 6): без автора, имя Санты в тексте скрыто
+  const m1 = await cs[S].post(`/groups/${gid}/chat/recipient`, { text: `Привет! Это ${names[S]}, какой размер?` }); ok(m1.s === 201, `S writes to recipient ${m1.s}`);
+  const chR = await cs[R].get(`/groups/${gid}/chat/santa?read=1`);
+  const msg = chR.j?.messages?.at(-1);
+  ok(msg && !msg.mine && msg.text.includes('какой размер') && !chR.t.includes(names[S]) && !chR.t.includes(ids[S]), `R gets anonymous message (${msg?.text})`);
+  ok((await cs[R].post(`/groups/${gid}/chat/santa`, { text: '42-й, спасибо!' })).s === 201, 'R answers Santa');
+  ok((await cs[S].get(`/groups/${gid}/chat/recipient`)).j?.messages?.some((m) => !m.mine && m.text === '42-й, спасибо!'), 'S gets answer');
+  ok((await cs[X].get(`/groups/${gid}/chat/santa`)).j?.messages?.every((m) => !m.text.includes('какой размер')), 'X does not see S→R thread');
+  // Раскрытие и благодарность (п. 8)
+  ok((await cs[X].get(`/groups/${gid}/reveal`)).s === 409, 'reveal closed before open');
+  ok((await cs[X].post(`/groups/${gid}/reveal/open`, { confirmEarly: true })).s === 403, 'non-organizer cannot open reveal');
+  ok((await cs[0].post(`/groups/${gid}/reveal/open`, { confirmEarly: true })).s === 204, 'organizer opens reveal early');
+  ok((await cs[R].post(`/groups/${gid}/thanks`, { text: 'Спасибо за носки, QA' })).s === 204, 'R sends thanks');
+  const rv = (await cs[X].get(`/groups/${gid}/reveal`)).j;
+  const pR = rv?.pairs?.find((p) => p.receiver.name === names[R]);
+  ok(rv?.pairs?.length === 3 && pR?.giver.name === names[S] && pR?.thanks === 'Спасибо за носки, QA', 'reveal shows full chain and thanks');
 } catch (e) { console.log('ERROR', e); process.exitCode = 1; }
 finally {
   if (gid) console.log('delete group', (await cs[0].del(`/groups/${gid}`)).s);
