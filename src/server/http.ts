@@ -53,6 +53,7 @@ export type Deps = {
 export type SessionUser = { id: string; name: string; avatar: string; isDemo: boolean; tgChatId: number | null; hasPassword: boolean; lang: string };
 export type AppEnv = { Variables: { deps: Deps; user: SessionUser } };
 export type C = Context<AppEnv>;
+import { validationMessage, requestLang } from './validation.js';
 
 // ---------- ошибки ----------
 export class HttpError extends Error {
@@ -78,7 +79,7 @@ export async function body<T extends z.ZodTypeAny>(c: C, schema: T): Promise<z.o
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    throw new HttpError(400, 'validation', issue?.message ?? 'Некорректные данные', { path: issue?.path });
+    throw new HttpError(400, 'validation', validationMessage(requestLang(c.get('user'), c.req.header('accept-language')), issue), { path: issue?.path });
   }
   return parsed.data;
 }

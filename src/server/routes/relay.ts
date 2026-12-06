@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { HttpError, safeEqual, isUuid, type AppEnv, type C } from '../http.js';
 import { relayJobs } from '../db/schema.js';
 import { RelayResult, claimOne, relayTuning, putCache, relayableUrl, touchHeartbeat } from '../market/relay.js';
+import { validationMessage, requestLang } from '../validation.js';
 
 export const relayRoutes = new Hono<AppEnv>();
 
@@ -36,7 +37,7 @@ async function limited<T extends z.ZodTypeAny>(c: C, schema: T, max: number): Pr
   const r = schema.safeParse(raw);
   if (!r.success) {
     const issue = r.error.issues[0];
-    throw new HttpError(400, 'validation', issue?.message ?? 'Некорректные данные', { path: issue?.path });
+    throw new HttpError(400, 'validation', validationMessage(requestLang(undefined, c.req.header('accept-language')), issue), { path: issue?.path });
   }
   return r.data;
 }
