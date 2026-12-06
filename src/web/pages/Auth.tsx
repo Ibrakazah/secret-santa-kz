@@ -5,7 +5,7 @@ import type { AuthConfig, Avatar as AvatarId, Me, MockUser } from '../../shared/
 import { api } from '../lib/api';
 import { useAct, useInvite, useMe } from '../lib/hooks';
 import { useTitle } from '../lib/title';
-import { resetSession, safeNext, afterAuth, TRY_PATH, markIntent } from '../lib/queryClient';
+import { resetSession, safeNext, afterAuth, TRY_PATH, markIntent, isResettingSession } from '../lib/queryClient';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ErrorBox, Spinner } from '../components/Ui';
@@ -64,7 +64,8 @@ export function AuthPage() {
   });
 
   // Уже вошли — сразу дальше.
-  if (!isPending && me) return <Navigate to={next} replace />;
+  // (если только что вошли здесь же — ждём перезагрузки из resetSession, а не уводим сами)
+  if (!isPending && me && !isResettingSession()) return <Navigate to={next} replace />;
 
   const invite = next.startsWith('/j/');
   const showInvite = !!invitePreview.data;

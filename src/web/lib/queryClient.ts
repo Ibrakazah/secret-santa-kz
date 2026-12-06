@@ -19,8 +19,17 @@ export const queryClient = new QueryClient({
   },
 });
 
+let resetting = false;
+/** Идёт смена аккаунта: страница вот-вот перезагрузится по адресу из resetSession. */
+export function isResettingSession() {
+  return resetting;
+}
+
 /** Смена аккаунта: чистим весь кэш и перезагружаем приложение. */
 export function resetSession(to = '/') {
+  // Экран входа после очистки кэша заново узнаёт «я вошёл» и уводит на свой адрес;
+  // этот переход в истории отменял location.assign — «Попробовать за минуту» оставалась без пробной группы.
+  resetting = true;
   queryClient.clear();
   // черновики чатов принадлежат прежнему аккаунту — следующему они не достаются
   clearDrafts();

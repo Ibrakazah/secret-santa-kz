@@ -196,7 +196,7 @@ export function ManageTab({ detail }: { detail: GroupDetail }) {
         </section>
       )}
 
-      {open && (
+      {(open || g.status === 'revealed') && (
         <div className="danger-zone">
           <button className="btn btn-link-danger" onClick={() => setDel(true)}>
             {t('Удалить группу')}
