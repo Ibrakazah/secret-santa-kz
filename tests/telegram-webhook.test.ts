@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { setup, Client } from './helpers';
 import { telegramClient } from '../src/server/notify/routes';
+import { notifications, users as usersTable } from '../src/server/db/schema';
+import { flushOutbox, OUTBOX_MAX_ATTEMPTS } from '../src/server/notify/events';
 
 // Аудит бота: фальшивые Update в вебхук, исходящий Bot API подменён (реальный токен и сеть не используются).
 const env = () => setup();
@@ -199,5 +201,33 @@ describe('исходящий клиент Bot API (fetch подменён)', () 
   it('403 (бот заблокирован) бросает ошибку со статусом — вызывающие (outbox, вебхук) её ловят', async () => {
     stub([403]);
     await expect(telegramClient('T').send(1, 'x')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('досылка: 403 (бот заблокирован)', () => {
+  it('на 403 сразу перестаём слать это уведомление, tg_chat_id не отвязываем; обычная ошибка — повтор', async () => {
+    const env = await setup();
+    const u = await new Client(env.app).register('Получатель');
+    await env.db.update(usersTable).set({ tgChatId: 4343 }).where(eq(usersTable.id, u.id));
+    await env.settle();
+    await env.db.delete(notifications);
+    await env.db.insert(notifications).values([
+      { userId: u.id, kind: 'reminder', title: 'blocked', body: 'b', dedupeKey: 't:403' },
+    ]);
+    let calls = 0;
+    const blocked = async () => { calls++; throw Object.assign(new Error('telegram 403'), { status: 403 }); };
+    for (let i = 0; i < 3; i++) await flushOutbox(env.db, blocked, 'https://x');
+    expect(calls).toBe(1);
+    const [row] = await env.db.select().from(notifications);
+    expect(row.tgAttempts).toBe(OUTBOX_MAX_ATTEMPTS);
+    expect(row.tgSentAt).toBeNull();
+    const [usr] = await env.db.select().from(usersTable).where(eq(usersTable.id, u.id));
+    expect(usr.tgChatId).toBe(4343);
+    // не-403 по-прежнему повторяется
+    await env.db.insert(notifications).values([{ userId: u.id, kind: 'reminder', title: 'down', body: 'b', dedupeKey: 't:500' }]);
+    calls = 0;
+    const down = async () => { calls++; throw Object.assign(new Error('telegram 500'), { status: 500 }); };
+    for (let i = 0; i < 3; i++) await flushOutbox(env.db, down, 'https://x');
+    expect(calls).toBe(3);
   });
 });

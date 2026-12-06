@@ -164,4 +164,20 @@ describe('пробная группа (POST /groups/sandbox)', () => {
     const r = await me.post('/groups/sandbox', { wishes: [[{ title: 'x', price: 999999 }]] });
     expect(r.status).toBe(400);
   });
+
+  it('у каждого бота есть пункт выдачи: после жеребьёвки Санта видит пункт получателя и может отправить посылку', async () => {
+    const { app } = await setup();
+    const me = new Client(app);
+    await me.register('Гость');
+    const d = (await me.post('/groups/sandbox', {})).json;
+    expect((await me.post(`/groups/${d.group.id}/draw`)).status).toBe(200);
+    const st = await me.get(`/groups/${d.group.id}/delivery`);
+    expect(st.status, st.text).toBe(200);
+    // получатель организатора — всегда бот, и у всех ботов один и тот же пункт (ADR-44)
+    expect(st.json.recipient).toEqual({ city: SANDBOX_TEXT.ru.pickup.city, point: SANDBOX_TEXT.ru.pickup.point, note: null });
+    expect(st.json.sent).toBeNull();
+    const p = await me.post(`/groups/${d.group.id}/delivery/parcel`, { place: SANDBOX_TEXT.ru.pickup.point, code: '1234' });
+    expect(p.status, p.text).toBe(200);
+    expect(p.json.sent).toMatchObject({ place: SANDBOX_TEXT.ru.pickup.point, code: '1234', receivedAt: null });
+  });
 });

@@ -273,6 +273,8 @@ export const OUTBOX_BUDGET_MS = 6000;
 /** Через сколько «забранное», но не подтверждённое уведомление снова считается неотправленным (функцию могли убить). */
 export const OUTBOX_LEASE_MS = 60_000;
 const OUTBOX_CONCURRENCY = 5;
+/** Сколько раз пробуем отправить уведомление в Telegram; после стольких попыток (или 403) больше не шлём. */
+export const OUTBOX_MAX_ATTEMPTS = 5;
 // Аренда хранится в том же tg_sent_at, без новой колонки: «забранное» = метка далеко в будущем (момент забора + 100 лет).
 // Подтверждённая отправка ставит настоящее время. Так строки, забранные убитой функцией, не теряются навсегда.
 const LEASE_SHIFT_MS = 100 * 365 * 86400_000;
@@ -302,7 +304,7 @@ export async function flushOutbox(
     .select({ n: notifications, chat: users.tgChatId, lang: users.lang })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.userId))
-    .where(and(available, lt(notifications.tgAttempts, 5), sql`${users.tgChatId} is not null`))
+    .where(and(available, lt(notifications.tgAttempts, OUTBOX_MAX_ATTEMPTS), sql`${users.tgChatId} is not null`))
     .limit(50);
   let sent = 0;
   let next = 0;
@@ -314,7 +316,7 @@ export async function flushOutbox(
       const claimed = await db
         .update(notifications)
         .set({ tgSentAt: lease, tgAttempts: sql`${notifications.tgAttempts} + 1` })
-        .where(and(eq(notifications.id, n.id), available, lt(notifications.tgAttempts, 5)))
+        .where(and(eq(notifications.id, n.id), available, lt(notifications.tgAttempts, OUTBOX_MAX_ATTEMPTS)))
         .returning({ id: notifications.id });
       if (!claimed.length) continue;
       const left = deadline - Date.now();
@@ -322,7 +324,8 @@ export async function flushOutbox(
       const outcome = await Promise.race([
         send(chat!, `<b>${escapeHtml(n.i18n?.[asLang(lang)]?.title ?? n.title)}</b>\n${escapeHtml(n.i18n?.[asLang(lang)]?.body ?? n.body)}`, n.link ? publicUrl + n.link : null, sx(asLang(lang), 'Открыть')).then(
           () => 'ok' as const,
-          () => 'fail' as const,
+          // 403 — пользователь заблокировал бота: повторы бессмысленны. tg_chat_id не трогаем — это ключ входа в Mini App
+          (e: unknown) => ((e as { status?: unknown } | null)?.status === 403 ? ('blocked' as const) : ('fail' as const)),
         ),
         new Promise<'late'>((res) => (timer = setTimeout(() => res('late'), Math.max(left, 0)))),
       ]).finally(() => clearTimeout(timer));
@@ -332,6 +335,9 @@ export async function flushOutbox(
         sent++;
       } else if (outcome === 'fail') {
         await db.update(notifications).set({ tgSentAt: null }).where(mine);
+      } else if (outcome === 'blocked') {
+        // сдаёмся сразу: попытки — в максимум, как после 5 неудач
+        await db.update(notifications).set({ tgSentAt: null, tgAttempts: OUTBOX_MAX_ATTEMPTS }).where(mine);
       }
       // 'late': не знаем, дошло ли — аренду не трогаем, через OUTBOX_LEASE_MS уведомление попробуют снова
     }

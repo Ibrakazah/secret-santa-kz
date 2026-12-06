@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { AVATARS, type Lang } from '../../shared/api.js';
 import { asLang } from '../i18n.js';
 import { BOTS_MAX, MEMBERS_MAX } from '../../shared/limits.js';
-import { groups, memberships, users, wishlistItems } from '../db/schema.js';
+import { deliveryPrefs, groups, memberships, users, wishlistItems } from '../db/schema.js';
 import type { DBorTx } from '../db/index.js';
 import { body, requireAuth, forbidden, rateLimit, type AppEnv } from '../http.js';
 import { BOT_NAMES } from '../bots/store.js';
@@ -36,9 +36,10 @@ export const SandboxInput = z.object({
 
 type W = { title: string; comment: string; price: number };
 /** Вишлисты ботов на трёх языках (те же переводы, что в src/web/i18n/kk.ts и en.ts). Цены — в пределах бюджета 10 000 ₸. */
-export const SANDBOX_TEXT: Record<Lang, { name: string; wishes: W[][] }> = {
+export const SANDBOX_TEXT: Record<Lang, { name: string; pickup: { city: string; point: string }; wishes: W[][] }> = {
   ru: {
     name: 'Пробная группа',
+    pickup: { city: 'Астана', point: 'Постамат Kaspi, ТРЦ Хан Шатыр' },
     wishes: [
       [{ title: 'Настольная игра «Каркассон»', comment: 'Люблю играть с друзьями по выходным', price: 8500 }, { title: 'Тёплый плед', comment: 'Серый или бежевый', price: 6000 }],
       [{ title: 'Книга «Мастер и Маргарита» в подарочном издании', comment: 'С иллюстрациями', price: 7000 }, { title: 'Набор хорошего чая', comment: 'Улун или пуэр', price: 4500 }],
@@ -49,6 +50,7 @@ export const SANDBOX_TEXT: Record<Lang, { name: string; wishes: W[][] }> = {
   },
   kk: {
     name: 'Сынақ тобы',
+    pickup: { city: 'Астана', point: 'Kaspi постаматы, «Хан Шатыр» СОО' },
     wishes: [
       [{ title: '«Каркассон» үстел ойыны', comment: 'Демалыс күндері достарыммен ойнағанды жақсы көремін', price: 8500 }, { title: 'Жылы плед', comment: 'Сұр немесе беж түсті', price: 6000 }],
       [{ title: '«Мастер мен Маргарита» кітабы, сыйлық басылымы', comment: 'Суреттерімен', price: 7000 }, { title: 'Сапалы шай жинағы', comment: 'Улун немесе пуэр', price: 4500 }],
@@ -59,6 +61,7 @@ export const SANDBOX_TEXT: Record<Lang, { name: string; wishes: W[][] }> = {
   },
   en: {
     name: 'Trial group',
+    pickup: { city: 'Astana', point: 'Kaspi parcel locker, Khan Shatyr mall' },
     wishes: [
       [{ title: 'Board game "Carcassonne"', comment: 'I love playing with friends at weekends', price: 8500 }, { title: 'A warm blanket', comment: 'Grey or beige', price: 6000 }],
       [{ title: '"The Master and Margarita" in a gift edition', comment: 'With illustrations', price: 7000 }, { title: 'A set of good tea', comment: 'Oolong or pu-erh', price: 4500 }],
@@ -158,6 +161,9 @@ sandboxRoutes.post('/groups/sandbox', requireAuth, async (c) => {
       })),
     );
     if (items.length) await tx.insert(wishlistItems).values(items);
+    // пункт выдачи у КАЖДОГО бота (ADR-44: одинаковый у всех — не подсказывает, кто получатель),
+    // чтобы в пробе работала отправка посылкой. Та же таблица и форма, что у PUT /groups/:id/delivery/me.
+    await tx.insert(deliveryPrefs).values(botRows.map((b) => ({ groupId: g.id, userId: b.id, city: text.pickup.city, point: text.pickup.point, note: null, updatedAt: t0 })));
     return { id: g.id, reused: false };
   });
 
